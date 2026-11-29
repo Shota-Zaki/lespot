@@ -1,6 +1,6 @@
 # LeSpot
 
-**公開URL：** https://lespot-lac.vercel.app/
+**公開URL：** [LeSpotを開く](https://lespot-lac.vercel.app/)
 
 名古屋周辺の休憩スポットを地図から探すWebアプリです。
 施設情報は**Upstash Redis**で管理し、CSVを介さず管理画面で編集できます。
@@ -8,7 +8,7 @@
 
 ## 画面
 
-- **地図がメイン：** ページを開くとLeaflet＋国土地理院タイルを表示します。
+- **地図がメイン：** MapLibre GL JS＋OpenFreeMapで、地名・施設記号・建物を省いた道路中心の地図を表示します。
 - **PC：** 全画面の地図上に、必要時だけ検索結果と地点詳細のフローティングパネル。
 - **スマートフォン：** 常時表示は検索バーと小さな操作ボタンだけ。検索結果・地点詳細は必要時に下部シートで表示。
 - **検索：** 地域、現在地（許可制）、名称、カテゴリ、料金、半径を指定。
@@ -35,7 +35,7 @@ Vercel Blobは接続済みですが、施設のテキスト情報はRedisだけ�
 ## 開発・検証
 
 Node.js 24、React 19、Vite 8、TypeScript strict、CSS Modules、
-Leaflet、Zodを使用します。依存は`package-lock.json`で固定。
+MapLibre GL JS、Zodを使用します。依存は`package-lock.json`で固定。
 
 ```bash
 npm ci
@@ -54,7 +54,7 @@ npm run release:check
 - 施設位置は代表座標です。入口・席・空席や営業時間を保証しません。
 - 利用条件と出典を確認したスポットだけを掲載します。
 - 現在地は利用者操作で許可されたときだけ取得し、DBに保存しません。
-- 地図タイル表示時は国土地理院にIPアドレスと表示範囲が伝わります。
+- 地図表示ではOpenFreeMapへIPアドレスと地図の表示範囲が伝わります。現在地は送信しません。
 - Vercel Hobbyの個人・非商用条件と無料枠を守ります。有料化は行いません。
 
 [DB運用](docs/DB_OPERATIONS.md) /
@@ -62,6 +62,8 @@ npm run release:check
 [データ根拠](docs/DATA_EVIDENCE.md) /
 [アーキテクチャ](docs/ARCHITECTURE.md) /
 [次の作業](NEXT_WORK.md)
+[AI共同作業ガイド](GEMINI.md)
+[ドキュメント一覧](docs/README.md)
 
 ## 地図操作（2026-10-24更新）
 

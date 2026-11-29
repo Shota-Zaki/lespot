@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=22"
   },
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 4173",
+    "dev": "tsx server.ts",
+    "start": "NODE_ENV=production tsx server.ts",
     "build": "npm run data:validate && tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -21,7 +22,9 @@
     "release:check": "node --import tsx scripts/prepare-release.ts && npm run check && npm run test:e2e"
   },
   "dependencies": {
-    "leaflet": "1.9.4",
+    "@types/express": "^5.0.6",
+    "express": "^5.3.0",
+    "maplibre-gl": "6.16.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
@@ -33,7 +36,6 @@
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.8",
-    "@types/leaflet": "1.9.22",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

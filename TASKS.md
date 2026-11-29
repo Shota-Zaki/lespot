@@ -15,7 +15,7 @@
 | I-09 | 本番ビルドE2E                            | DONE：PC/390px/320px、9件成功                  |
 | I-10 | Vercel Hobby設定・公開                   | DONE：2026-10-24 READY / HTTP 200、本番URL確認 |
 | I-11 | 実iOS/Android・実GPS・読み上げ・現地検証 | NOT_RUN：端末/現地アクセスなし                 |
-| I-12 | 街なかのベンチ地点を追加 | STAGED：bootstrap計5地点。公開DBへの反映待ち |
+| I-12 | 街なかのベンチ地点を追加                 | STAGED：bootstrap計5地点。公開DBへの反映待ち   |
 
 次はNEXT_WORK参照。ローカル実装完了。本番公開や実機試験まで完了したとはしない。
 
@@ -52,7 +52,6 @@
 - [x] TypeScript/ESLint/Prettier、Vitest40件、Viteビルド、本番HTTP配信検証
 - [ ] 最新版Playwright E2E・PC/スマホ実ブラウザレイアウト・操作検証
 
-
 ## 2026-10-26 街なかベンチ調査
 
 - [x] OpenStreetMapの個別ベンチ地点と地図を照合し、白川公園・科学館南側の1地点を選定
@@ -67,3 +66,37 @@
 - OSMノードの位置・公園面を地図照合し、市公式の都市公園一覧・利用案内を確認。詳細はDATA_EVIDENCE参照。
 - 料金、個別ベンチの現況、設備、空席、利用制限は未確認としてunknownを維持。
 - 公開APIはUpstash Redisが唯一の正本。追加分はbootstrap stagedであり、公開APIへ登録済みとは扱わない。Redis反映と公開API再確認は管理者キーによるバックアップ後の操作待ち。
+
+## 2026-10-27 地図種類の切替
+
+- [x] 初期表示を地理院タイル標準地図へ変更
+- [x] ボタン操作で淡色地図へ切替・標準地図へ復帰できるよう実装
+- [x] GSIの2タイルのみを使用し、追加サービス・APIキー・依存を増やさない
+- [x] 単体操作テストを追加
+- [x] Vercel本番のnpm run check（TypeScript・ESLint・Prettier・Vitest45件・データ検証・Vite build）成功。Deployment `dpl_56pr9uXam7Z6nxBscXgaX32U8TA9` READY。
+- [ ] 最新版のPlaywright E2E、実機・スクリーンリーダー・地図タイルの操作視認確認
+
+## 2026-10-27 Geminiとの共同作業準備
+
+- [x] Repositoryルール・設計・データ・運用文書の一覧を作成
+- [x] Gemini向け入口ガイドを追加し、共通ルールと優先順位を明記
+- [x] Vercelビルド整形エラーと公開データ期待値の古さを修正し、最新本番反映を確認（Commit `1c9a347`）。
+
+## 2026-10-27 最終反映
+
+- [x] Geminiとの共同作業ガイドと文書フォルダ索引を整備
+- [x] 地図初期表示を標準地図にし、ボタンで淡色地図へ切替
+- [x] Vercel本番ビルドでVitest45件、静的解析、データ検証、本番build成功を確認
+- [x] 公開URLに切替済みコードの本番Aliasを確認
+- [ ] Playwright E2E、実端末・実地図タイル・実GPS・スクリーンリーダー確認
+
+## 2026-10-27 地図を道路表示へ変更
+
+- [x] 地理院の地図記号・地名を含むタイルを、MapLibre GL JS + OpenFreeMapのベクタータイルへ変更
+- [x] 地名・施設記号・建物等を取り除き、背景と道路線のみを描画。LeSpotの地点ピンは維持
+- [x] Leaflet依存の削除、地図遅延読込、OpenFreeMap等の帰属表示、CSPとタイル遮断E2Eの更新
+- [x] README・共同作業ガイド・設計・運用・決定記録を更新
+- [x] 最終check（typecheck・lint・format・Vitest45件・データ検証7件・build）
+- [x] GitHub main反映 Commit `8030ee5918f64fa95b1ff433ac43021a7b81110d`
+- [x] Vercel本番 READY（`dpl_EtxpyYbKXjVSGHb81zrj5FhSbjeq`）、公開URL HTTP 200とCSP/地図JSを確認
+- [ ] E2E（Chromium未導入で起動不可）、実機タイル表示・操作確認

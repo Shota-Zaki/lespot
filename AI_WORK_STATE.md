@@ -73,7 +73,6 @@ Leaflet遅延読込、地図縮退、JSON境界検証・再試行。非公開She
 - ソースCommit `17b60e617b89dee8d6e57b68ec444b6d5f493bed` / Vercel Production `dpl_4kMs1bMfCLxroXRW5RrVdmrEG2Gn` READY。型/Lint/Prettier、Vitest44件（8ファイル）、Viteビルド成功。HTML、`GET /api/spots`、管理画面HTTP 200、公開DBの実スポット2件取得を確認。
 - 現行UIのPlaywright E2E、実ブラウザ画面比較、iOS/Android実機、地図範囲検索の実ジェスチャーQAはNOT_RUN。単体テスト成功と混同しない。認証なし管理APIは認証拒否の対象（HTTP 401）。
 
-
 ## 2026-10-26 街なかベンチ追加（この節が最新）
 
 - 調査で選んだ実地点：白川公園・科学館南側のOpenStreetMap node 6344772944（35.1644352, 136.9000397）。個別ベンチ地点として地図上で確認し、名古屋市公式ページで公園名・所在地と一般利用原則を照合。
@@ -90,3 +89,26 @@ Leaflet遅延読込、地図縮退、JSON境界検証・再試行。非公開She
 - 公開APIの正本はUpstash Redis。bootstrap変更だけでは公開DBへ反映されない。ライブRedisは以前の2件のままで、4件はGitHubにステージ済み。
 - 管理キーをチャットやRepositoryへ出さない。Redisバックアップ後、管理画面へ安全に登録し、公開APIで確認する作業が残る。
 - この実行環境にGitチェックアウトと依存がなく、2026-10-27変更の`npm run check`/E2EはNOT_RUN。JSONは手動で構造、7件・ID一意性、HTTPS出典、座標範囲、日付を検査した。前日の35件/build成功はこの変更のテストではない。
+
+## 2026-10-27 地図種類変更（最新）
+
+- MapViewは地理院タイル標準地図を初期表示し、ボタンで淡色地図へ切替可能。Leaflet地図・スポットピンは維持され、切替時に地図を再生成しない。
+- GSIの標準/淡色タイルのみを使うため、外部提供者やAPIキー・課金経路は増えていない。出典表示は従来通り地理院タイル一覧へリンク。
+- キーボード操作可能な切替ボタンと単体テストを追加。テスト実行、ビルド、実機視認確認は未実施。
+- 正本: `design.md`。最新UI変更Commit後にGitHub Actions/Vercelのビルド状態を確認する。
+
+## 2026-10-27 Gemini共同作業・地図切替の最新状況
+
+- `GEMINI.md`を共同作業の入口として新設し、`docs/README.md`に設計・データ・運用文書の索引を追加。READMEとAGENTSからリンクし、AGENTS.mdを共通ルールの正本、Geminiガイドを利用開始の入口とした。
+- 地図種類切替、Prettier整形、公開データ7件に合わせたテスト修正までCommit `1c9a34736dd0ea46121c8393a27a9c574fe9d4c6`に反映。
+- Vercel production Deployment `dpl_56pr9uXam7Z6nxBscXgaX32U8TA9` がREADYで、`https://lespot-lac.vercel.app/`へ割当済み。
+- Vercel build上のTypeScript、ESLint、Prettier、Vitest45件、データ検証7件、Vite production buildが成功。公開HTMLおよび遅延ロード地図JSを読み取り、GSI標準/淡色タイルURLを確認。
+- Playwright E2E、実端末、実GPS、スクリーンリーダー、実地図タイルのパン/ズームと切替視認はNOT_RUN。Redis本番データは変更していない。
+
+## 最新状態 — 2026-10-27 道路のみの地図
+
+- 現在の実装構成はLeaflet/GSIではなく、遅延ロードされるMapLibre GL JS 6.16.0とOpenFreeMap公開ベクタータイル。Positronスタイルから背景・道路線以外の記号/ラベル/建物等を除く変換を追加。LeSpotの番号付きスポットピンを維持。
+- Leaflet依存を削除。OpenFreeMapタイル向けCSP、帰属表示、地図読込失敗時の案内、更新済みE2Eタイル遮断設定と設計書を反映。
+- `npm run check`: 型検査、ESLint、Prettier、Vitest 45件、データ検証7件、本番build成功。
+- Playwright 9件はChromiumが未インストールのため起動不可。成功とは扱わない。buildにMapLibreの遅延チャンク(gzip 292 kB)とworker(519 kB)、500kB超過警告あり。
+- GitHub `main` Commit `8030ee5918f64fa95b1ff433ac43021a7b81110d`へ反映し、Vercel production `dpl_EtxpyYbKXjVSGHb81zrj5FhSbjeq` READY。`https://lespot-lac.vercel.app/` HTTP 200、CSPにtiles.openfreemap.orgを確認。配信JSにはOpenFreeMap/transportation style変換を含み、GSI/Leaflet参照なし。
