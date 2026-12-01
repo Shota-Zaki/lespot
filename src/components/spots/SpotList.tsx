@@ -8,12 +8,14 @@ export function SpotList({
   onSelect,
   onShowMap,
   today,
+  hasUserLocation = false,
 }: {
   results: SearchResult[];
   selected: string | null;
   onSelect: (id: string) => void;
   onShowMap: (id: string) => void;
   today: string;
+  hasUserLocation?: boolean;
 }) {
   return (
     <div className={styles.list}>
@@ -26,6 +28,7 @@ export function SpotList({
           onSelect={() => onSelect(result.spot.id)}
           onShowMap={() => onShowMap(result.spot.id)}
           today={today}
+          hasUserLocation={hasUserLocation}
         />
       ))}
     </div>

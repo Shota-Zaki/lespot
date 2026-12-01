@@ -83,3 +83,33 @@ release:checkを再実行し、型/Lint/整形/Vitest35件/データ2件/build/E
 - モバイルの検索結果シートはpeek/half/fullの3状態を持ち、ドラッグハンドル操作に対応。選択スポットの詳細はスワイプ上で展開、下で縮小/閉じる。ハンドルはキーボード操作可能。
 - ソースCommit `17b60e617b89dee8d6e57b68ec444b6d5f493bed` / Vercel Production `dpl_4kMs1bMfCLxroXRW5RrVdmrEG2Gn` READY。型/Lint/Prettier、Vitest44件（8ファイル）、Viteビルド成功。HTML、`GET /api/spots`、管理画面HTTP 200、公開DBの実スポット2件取得を確認。
 - 現行UIのPlaywright E2E、実ブラウザ画面比較、iOS/Android実機、地図範囲検索の実ジェスチャーQAはNOT_RUN。単体テスト成功と混同しない。認証なし管理APIは認証拒否の対象（HTTP 401）。
+
+## 2026-10-27 地図種類切替の実装
+
+- MapViewの初期タイルをGSI標準地図に変更し、GSI淡色地図と切り替えるボタンを追加。両方ともGSI公式の標準/淡色タイルURLと出典リンクを使用。
+- `tests/map.test.tsx`に標準/淡色切替の操作テストを追加。初回はPrettier不通過と旧2件期待値のテスト失敗を検出し、公開データ7件と検索距離順を反映するよう修正した。
+
+## 2026-10-27 GSI地図種類切替ビルド
+
+- 本番デプロイ `dpl_E1kXWngKCmduvUgbNH89DuxAVpGt` はCommit `26faaad` から開始したが、`prettier --check .` が対象9ファイルを報告してbuildがERROR。アプリは公開されていない。
+- Prettier 3.9.10で対象9ファイルをローカル整形し、再確認では9ファイルすべて通過。変更をCommit後、Vercelの本番buildと公開URLを再検証する。
+- Repositoryチェックアウトがないためこの作業環境ではnpmを直接実行できない。Vercel buildの`npm run check`結果をリリース検証に使用。
+
+## 2026-10-27 最終確認：地図種類切替とGemini共同作業
+
+- Commit `1c9a34736dd0ea46121c8393a27a9c574fe9d4c6`をVercel production Deployment `dpl_56pr9uXam7Z6nxBscXgaX32U8TA9`として配信。状態READY、`https://lespot-lac.vercel.app/`を本番Aliasとして確認。
+- Vercelの`npm run check`が成功：TypeScript、ESLint、Prettier、Vitest45件、データ検証（bootstrap 7件）、Vite production build。
+- 公開HTMLと遅延地図JavaScriptをHTTP取得し、GSI標準`/xyz/std`・淡色`/xyz/pale`タイルURLを確認。地図種類切替テストを含む単体テストはCIで成功。
+- Gemini向け`GEMINI.md`、文書索引`docs/README.md`、共通ルール`AGENTS.md`をGitHub mainへ反映。
+- Playwright E2Eと実端末での視覚/操作、実GPS、スクリーンリーダー、現地照合は今回未実施。実地理院タイルへの実ブラウザ通信も確認範囲外。
+- このデプロイ作業ではUpstash RedisおよびVercel Blobのデータを変更していない。
+
+## 2026-10-27 道路のみの地図プロバイダー変更
+
+- MapLibre GL JS 6.16.0とOpenFreeMapの公開ベクタータイルへ変更。ベーススタイルを変換し、背景と道路線だけを残して地名ラベル・POI記号・建物等を除去。LeSpotのスポットピンは維持。
+- Leafletおよび型定義を依存から削除し、地図コンポーネントは遅延ロード。Vercel CSPをOpenFreeMapホストに限定して更新し、地図タイル遮断E2Eのホスト参照も更新。
+- `npm run check`成功：TypeScript、ESLint、Prettier、Vitest 45/45、データ検証7件、Vite production build。
+- `npm run test:e2e`は9件すべてがPlaywright Chromium未インストールで起動できず。E2E成功とは扱わない。ブラウザ配布物のインストール後に再実行する。
+- Vite buildは遅延ロードMapView JS 1,072.92 kB（gzip 292.10 kB）、MapLibre worker 518.98 kBを出力し、500 kB超過警告あり。地図を開くまでロードしないが、初回地図表示時の転送量は増えている。実ブラウザでのタイル描画・CSP・モバイル実機は未確認。
+
+- GitHub `main` Commit `8030ee5918f64fa95b1ff433ac43021a7b81110d`、Vercel production Deployment `dpl_EtxpyYbKXjVSGHb81zrj5FhSbjeq` READY。公開Alias `https://lespot-lac.vercel.app/`をHTTP 200で確認し、CSPと遅延地図JSにOpenFreeMap URL・道路レイヤー処理が含まれ、GSI/Leafletの参照がないことを確認。

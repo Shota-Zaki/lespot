@@ -1,19 +1,86 @@
 import { useState } from 'react';
-import { categories, costs } from '../lib/config';
-import type { Dataset, Spot } from '../lib/validation';
+import {
+  categories,
+  costs,
+  seatScaleLabels,
+  seatingTypeLabels,
+} from '../lib/config';
+import {
+  clearTelemetryStore,
+  loadTelemetryStore,
+  TELEMETRY_EVENT_LABELS,
+  TELEMETRY_EVENT_ORDER,
+  type TelemetryStore,
+} from '../lib/telemetry';
+import type {
+  Dataset,
+  PhotoRole,
+  SeatScale,
+  SeatingType,
+  Spot,
+  SpotAmenities,
+  SpotPhoto,
+} from '../lib/validation';
 import styles from './Admin.module.css';
 
 type Stored = { revision: number; data: Dataset };
+
+const AMENITY_CHECKBOXES: ReadonlyArray<{
+  key: 'indoor' | 'toilet' | 'power' | 'desk' | 'vendingMachine';
+  label: string;
+}> = [
+  { key: 'indoor', label: '屋内（屋根付き）' },
+  { key: 'toilet', label: 'トイレあり' },
+  { key: 'power', label: '充電あり' },
+  { key: 'desk', label: '机あり' },
+  { key: 'vendingMachine', label: '自販機あり' },
+];
+
+const SEATING_CHECKBOXES: ReadonlyArray<{
+  value: SeatingType;
+  label: string;
+}> = [
+  { value: 'bench', label: seatingTypeLabels.bench },
+  { value: 'bench_backrest', label: seatingTypeLabels.bench_backrest },
+  { value: 'bench_backless', label: seatingTypeLabels.bench_backless },
+  { value: 'chair', label: seatingTypeLabels.chair },
+  { value: 'single_chair', label: seatingTypeLabels.single_chair },
+  { value: 'counter', label: seatingTypeLabels.counter },
+  { value: 'sofa', label: seatingTypeLabels.sofa },
+  { value: 'other', label: seatingTypeLabels.other },
+];
+
+const PHOTO_ROLE_OPTIONS: ReadonlyArray<{
+  value: PhotoRole;
+  label: string;
+}> = [
+  { value: 'spot', label: '場所の写真' },
+  { value: 'landmark', label: '目印の写真' },
+  { value: 'extra', label: '追加写真' },
+];
+
 function blank(): Spot {
   const today = new Date().toISOString().slice(0, 10);
   return {
     id: '',
     name: '',
     category: 'park',
-    cost: 'unknown',
+    cost: 'free',
     lat: 35.1709,
     lon: 136.9084,
     address: '',
+    accessNote: undefined,
+    seatScale: undefined,
+    seatDetail: undefined,
+    amenities: {
+      indoor: false,
+      toilet: false,
+      power: false,
+      desk: false,
+      seatingTypes: [],
+      vendingMachine: false,
+    },
+    photos: [],
     conditions: '',
     facilities: [],
     sourceUrl: '',
@@ -26,6 +93,104 @@ function blank(): Spot {
   };
 }
 
+function normalizeDraftForSave(draft: Spot): Spot {
+  const cleanedPhotos: SpotPhoto[] = (draft.photos ?? [])
+    .map((p) => {
+      const url = p.url.trim();
+      const caption = p.caption?.trim();
+      return {
+        url,
+        ...(caption ? { caption } : {}),
+        ...(p.role ? { role: p.role } : {}),
+      };
+    })
+    .filter((p) => p.url.length > 0);
+
+  const rawAmenities = draft.amenities;
+  const cleanedAmenities: SpotAmenities | undefined = rawAmenities
+    ? {
+        ...(typeof rawAmenities.indoor === 'boolean'
+          ? { indoor: rawAmenities.indoor }
+          : {}),
+        ...(typeof rawAmenities.toilet === 'boolean'
+          ? { toilet: rawAmenities.toilet }
+          : {}),
+        ...(typeof rawAmenities.power === 'boolean'
+          ? { power: rawAmenities.power }
+          : {}),
+        ...(typeof rawAmenities.desk === 'boolean'
+          ? { desk: rawAmenities.desk }
+          : {}),
+        ...(typeof rawAmenities.vendingMachine === 'boolean'
+          ? { vendingMachine: rawAmenities.vendingMachine }
+          : {}),
+        ...(rawAmenities.seatingTypes && rawAmenities.seatingTypes.length > 0
+          ? { seatingTypes: rawAmenities.seatingTypes }
+          : {}),
+        ...(rawAmenities.deskLevel
+          ? { deskLevel: rawAmenities.deskLevel }
+          : {}),
+        ...(rawAmenities.roofLevel
+          ? { roofLevel: rawAmenities.roofLevel }
+          : {}),
+        ...(rawAmenities.smokingLevel
+          ? { smokingLevel: rawAmenities.smokingLevel }
+          : {}),
+        ...(rawAmenities.costTier ? { costTier: rawAmenities.costTier } : {}),
+        ...(rawAmenities.acLevel ? { acLevel: rawAmenities.acLevel } : {}),
+        ...(rawAmenities.wifiLevel
+          ? { wifiLevel: rawAmenities.wifiLevel }
+          : {}),
+        ...(rawAmenities.powerLevel
+          ? { powerLevel: rawAmenities.powerLevel }
+          : {}),
+        ...(rawAmenities.powerLevels && rawAmenities.powerLevels.length > 0
+          ? { powerLevels: rawAmenities.powerLevels }
+          : {}),
+        ...(rawAmenities.crowdLevel
+          ? { crowdLevel: rawAmenities.crowdLevel }
+          : {}),
+        ...(rawAmenities.stayDuration
+          ? { stayDuration: rawAmenities.stayDuration }
+          : {}),
+        ...(rawAmenities.stayDurations && rawAmenities.stayDurations.length > 0
+          ? { stayDurations: rawAmenities.stayDurations }
+          : {}),
+      }
+    : undefined;
+
+  const hasAmenityKeys =
+    cleanedAmenities && Object.keys(cleanedAmenities).length > 0;
+
+  const trimmedAccess = draft.accessNote?.trim();
+  const trimmedSeatDetail = draft.seatDetail?.trim();
+
+  const normalized: Spot = {
+    id: draft.id.trim(),
+    name: draft.name.trim(),
+    category: draft.category,
+    cost: draft.cost,
+    lat: draft.lat,
+    lon: draft.lon,
+    address: draft.address.trim(),
+    ...(trimmedAccess ? { accessNote: trimmedAccess } : {}),
+    ...(draft.seatScale ? { seatScale: draft.seatScale } : {}),
+    ...(trimmedSeatDetail ? { seatDetail: trimmedSeatDetail } : {}),
+    ...(hasAmenityKeys ? { amenities: cleanedAmenities } : {}),
+    ...(cleanedPhotos.length > 0 ? { photos: cleanedPhotos } : {}),
+    conditions: draft.conditions.trim(),
+    facilities: draft.facilities,
+    sourceUrl: draft.sourceUrl.trim(),
+    sourceLabel: draft.sourceLabel.trim(),
+    rights: draft.rights.trim(),
+    verifiedAt: draft.verifiedAt,
+    validUntil: draft.validUntil,
+    published: draft.published,
+    fixture: false,
+  };
+  return normalized;
+}
+
 export default function Admin() {
   const [token, setToken] = useState('');
   const [record, setRecord] = useState<Stored | null>(null);
@@ -33,6 +198,9 @@ export default function Admin() {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [telemetry, setTelemetry] = useState<TelemetryStore>(() =>
+    loadTelemetryStore(),
+  );
 
   async function request(
     method: 'GET' | 'PUT',
@@ -76,9 +244,90 @@ export default function Admin() {
     setDraft((current) => ({ ...current, [field]: value }));
   }
 
+  function toggleAmenityBoolean(
+    key: 'indoor' | 'toilet' | 'power' | 'desk' | 'vendingMachine',
+    checked: boolean,
+  ) {
+    setDraft((current) => ({
+      ...current,
+      amenities: {
+        ...current.amenities,
+        [key]: checked,
+      },
+    }));
+  }
+
+  function toggleSeatingType(type: SeatingType, checked: boolean) {
+    setDraft((current) => {
+      const existing = current.amenities?.seatingTypes ?? [];
+      const nextTypes = checked
+        ? existing.includes(type)
+          ? existing
+          : [...existing, type]
+        : existing.filter((t) => t !== type);
+      return {
+        ...current,
+        amenities: {
+          ...current.amenities,
+          seatingTypes: nextTypes,
+        },
+      };
+    });
+  }
+
+  function addPhotoRow() {
+    setDraft((current) => {
+      const existing = current.photos ?? [];
+      if (existing.length >= 10) return current;
+      const defaultRole: PhotoRole =
+        existing.length === 0
+          ? 'spot'
+          : existing.length === 1
+            ? 'landmark'
+            : 'extra';
+      return {
+        ...current,
+        photos: [...existing, { url: '', role: defaultRole, caption: '' }],
+      };
+    });
+  }
+
+  function updatePhotoRow(index: number, patch: Partial<SpotPhoto>) {
+    setDraft((current) => {
+      const existing = current.photos ?? [];
+      return {
+        ...current,
+        photos: existing.map((item, i) =>
+          i === index ? { ...item, ...patch } : item,
+        ),
+      };
+    });
+  }
+
+  function removePhotoRow(index: number) {
+    setDraft((current) => {
+      const existing = current.photos ?? [];
+      return {
+        ...current,
+        photos: existing.filter((_, i) => i !== index),
+      };
+    });
+  }
+
   function startEdit(spot: Spot) {
     setEditing(spot.id);
-    setDraft({ ...spot });
+    setDraft({
+      ...spot,
+      amenities: {
+        indoor: spot.amenities?.indoor ?? false,
+        toilet: spot.amenities?.toilet ?? false,
+        power: spot.amenities?.power ?? false,
+        desk: spot.amenities?.desk ?? false,
+        seatingTypes: spot.amenities?.seatingTypes ?? [],
+        vendingMachine: spot.amenities?.vendingMachine ?? false,
+      },
+      photos: spot.photos ? spot.photos.map((p) => ({ ...p })) : [],
+    });
     setMessage('');
   }
 
@@ -112,9 +361,10 @@ export default function Admin() {
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!record) return;
+    const cleanedDraft = normalizeDraftForSave(draft);
     const next = editing
-      ? record.data.spots.map((s) => (s.id === editing ? draft : s))
-      : [...record.data.spots, draft];
+      ? record.data.spots.map((s) => (s.id === editing ? cleanedDraft : s))
+      : [...record.data.spots, cleanedDraft];
     void save(next);
   }
 
@@ -146,7 +396,7 @@ export default function Admin() {
     <main className={styles.page}>
       <header className={styles.topbar}>
         <a href="/">LeSpotへ戻る</a>
-        <strong>LeSpot 管理</strong>
+        <strong>LeSpot 管理（30スポット登録・需要計測対応）</strong>
       </header>
       {!record ? (
         <section className={styles.login}>
@@ -181,7 +431,7 @@ export default function Admin() {
             <div>
               <h1>スポット管理</h1>
               <p>
-                DB登録数：{record.data.spots.length}件 · リビジョン{' '}
+                DB登録数：{record.data.spots.length}件（目標30件） · リビジョン{' '}
                 {record.revision}
               </p>
             </div>
@@ -204,7 +454,7 @@ export default function Admin() {
           <div className={styles.columns}>
             <section className={styles.list}>
               <div className={styles.sectionTitle}>
-                <h2>登録済みの場所</h2>
+                <h2>登録済みの場所（{record.data.spots.length}件）</h2>
                 <button type="button" onClick={startAdd}>
                   新規登録
                 </button>
@@ -213,7 +463,13 @@ export default function Admin() {
                 <div className={styles.spotRow} key={spot.id}>
                   <div>
                     <strong>{spot.name}</strong>
-                    <small>{spot.address}</small>
+                    <small>{spot.accessNote ?? spot.address}</small>
+                    {spot.seatScale && (
+                      <small className={styles.spotRowMeta}>
+                        席数：{seatScaleLabels[spot.seatScale]}
+                        {spot.seatDetail ? `（${spot.seatDetail}）` : ''}
+                      </small>
+                    )}
                   </div>
                   <div>
                     <button type="button" onClick={() => startEdit(spot)}>
@@ -239,6 +495,7 @@ export default function Admin() {
                     <input
                       required
                       pattern="[a-z0-9][a-z0-9-]{0,63}"
+                      placeholder="例: sakae-sakaechika-bench-01"
                       value={draft.id}
                       disabled={Boolean(editing)}
                       onChange={(e) => change('id', e.target.value)}
@@ -249,6 +506,7 @@ export default function Admin() {
                     <input
                       required
                       maxLength={600}
+                      placeholder="例: サカエチカ クリスタル広場西ベンチ"
                       value={draft.name}
                       onChange={(e) => change('name', e.target.value)}
                     />
@@ -290,8 +548,18 @@ export default function Admin() {
                   住所
                   <input
                     required
+                    placeholder="例: 名古屋市中区栄三丁目4-6 先"
                     value={draft.address}
                     onChange={(e) => change('address', e.target.value)}
+                  />
+                </label>
+                <label>
+                  行き方メモ（出口・目印など200文字以内）
+                  <input
+                    maxLength={200}
+                    placeholder="例: 栄駅8番出口から徒歩2分、サカエチカのゴンチャ前"
+                    value={draft.accessNote ?? ''}
+                    onChange={(e) => change('accessNote', e.target.value)}
                   />
                 </label>
                 <div className={styles.two}>
@@ -320,6 +588,152 @@ export default function Admin() {
                     />
                   </label>
                 </div>
+
+                <div className={styles.two}>
+                  <label>
+                    席数感（パッと見）
+                    <select
+                      value={draft.seatScale ?? ''}
+                      onChange={(e) =>
+                        change(
+                          'seatScale',
+                          (e.target.value || undefined) as
+                            SeatScale | undefined,
+                        )
+                      }
+                    >
+                      <option value="">未選択（現地確認中）</option>
+                      {Object.entries(seatScaleLabels).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    詳細席数（120文字以内）
+                    <input
+                      maxLength={120}
+                      placeholder="例: 約9席（3人掛けベンチ3台）"
+                      value={draft.seatDetail ?? ''}
+                      onChange={(e) => change('seatDetail', e.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <fieldset className={styles.fieldset}>
+                  <legend>こだわり設備（チェックでON）</legend>
+                  <div className={styles.checkboxGrid}>
+                    {AMENITY_CHECKBOXES.map((item) => (
+                      <label key={item.key} className={styles.checkboxLabel}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(draft.amenities?.[item.key])}
+                          onChange={(e) =>
+                            toggleAmenityBoolean(item.key, e.target.checked)
+                          }
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <div className={styles.seatingCheckSection}>
+                    <span className={styles.subLegend}>
+                      椅子の種類（複数可）
+                    </span>
+                    <div className={styles.checkboxGrid}>
+                      {SEATING_CHECKBOXES.map((item) => (
+                        <label
+                          key={item.value}
+                          className={styles.checkboxLabel}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(
+                              draft.amenities?.seatingTypes?.includes(
+                                item.value,
+                              ),
+                            )}
+                            onChange={(e) =>
+                              toggleSeatingType(item.value, e.target.checked)
+                            }
+                          />
+                          <span>{item.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset className={styles.fieldset}>
+                  <legend>
+                    スポット写真（最大10枚・HTTPSまたは /photos/...）
+                  </legend>
+                  <div className={styles.photoRows}>
+                    {(draft.photos ?? []).map((photo, index) => (
+                      <div key={index} className={styles.photoRow}>
+                        <div className={styles.photoRowTop}>
+                          <label className={styles.photoRoleLabel}>
+                            種別
+                            <select
+                              value={photo.role ?? 'spot'}
+                              onChange={(e) =>
+                                updatePhotoRow(index, {
+                                  role: e.target.value as PhotoRole,
+                                })
+                              }
+                            >
+                              {PHOTO_ROLE_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className={styles.photoUrlLabel}>
+                            写真URL（https://... または /photos/...）
+                            <input
+                              type="text"
+                              placeholder="/photos/sakae-01-spot.jpg"
+                              value={photo.url}
+                              onChange={(e) =>
+                                updatePhotoRow(index, { url: e.target.value })
+                              }
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className={styles.removePhotoBtn}
+                            onClick={() => removePhotoRow(index)}
+                          >
+                            削除
+                          </button>
+                        </div>
+                        <label>
+                          キャプション（任意・120文字以内）
+                          <input
+                            type="text"
+                            maxLength={120}
+                            placeholder="例: クリスタル広場西側の木製ベンチ（場所の写真）"
+                            value={photo.caption ?? ''}
+                            onChange={(e) =>
+                              updatePhotoRow(index, { caption: e.target.value })
+                            }
+                          />
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.addPhotoBtn}
+                    disabled={(draft.photos?.length ?? 0) >= 10}
+                    onClick={addPhotoRow}
+                  >
+                    ＋ 写真入力欄を追加
+                  </button>
+                </fieldset>
+
                 <label>
                   休憩利用条件
                   <textarea
@@ -331,7 +745,7 @@ export default function Admin() {
                   />
                 </label>
                 <label>
-                  確認済み設備（1行に1件）
+                  確認済み設備テキスト（1行に1件）
                   <textarea
                     rows={3}
                     value={draft.facilities.join('\n')}
@@ -403,6 +817,51 @@ export default function Admin() {
           </div>
         </>
       )}
+
+      {/* フェイクドア需要計測ログ（この端末での検証用カウント表示＆リセット） */}
+      <section
+        className={styles.telemetrySection}
+        aria-labelledby="admin-telemetry-title"
+      >
+        <div className={styles.sectionTitle}>
+          <div>
+            <h2 id="admin-telemetry-title">
+              フェイクドア需要計測ログ（この端末のクリック集計）
+            </h2>
+            <p className={styles.help}>
+              プロトタイプの「近日公開」ボタンおよびLINE友だち追加ボタンの押下回数を表示します。
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTelemetry(clearTelemetryStore())}
+          >
+            計測カウントをリセット
+          </button>
+        </div>
+        <div className={styles.telemetryGrid}>
+          {TELEMETRY_EVENT_ORDER.map((key) => {
+            const entry = telemetry[key];
+            return (
+              <div key={key} className={styles.telemetryCard}>
+                <span className={styles.telemetryLabel}>
+                  {TELEMETRY_EVENT_LABELS[key]}
+                </span>
+                <strong className={styles.telemetryCount}>
+                  {entry?.count ?? 0}回
+                </strong>
+                {entry?.lastClickedAt && (
+                  <small className={styles.telemetryMeta}>
+                    最終: {entry.lastClickedAt.slice(0, 19).replace('T', ' ')}
+                    {entry.lastTarget ? `（${entry.lastTarget}）` : ''}
+                  </small>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       <p role="status" className={styles.status}>
         {message}
       </p>

@@ -1,21 +1,57 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { areas, categories, defaultFilters } from '../lib/config';
-import { searchSpots, formatDistance, type Filters } from '../lib/search';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import {
+  areas,
+  categories,
+  defaultFilters,
+  LINE_OFFICIAL_URL,
+} from '../lib/config';
+import {
+  searchSpots,
+  formatWalkingDistance,
+  getSeatScaleBadgeText,
+  getSpotAmenityTags,
+  type Filters,
+} from '../lib/search';
 import { mapLinks } from '../lib/mapLinks';
 import type { Coordinates, Spot } from '../lib/validation';
 import { isSpotInViewport, type MapViewport } from '../lib/mapViewport';
+import {
+  clearTelemetryStore,
+  loadTelemetryStore,
+  recordTelemetryEvent,
+  TELEMETRY_EVENT_LABELS,
+  TELEMETRY_EVENT_ORDER,
+  type TelemetryEventId,
+  type TelemetryStore,
+} from '../lib/telemetry';
 import { useSpots } from '../hooks/useSpots';
-import { useGeolocation } from '../hooks/useGeolocation';
+import { useGeolocation, type LocatedPoint } from '../hooks/useGeolocation';
 import { SearchControls } from '../components/search/SearchControls';
 import { SpotList } from '../components/spots/SpotList';
 import { SpotCard } from '../components/spots/SpotCard';
 import { StatusPanel } from '../components/ui/StatusPanel';
 import { MapBoundary } from '../components/ui/MapBoundary';
 import { SheetGrip } from '../components/ui/SheetGrip';
+import {
+  WhooBottomDock,
+  type DockTab,
+} from '../components/dock/WhooBottomDock';
+import { FakeDoorSheet } from '../components/sheets/FakeDoorSheet';
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
 type Panel = 'closed' | 'results' | 'place' | 'info';
+
+interface FakeDoorModalState {
+  eventId: TelemetryEventId;
+  targetName?: string;
+}
+
+const DOCK_TAB_TO_TELEMETRY: Record<DockTab, TelemetryEventId> = {
+  post: 'fake_door_dock_post',
+  chat: 'fake_door_dock_chat',
+  saved: 'fake_door_dock_saved',
+};
 
 export default function App() {
   const data = useSpots();
@@ -33,16 +69,34 @@ export default function App() {
     null,
   );
   const [cameraKey, setCameraKey] = useState(0);
+  const [userLocation, setUserLocation] = useState<LocatedPoint | null>(null);
 
-  const geo = useGeolocation((point) => {
-    setOrigin(point);
-    setCameraKey((n) => n + 1);
-    setMapBounds(null);
-    setPendingViewport(null);
+  const [fakeDoorModal, setFakeDoorModal] = useState<FakeDoorModalState | null>(
+    null,
+  );
+  const [activeDockTab, setActiveDockTab] = useState<DockTab | null>(null);
+  const [telemetry, setTelemetry] = useState<TelemetryStore>(() =>
+    loadTelemetryStore(),
+  );
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const geo = useGeolocation((point, meta) => {
+    setUserLocation(point);
+    setOrigin({ lat: point.lat, lon: point.lon });
     setArea('current');
-    setSelected(null);
-    setPanel('results');
+    if (meta.shouldFocusCamera) {
+      setCameraKey((n) => n + 1);
+      setMapBounds(null);
+      setPendingViewport(null);
+      setSelected(null);
+    }
   });
+  const { locate: requestInitialLocation } = geo;
+  useEffect(() => {
+    requestInitialLocation({ silentIfUnsupported: true });
+  }, [requestInitialLocation]);
+  const hasUserLocation = Boolean(userLocation);
+  const activeToast = toastMessage ?? geo.toastMessage;
   const today = new Date().toISOString().slice(0, 10);
   const results = useMemo(() => {
     const found = searchSpots(
@@ -57,6 +111,16 @@ export default function App() {
   }, [data.spots, origin, filters, today, mapBounds]);
   const selectedResult = results.find((result) => result.spot.id === selected);
   const selectedId = selectedResult?.spot.id ?? null;
+  const selectedAmenityTags = selectedResult
+    ? getSpotAmenityTags(selectedResult.spot)
+    : [];
+  const selectedSeatBadge = selectedResult
+    ? getSeatScaleBadgeText(selectedResult.spot)
+    : '';
+  const selectedWalkingLabel =
+    selectedResult && hasUserLocation
+      ? formatWalkingDistance(selectedResult.distance)
+      : null;
   const areaName =
     area === 'current'
       ? '現在地'
@@ -66,8 +130,26 @@ export default function App() {
   const filtered =
     filters.query !== defaultFilters.query ||
     filters.category !== defaultFilters.category ||
-    filters.cost !== defaultFilters.cost ||
-    filters.radius !== defaultFilters.radius;
+    filters.radius !== defaultFilters.radius ||
+    Boolean(filters.freeOnly) ||
+    Boolean(filters.smokingSpace) ||
+    filters.indoor !== defaultFilters.indoor ||
+    filters.toilet !== defaultFilters.toilet ||
+    filters.power !== defaultFilters.power ||
+    filters.desk !== defaultFilters.desk ||
+    filters.seatingType !== defaultFilters.seatingType ||
+    filters.vendingMachine !== defaultFilters.vendingMachine ||
+    (filters.seatingTypes?.length ?? 0) > 0 ||
+    (filters.deskLevels?.length ?? 0) > 0 ||
+    (filters.roofLevels?.length ?? 0) > 0 ||
+    (filters.smokingLevels?.length ?? 0) > 0 ||
+    (filters.costTiers?.length ?? 0) > 0 ||
+    (filters.acLevels?.length ?? 0) > 0 ||
+    (filters.wifiLevels?.length ?? 0) > 0 ||
+    (filters.powerLevels?.length ?? 0) > 0 ||
+    (filters.seatScales?.length ?? 0) > 0 ||
+    (filters.crowdLevels?.length ?? 0) > 0 ||
+    (filters.stayDurations?.length ?? 0) > 0;
   const walking = selectedResult
     ? mapLinks(selectedResult.spot).find((link) =>
         link.label.includes('徒歩ルート'),
@@ -77,10 +159,41 @@ export default function App() {
   const activePanel =
     data.status === 'error' && panel === 'closed' ? 'results' : panel;
 
+  function showToast(msg: string): void {
+    setToastMessage(msg);
+  }
+
+  function dismissActiveToast(): void {
+    setToastMessage(null);
+    geo.dismissToast();
+  }
+
+  function openFakeDoor(eventId: TelemetryEventId, targetName?: string): void {
+    const updated = recordTelemetryEvent(eventId, targetName);
+    setTelemetry(updated);
+    setFakeDoorModal({ eventId, targetName });
+  }
+
+  function closeFakeDoor(): void {
+    setFakeDoorModal(null);
+    setActiveDockTab(null);
+  }
+
+  function handleLineAction(): void {
+    const updated = recordTelemetryEvent('line_official_add');
+    setTelemetry(updated);
+    if (LINE_OFFICIAL_URL.trim().length > 0) {
+      window.location.assign(LINE_OFFICIAL_URL);
+      return;
+    }
+    showToast('LINE公式アカウントURL準備中（近日連携）');
+  }
+
   function chooseArea(id: string): void {
     const next = areas.find((item) => item.id === id);
     if (!next) return;
     geo.cancel();
+    setUserLocation(null);
     setArea(id);
     setOrigin(next);
     setMapBounds(null);
@@ -93,8 +206,10 @@ export default function App() {
     setFilters(next);
     setMapBounds(null);
     setPendingViewport(null);
-    setSelected(null);
-    setPanel('results');
+    if (panel === 'place') {
+      setSelected(null);
+      setPanel('closed');
+    }
   }
   function selectSpot(id: string): void {
     setPendingViewport(null);
@@ -160,6 +275,25 @@ export default function App() {
       card?.querySelector('button')?.focus({ preventScroll: true });
     });
   }
+  function handleDockTab(tab: DockTab): void {
+    if (activeDockTab === tab && fakeDoorModal) {
+      closeFakeDoor();
+      return;
+    }
+    setActiveDockTab(tab);
+    const eventId = DOCK_TAB_TO_TELEMETRY[tab];
+    openFakeDoor(eventId);
+  }
+  function handleLocateReturn(): void {
+    if (userLocation) {
+      setOrigin({ lat: userLocation.lat, lon: userLocation.lon });
+      setCameraKey((n) => n + 1);
+      setArea('current');
+      setMapBounds(null);
+      setPendingViewport(null);
+    }
+    geo.locate();
+  }
 
   return (
     <main className={styles.shell}>
@@ -177,6 +311,7 @@ export default function App() {
             <MapView
               results={results}
               origin={origin}
+              userLocation={userLocation}
               selected={selectedId}
               onSelect={selectSpot}
               onViewportChange={setPendingViewport}
@@ -195,67 +330,116 @@ export default function App() {
           このエリアを検索
         </button>
       )}
+
+      {activeToast && (
+        <div className={styles.toastBar} role="status" aria-live="polite">
+          <span>{activeToast}</span>
+          <button
+            type="button"
+            className={styles.toastClose}
+            aria-label="通知を閉じる"
+            onClick={dismissActiveToast}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* マップ上部は現在のデザイン・構成を維持 */}
       <div className={styles.searchDock}>
         <SearchControls
           area={area}
           chooseArea={chooseArea}
           filters={filters}
           setFilters={updateFilters}
+          onResetFilters={() => updateFilters({ ...defaultFilters })}
+          resultCount={results.length}
           geo={geo}
           onShowResults={openResults}
           spots={data.spots}
           onChooseSuggestion={chooseSuggestion}
+          onOpenFakeDoor={openFakeDoor}
         />
       </div>
+
+      {/* 右上ユーティリティ（アカウント + 使い方・情報ボタン + スポット一覧クイックアクセス） */}
       <div className={styles.utilityDock}>
+        <button
+          className={styles.accountButton}
+          type="button"
+          aria-label="アカウント"
+          title="アカウント（近日公開予定）"
+          onClick={() => openFakeDoor('fake_door_account')}
+        >
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="11" fill="#e8ecef" />
+            <circle cx="12" cy="9.2" r="3.6" fill="#707b80" />
+            <path
+              d="M5.6 19.2c1.4-2.8 3.7-4.2 6.4-4.2s5 1.4 6.4 4.2a10.9 10.9 0 0 1-12.8 0Z"
+              fill="#707b80"
+            />
+          </svg>
+        </button>
         <button
           className={styles.utilityButton}
           type="button"
-          aria-label="掲載情報について"
+          aria-label="使い方・情報"
+          title="使い方・情報"
           aria-pressed={activePanel === 'info'}
           onClick={() => setPanel(activePanel === 'info' ? 'closed' : 'info')}
         >
           i
         </button>
         <button
-          className={styles.utilityButton}
+          className={`${styles.railIconButton} ${activePanel === 'results' ? styles.railIconActive : ''}`}
           type="button"
-          aria-label="現在地から探す"
-          disabled={geo.pending}
-          onClick={geo.locate}
+          aria-label="スポット一覧を開く"
+          aria-pressed={activePanel === 'results'}
+          title="スポット一覧"
+          onClick={() =>
+            activePanel === 'results' ? closePanel() : openResults()
+          }
         >
           <svg
-            width="23"
-            height="23"
+            width="21"
+            height="21"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.8"
+            strokeWidth="2.2"
+            strokeLinecap="round"
             aria-hidden="true"
           >
-            <circle cx="12" cy="12" r="6" />
-            <circle cx="12" cy="12" r="2" />
-            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+            <path d="M8 6h13M8 12h13M8 18h13" />
+            <circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none" />
           </svg>
+          {data.status === 'ready' && (
+            <span className={styles.railCount} aria-hidden="true">
+              {results.length}
+            </span>
+          )}
         </button>
-        {geo.message && (
-          <p role="status" className={styles.geoMessage}>
-            {geo.message}
-          </p>
-        )}
       </div>
 
-      {activePanel === 'closed' && (
-        <button
-          className={styles.exploreButton}
-          type="button"
-          onClick={openResults}
-          aria-label="スポット一覧を開く"
-        >
-          スポットを見る
-          {data.status === 'ready' ? ` · ${results.length}件` : ''}
-        </button>
-      )}
+      {/* whoo風 下部3ボタン（右から「保存済みの場所」「チャット」「投稿」）+ 右下現在地ボタン */}
+      <WhooBottomDock
+        activeTab={activeDockTab}
+        onSelectTab={handleDockTab}
+        savedCount={0}
+        hasUnreadChat={false}
+        onLocate={handleLocateReturn}
+        geoPending={geo.pending}
+        geoActive={hasUserLocation}
+        geoMessage={activeToast ? null : geo.message}
+      />
 
       {activePanel === 'results' && (
         <section
@@ -312,6 +496,7 @@ export default function App() {
                   onSelect={selectSpot}
                   onShowMap={selectSpot}
                   today={today}
+                  hasUserLocation={hasUserLocation}
                 />
               ) : (
                 <StatusPanel
@@ -340,11 +525,34 @@ export default function App() {
         >
           <SheetGrip onUp={() => setExpanded(true)} onDown={reducePlace} />
           <header className={styles.placeHeader}>
-            <div>
+            <div className={styles.placeHeaderBody}>
               <h2 id="selected-place-title">{selectedResult.spot.name}</h2>
-              <p>
-                {categories[selectedResult.spot.category]} ·{' '}
-                {formatDistance(selectedResult.distance)}
+              <div className={styles.placeMetaRow}>
+                <span>{categories[selectedResult.spot.category]}</span>
+                {selectedWalkingLabel && (
+                  <span className={styles.peekWalkingBadge}>
+                    {selectedWalkingLabel}
+                  </span>
+                )}
+                <span
+                  className={`${styles.peekSeatBadge} ${selectedResult.spot.seatScale ? styles.peekSeatConfirmed : styles.peekSeatPending}`}
+                >
+                  {selectedSeatBadge}
+                </span>
+              </div>
+              {selectedAmenityTags.length > 0 && (
+                <ul className={styles.peekTagList} aria-label="対応設備">
+                  {selectedAmenityTags.map((tag) => (
+                    <li key={tag} className={styles.peekTag}>
+                      {tag}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className={styles.peekAccess}>
+                {selectedResult.spot.accessNote
+                  ? `📍 行き方：${selectedResult.spot.accessNote}`
+                  : `📍 ${selectedResult.spot.address}`}
               </p>
             </div>
             <button
@@ -363,27 +571,53 @@ export default function App() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {walking.label}
+                Googleマップで徒歩ルート
                 <span className="srOnly">（新しいタブ）</span>
               </a>
             )}
             <button
+              type="button"
               onClick={() => setExpanded(!expanded)}
               aria-expanded={expanded}
             >
               {expanded ? '詳細を閉じる' : '詳細を見る'}
             </button>
-            <button onClick={openSelectedInList}>一覧で詳細を見る</button>
+            <button
+              type="button"
+              onClick={() =>
+                openFakeDoor('fake_door_place_save', selectedResult.spot.name)
+              }
+            >
+              保存
+            </button>
+            <button type="button" onClick={openSelectedInList}>
+              一覧で詳細を見る
+            </button>
           </div>
+          {!expanded && (
+            <div className={styles.peekLineBar}>
+              <button
+                type="button"
+                className={styles.peekLineBtn}
+                onClick={handleLineAction}
+              >
+                次回もすぐ開くなら <strong>→ LINEで常備</strong>
+              </button>
+            </div>
+          )}
           {expanded && (
             <div className={styles.expandedDetails}>
               <SpotCard
                 result={selectedResult}
                 index={results.indexOf(selectedResult)}
                 selected
+                mode="detail"
+                hasUserLocation={hasUserLocation}
                 onSelect={() => setExpanded(false)}
                 onShowMap={() => setExpanded(false)}
                 today={today}
+                onOpenFakeDoor={openFakeDoor}
+                onLineAction={handleLineAction}
               />
             </div>
           )}
@@ -396,7 +630,10 @@ export default function App() {
           aria-labelledby="info-title"
         >
           <header className={styles.panelHeader}>
-            <h2 id="info-title">LeSpotについて</h2>
+            <div>
+              <h2 id="info-title">使い方・再訪ガイド</h2>
+              <p>栄・久屋大通・矢場町の無料休憩スポット検索</p>
+            </div>
             <button
               className={styles.closeButton}
               onClick={closePanel}
@@ -405,15 +642,143 @@ export default function App() {
               ×
             </button>
           </header>
-          <p>名古屋の確認済み休憩スポットを地図から探せます。</p>
-          <p>
-            距離は直線距離、ピンは施設の代表位置です。入口・休憩席・空席・営業状況を保証しません。出典・確認日は各スポットの詳細で確認できます。
-          </p>
-          <p>
-            現在地は許可した場合だけ取得し、保存しません。地図表示で国土地理院にIPアドレスと表示範囲が伝わります。
-          </p>
-          <a href="/admin.html">運営者向け管理</a>
+
+          <div className={styles.infoScroll}>
+            {/* 1. 3ステップの使い方ガイド */}
+            <section
+              className={styles.infoCard}
+              aria-labelledby="guide-steps-title"
+            >
+              <h3 id="guide-steps-title" className={styles.infoSectionTitle}>
+                迷わず休める3ステップ
+              </h3>
+              <ol className={styles.stepList}>
+                <li>
+                  <span className={styles.stepNum}>1</span>
+                  <div>
+                    <strong>「屋内・トイレ・充電」で絞る</strong>
+                    <p>
+                      検索バー下のワンタップチップやこだわり条件から、今の気分に合う無料スポットを絞り込みます。
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className={styles.stepNum}>2</span>
+                  <div>
+                    <strong>場所と目印の写真・席数を見る</strong>
+                    <p>
+                      ピンをタップして、パッと見の席数感（少なめ／普通／多め）や出口・店舗目印を確認します。
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className={styles.stepNum}>3</span>
+                  <div>
+                    <strong>Googleマップで迷わず到着</strong>
+                    <p>
+                      「Googleマップで徒歩ルート」を押すと、現在地から目的地まで迷わずナビを開始できます。
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            </section>
+
+            {/* 2. LINE公式アカウントでマップを常備するカード（メイン再訪導線） */}
+            <section
+              className={`${styles.infoCard} ${styles.lineCard}`}
+              aria-labelledby="line-card-title"
+            >
+              <span className={styles.lineCardBadge}>おすすめ再訪導線</span>
+              <h3 id="line-card-title" className={styles.infoSectionTitle}>
+                LINE公式アカウントでマップを常備
+              </h3>
+              <p className={styles.infoCardText}>
+                栄や矢場町で歩き疲れたとき、ブラウザで検索し直さなくてもLINEのトーク画面から1秒で無料休憩マップを開けます。
+              </p>
+              <button
+                type="button"
+                className={styles.lineCtaButton}
+                onClick={handleLineAction}
+              >
+                LINE公式アカウントを友だち追加（無料）
+              </button>
+            </section>
+
+            {/* 3. ホーム画面に追加する手順ガイド（補助導線） */}
+            <section
+              className={styles.infoCard}
+              aria-labelledby="homescreen-title"
+            >
+              <h3 id="homescreen-title" className={styles.infoSectionTitle}>
+                スマホのホーム画面に追加する手順
+              </h3>
+              <div className={styles.homeGuideGrid}>
+                <div className={styles.homeGuideItem}>
+                  <strong>iPhone（Safari）</strong>
+                  <p>
+                    画面下の共有ボタン「□↑」をタップ →「ホーム画面に追加」を選択
+                  </p>
+                </div>
+                <div className={styles.homeGuideItem}>
+                  <strong>Android（Chrome）</strong>
+                  <p>右上のメニュー「⋮」をタップ →「ホーム画面に追加」を選択</p>
+                </div>
+              </div>
+            </section>
+
+            {/* 4. このアプリについて・運営者向けリンク・需要計測確認 */}
+            <section
+              className={styles.infoFooterSection}
+              aria-labelledby="about-app-title"
+            >
+              <h3 id="about-app-title" className={styles.infoSectionTitle}>
+                このアプリについて
+              </h3>
+              <p>
+                距離は直線距離、ピンは施設の代表位置です。入口・休憩席・空席・営業状況を保証しません。出典・確認日は各スポットの詳細で確認できます。
+              </p>
+              <p>
+                現在地は許可した場合だけ取得し、保存しません。地図表示ではOpenFreeMapにIPアドレスと表示範囲が伝わります。現在地座標は送信しません。
+              </p>
+
+              <details className={styles.telemetryDetails}>
+                <summary>近日公開機能の需要計測（テスト集計）</summary>
+                <ul className={styles.telemetryList}>
+                  {TELEMETRY_EVENT_ORDER.map((key) => (
+                    <li key={key}>
+                      <span>{TELEMETRY_EVENT_LABELS[key]}</span>
+                      <strong>{telemetry[key]?.count ?? 0}回</strong>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className={styles.telemetryReset}
+                  onClick={() => setTelemetry(clearTelemetryStore())}
+                >
+                  集計をリセット
+                </button>
+              </details>
+
+              <div className={styles.operatorLinks}>
+                <a href="/admin.html">運営者向け管理</a>
+                {' · '}
+                <a href="/lespot.zip" download="lespot.zip">
+                  最新プロジェクトZIPを保存
+                </a>
+              </div>
+            </section>
+          </div>
         </aside>
+      )}
+
+      {fakeDoorModal && (
+        <FakeDoorSheet
+          eventId={fakeDoorModal.eventId}
+          targetName={fakeDoorModal.targetName}
+          onClose={closeFakeDoor}
+          onLineAction={handleLineAction}
+        />
       )}
     </main>
   );

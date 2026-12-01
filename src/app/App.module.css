@@ -14,12 +14,14 @@
   z-index: 0;
 }
 
+/* マップ上部は現在のレイアウトを維持（PC・タブレット・横画面では検索バー横にクイック検索を並べる） */
 .searchDock {
   position: absolute;
   top: max(16px, env(safe-area-inset-top));
   left: 16px;
-  z-index: 1100;
-  width: min(412px, calc(100% - 88px));
+  z-index: 1120;
+  width: calc(100% - 92px);
+  pointer-events: none;
 }
 
 .utilityDock {
@@ -33,17 +35,7 @@
   gap: 10px;
 }
 
-.geoMessage {
-  max-width: min(290px, 75vw);
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 9px;
-  background: white;
-  color: #6e593b;
-  font-size: 0.76rem;
-  box-shadow: 0 2px 10px #0002;
-}
-
+.accountButton,
 .utilityButton,
 .closeButton {
   display: grid;
@@ -51,6 +43,23 @@
   border: 0;
   background: white;
   color: #41494b;
+}
+
+.accountButton {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 2px 9px #26323822;
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms ease;
+}
+
+.accountButton:hover {
+  box-shadow: 0 3px 12px #26323833;
+  transform: scale(1.03);
 }
 
 .utilityButton {
@@ -62,45 +71,78 @@
   font-style: italic;
 }
 
-.exploreButton {
-  position: absolute;
-  bottom: max(28px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  min-height: 44px;
-  padding: 8px 22px;
+.railIconButton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
   border: 0;
-  border-radius: 24px;
-  background: #20292b;
-  color: white;
-  font-size: 0.85rem;
-  font-weight: 650;
-  white-space: nowrap;
-  box-shadow: 0 2px 10px #0004;
+  border-radius: 50%;
+  background: white;
+  color: #41494b;
+  box-shadow: 0 2px 9px #26323822;
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
-.exploreButton:hover {
-  background: #394749;
+.railIconButton:hover {
+  background: #eaf4f2;
+  color: #08796f;
+}
+
+.railIconActive,
+.railIconButton.railIconActive:hover {
+  background: #08796f;
+  color: #ffffff;
+}
+
+.railCount {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #08796f;
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 19px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border: 2px solid #ffffff;
+}
+
+.railIconActive .railCount {
+  background: #ffffff;
+  color: #08796f;
+  border-color: #08796f;
 }
 
 .overlayPanel {
   position: absolute;
   z-index: 1050;
-  background: white;
-  box-shadow: 0 8px 28px #17262a30;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 14px 36px rgba(11, 12, 14, 0.22);
   overflow: hidden;
-  color: #252e30;
+  color: #161b1f;
 }
 
-.resultsPanel {
-  top: 82px;
-  bottom: 18px;
+.resultsPanel,
+.dockSheet {
+  top: 84px;
+  bottom: 24px;
   left: 16px;
   width: min(412px, calc(100% - 32px));
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: 24px;
 }
 
 .panelHeader,
@@ -115,23 +157,25 @@
 .panelHeader h2,
 .placeHeader h2 {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 730;
-  line-height: 1.4;
+  font-size: 1.06rem;
+  font-weight: 780;
+  line-height: 1.35;
+  color: #0b0c0e;
 }
 
 .panelHeader h2 span {
   color: #657377;
   font-size: 0.83rem;
-  font-weight: 500;
+  font-weight: 600;
   margin-left: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .panelHeader p,
 .placeHeader p {
-  margin: 5px 0 0;
+  margin: 4px 0 0;
   font-size: 0.76rem;
-  color: #677578;
+  color: #647177;
 }
 
 .closeButton {
@@ -140,12 +184,14 @@
   height: 36px;
   min-height: 36px;
   padding: 0;
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   flex: none;
+  background: #f2f4f5;
+  color: #161b1f;
 }
 
 .closeButton:hover {
-  background: #eff3f2;
+  background: #e4e8ea;
 }
 
 .resetBar {
@@ -159,6 +205,7 @@
   padding: 0;
   color: #08796f;
   font-size: 0.78rem;
+  font-weight: 650;
 }
 
 .scrollBody {
@@ -169,18 +216,97 @@
 }
 
 .placePanel {
-  bottom: 22px;
+  bottom: 24px;
   left: 16px;
   width: min(412px, calc(100% - 32px));
-  border-radius: 12px;
+  border-radius: 24px;
+}
+
+.placeHeaderBody {
+  min-width: 0;
+  flex: 1;
+}
+
+.placeMetaRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: #546266;
+}
+
+.peekWalkingBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #174ea6;
+  border: 1px solid #c2d7fa;
+  font-size: 0.71rem;
+  font-weight: 750;
+}
+
+.peekSeatBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 750;
+}
+
+.peekSeatConfirmed {
+  background: #e5f3f1;
+  color: #08796f;
+  border: 1px solid #b5dcd6;
+}
+
+.peekSeatPending {
+  background: #f1f5f4;
+  color: #516165;
+  border: 1px solid #d7e0de;
+}
+
+.peekTagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 7px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.peekTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #f4f8f7;
+  border: 1px solid #dce6e4;
+  color: #354448;
+  font-size: 0.69rem;
+  font-weight: 650;
+}
+
+.peekAccess {
+  margin: 6px 0 0;
+  font-size: 0.77rem;
+  font-weight: 650;
+  color: #1f3330;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .placeActions {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 7px;
   flex-wrap: wrap;
-  padding: 4px 18px 16px;
+  padding: 4px 18px 12px;
 }
 
 .placeActions a,
@@ -188,57 +314,314 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 42px;
-  border-radius: 22px;
+  min-height: 40px;
+  border-radius: 13px;
   font-size: 0.76rem;
   font-weight: 700;
   text-decoration: none;
-  padding: 8px 14px;
+  padding: 7px 13px;
+  white-space: nowrap;
 }
 
 .directions {
   background: #08796f;
-  color: #fff;
+  color: #ffffff;
+}
+
+.directions:hover {
+  background: #06625a;
 }
 
 .placeActions button {
   border: 1px solid #d5dddb;
   background: white;
-  color: #445356;
+  color: #344447;
+}
+
+.placeActions button:hover {
+  background: #eaf4f2;
+}
+
+.peekLineBar {
+  padding: 0 18px 14px;
+}
+
+.peekLineBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid #d2e4e0;
+  background: #f3faf8;
+  color: #243835;
+  font-size: 0.73rem;
+}
+
+.peekLineBtn strong {
+  color: #08796f;
+  font-weight: 800;
+}
+
+.peekLineBtn:hover {
+  background: #e5f4f1;
 }
 
 .expandedDetails {
-  max-height: min(45dvh, 440px);
+  max-height: min(48dvh, 460px);
   overflow-y: auto;
-  border-top: 1px solid #e8ecea;
+  border-top: 1px solid rgba(11, 12, 14, 0.08);
 }
 
 .infoPanel {
-  top: 82px;
+  top: 192px;
   right: 16px;
-  width: min(360px, calc(100% - 32px));
-  border-radius: 12px;
-  padding-bottom: 20px;
+  width: min(388px, calc(100% - 32px));
+  max-height: calc(100dvh - 212px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
 }
 
-.infoPanel p,
-.infoPanel > a {
+.infoScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.infoCard {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: #f8fbfa;
+  border: 1px solid #dfeae8;
+}
+
+.infoSectionTitle {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #1a2528;
+}
+
+.stepList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stepList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.stepNum {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #08796f;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  margin-top: 1px;
+}
+
+.stepList strong {
   display: block;
-  margin: 8px 18px 12px;
-  font-size: 0.79rem;
-  line-height: 1.7;
-  color: #5d6b6f;
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: #20282b;
 }
 
-.sheetHandle {
-  display: none;
+.stepList p {
+  margin: 2px 0 0;
+  font-size: 0.73rem;
+  line-height: 1.5;
+  color: #526165;
+}
+
+.lineCard {
+  background: linear-gradient(155deg, #eef9f6 0%, #e1f3ef 100%);
+  border-color: #b7ddd5;
+}
+
+.lineCardBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  margin-bottom: 5px;
+  border-radius: 999px;
+  background: #08796f;
+  color: #ffffff;
+  font-size: 0.67rem;
+  font-weight: 800;
+}
+
+.infoCardText {
+  margin: 0 0 10px;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: #354745;
+}
+
+.lineCtaButton {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid #08796f;
+  background: #08796f;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.lineCtaButton:hover {
+  background: #06635b;
+}
+
+.homeGuideGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.homeGuideItem {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2ecea;
+}
+
+.homeGuideItem strong {
+  display: block;
+  font-size: 0.75rem;
+  color: #08796f;
+}
+
+.homeGuideItem p {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: #4d5c60;
+}
+
+.infoFooterSection {
+  padding: 6px 4px 2px;
+  font-size: 0.74rem;
+  color: #546266;
+  line-height: 1.6;
+}
+
+.infoFooterSection p {
+  margin: 0 0 8px;
+}
+
+.telemetryDetails {
+  margin: 10px 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #f4f8f7;
+  border: 1px solid #dce7e5;
+  font-size: 0.73rem;
+}
+
+.telemetryDetails summary {
+  font-weight: 700;
+  color: #2c3e40;
+  cursor: pointer;
+}
+
+.telemetryList {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.telemetryList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.telemetryReset {
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid #cbd9d6;
+  background: #ffffff;
+  color: #48585b;
+  font-size: 0.7rem;
+}
+
+.operatorLinks {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e7eded;
+}
+
+.operatorLinks a {
+  color: #08796f;
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+
+.toastBar {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(440px, calc(100vw - 28px));
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #172625;
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.45;
+  box-shadow: 0 8px 24px rgba(15, 25, 27, 0.28);
+}
+
+.toastClose {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 0.95rem;
 }
 
 @media (max-width: 799px) {
   .searchDock {
     top: max(12px, env(safe-area-inset-top));
     left: 12px;
-    width: calc(100% - 76px);
+    width: calc(100% - 80px);
   }
 
   .utilityDock {
@@ -246,47 +629,53 @@
     right: 12px;
   }
 
+  .accountButton {
+    width: 46px;
+    height: 46px;
+    min-height: 46px;
+  }
+
   .utilityButton {
     width: 46px;
     height: 46px;
   }
 
+  .railIconButton {
+    width: 46px;
+    height: 46px;
+    min-height: 46px;
+    border-radius: 50%;
+  }
+
   .resultsPanel,
-  .placePanel {
+  .placePanel,
+  .dockSheet {
     top: auto;
     left: 0;
     right: 0;
     bottom: 0;
     width: 100%;
-    border-radius: 18px 18px 0 0;
+    border-radius: 24px 24px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  .resultsPanel {
-    height: min(65dvh, 620px);
-    max-height: calc(100dvh - 124px);
+  .resultsPanel,
+  .dockSheet {
+    height: min(68dvh, 620px);
+    max-height: calc(100dvh - 118px);
   }
 
   .placePanel {
-    max-height: calc(100dvh - 126px);
+    max-height: calc(100dvh - 122px);
   }
 
   .placeExpanded {
     max-height: min(74dvh, 720px);
   }
 
-  .sheetHandle {
-    display: block;
-    width: 34px;
-    height: 4px;
-    margin: 9px auto 0;
-    border-radius: 4px;
-    background: #d9dfe0;
-  }
-
   .panelHeader,
   .placeHeader {
-    padding: 12px 16px;
+    padding: 10px 16px 12px;
   }
 
   .placeActions {
@@ -298,16 +687,12 @@
   }
 
   .infoPanel {
-    top: 74px;
+    top: 180px;
     right: 12px;
     width: min(360px, calc(100% - 24px));
-    max-height: calc(100dvh - 105px);
+    max-height: calc(100dvh - 196px);
     overflow-y: auto;
     padding-bottom: 10px;
-  }
-
-  .exploreButton {
-    bottom: max(26px, env(safe-area-inset-bottom));
   }
 }
 
@@ -317,26 +702,26 @@
   }
 
   .placeActions {
-    gap: 5px;
+    gap: 6px;
   }
 
   .placeActions a,
   .placeActions button {
-    padding: 7px 9px;
+    padding: 7px 10px;
   }
 }
 
 .searchHere {
   position: absolute;
-  top: 90px;
+  top: max(84px, calc(env(safe-area-inset-top) + 68px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 1020;
-  background: #fff;
-  color: #096c63;
-  border-color: #d8e3e0;
-  box-shadow: 0 2px 10px #0003;
-  border-radius: 25px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #08796f;
+  border: 1px solid #d8e3e0;
+  box-shadow: 0 4px 16px rgba(36, 51, 50, 0.16);
+  border-radius: 999px;
   padding: 9px 20px;
   min-height: 44px;
   font-size: 0.81rem;
@@ -348,11 +733,13 @@
   background: #eaf5f2;
 }
 
-@media (max-width: 799px) {
+@media (max-width: 799px) and (orientation: portrait) {
   .searchHere {
-    top: max(90px, calc(env(safe-area-inset-top) + 72px));
+    top: max(124px, calc(env(safe-area-inset-top) + 112px));
   }
+}
 
+@media (max-width: 799px) {
   .resultsPanel.sheetPeek {
     height: 170px;
     min-height: 170px;

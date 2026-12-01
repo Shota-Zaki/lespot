@@ -27,6 +27,9 @@ export const spots: Spot[] = [
     category: 'cafe',
     cost: 'paid',
     lat: 35.172,
+    accessNote: '栄駅サカエチカ徒歩2分',
+    seatScale: 'normal',
+    seatDetail: '約8席（テーブル4卓）',
   },
   {
     ...spot,
