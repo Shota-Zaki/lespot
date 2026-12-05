@@ -67,22 +67,6 @@
   justify-content: center;
 }
 
-.chatUnreadDot {
-  position: absolute;
-  top: -2px;
-  right: -3px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #08796f;
-  border: 2px solid #ffffff;
-}
-
-.active .chatUnreadDot {
-  background: #ffffff;
-  border-color: #08796f;
-}
-
 .countDot {
   position: absolute;
   top: -6px;
