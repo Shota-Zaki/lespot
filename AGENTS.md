@@ -44,6 +44,8 @@ AGENTS → AI_WORK_STATE → NEXT_WORK → TASKSと対象設計を読む。開�
 
 検証済み範囲と未完了は`docs/worklog/`の作業記録と担当分のTASKS、NEXT_WORK、AI_WORK_STATEに残し、`/continue Shota-Zaki/lespot` で復元可能にする。
 
+進捗の確認・表示を頼まれたら、毎回`TASKS.md`と`NEXT_WORK.md`を直接読み、必要に応じて`AI_WORK_STATE.md`も参照して回答する。これらは正本として保ち、進捗を表示するためだけに変更したり、`TASKLIST.md`などの別コピーを作成・維持したりしない。このルールはGemini／Google AIなど他の協働AIにも適用する。
+
 ## UI設計の正本（2026-10-24更新）
 
 デザイン、レイアウト、インタラクションはリポジトリ直下の`design.md`を正本とする。地図は道路中心のラベル・施設記号なし表示。GPSは許可制・非永続化。施設の唯一の正本は現行DB（移行完了まではUpstash Redis、移行後はCloudflare D1）とし、更新時にDBを初期スナップショットで上書きしない。管理APIの認証・入力検証を維持する。
