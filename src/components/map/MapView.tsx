@@ -164,6 +164,8 @@ export default function MapView({
       setTileError(false);
       syncZoomAttr();
     };
+    const mapError = () => setTileError(true);
+    const mapLoaded = () => setTileError(false);
     m.on('dragstart', markUserMove);
     m.on('zoomstart', markUserMove);
     m.on('zoom', syncZoomAttr);

@@ -165,3 +165,34 @@
     left: 4px;
   }
 }
+
+.zoomControls {
+  position: absolute;
+  right: 12px;
+  bottom: 94px;
+  z-index: 800;
+  display: grid;
+  gap: 8px;
+}
+
+.zoomButton {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #d8dedb;
+  border-radius: 50%;
+  background: #fff;
+  color: #354144;
+  box-shadow: 0 2px 9px #26323833;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.zoomButton:hover {
+  background: #f2f5f4;
+}
+
+.zoomButton:focus-visible {
+  outline: 3px solid #1764bb;
+  outline-offset: 2px;
+}

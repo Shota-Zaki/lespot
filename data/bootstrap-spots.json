@@ -153,6 +153,366 @@
       "validUntil": "2027-03-31",
       "published": true,
       "fixture": false
+    },
+    {
+      "id": "meijo-koen-station-support-bench",
+      "name": "名城公園駅・親子ベンチ（改札外）",
+      "category": "public",
+      "lat": 35.190528,
+      "lon": 136.904748,
+      "address": "名古屋市北区名城町（名城公園駅・改札外）",
+      "cost": "unknown",
+      "conditions": "名古屋市交通局が駅構内に設置した「子ども・子育てサポートベンチ」で、どなたでも利用できると案内しています。駅の代表座標です。構内ベンチそのものの位置ではありません。 現在の設置状態・空席・利用条件の変更・料金の有無は現地未確認です。駅の案内表示を優先してください。",
+      "facilities": [
+        "親子ベンチ（交通局の設置案内あり。現況・空席は未確認）"
+      ],
+      "sourceUrl": "https://kotsu.city.nagoya.jp/rp/subway/trp0005401.htm",
+      "sourceLabel": "名古屋市交通局：子ども・子育てサポートベンチ設置駅",
+      "rights": "公式サイトのベンチ設置場所と利用対象の事実を独自に要約（写真・原文転載なし）。座標は駅の概略位置として参照：https://www.koumei2.com/station/station/443。座標はベンチの実測値ではありません。第三者地図画像や口コミ等の転載は行っていません。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-12-12",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "aratamabashi-station-support-bench",
+      "name": "新瑞橋駅・親子ベンチ（西改札外）",
+      "category": "public",
+      "lat": 35.11778,
+      "lon": 136.93667,
+      "address": "名古屋市瑞穂区洲山町（新瑞橋駅・西改札外）",
+      "cost": "unknown",
+      "conditions": "名古屋市交通局が駅構内に設置した「子ども・子育てサポートベンチ」で、どなたでも利用できると案内しています。駅の代表座標です。構内ベンチそのものの位置ではありません。 現在の設置状態・空席・利用条件の変更・料金の有無は現地未確認です。駅の案内表示を優先してください。",
+      "facilities": [
+        "親子ベンチ（交通局の設置案内あり。現況・空席は未確認）"
+      ],
+      "sourceUrl": "https://kotsu.city.nagoya.jp/rp/subway/trp0005401.htm",
+      "sourceLabel": "名古屋市交通局：子ども・子育てサポートベンチ設置駅",
+      "rights": "公式サイトのベンチ設置場所と利用対象の事実を独自に要約（写真・原文転載なし）。座標は駅の概略位置として参照：https://www.wikipedia-is-dead.com/wiki/%E6%96%B0%E7%91%9E%E6%A9%8B%E9%A7%85。座標はベンチの実測値ではありません。第三者地図画像や口コミ等の転載は行っていません。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-12-12",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "nagoya-subway-station-support-bench",
+      "name": "地下鉄名古屋駅・親子ベンチ（東改札外）",
+      "category": "public",
+      "lat": 35.171166,
+      "lon": 136.88413,
+      "address": "名古屋市中村区名駅（地下鉄名古屋駅・東改札外）",
+      "cost": "unknown",
+      "conditions": "名古屋市交通局が駅構内に設置した「子ども・子育てサポートベンチ」で、どなたでも利用できると案内しています。桜通線名古屋駅の代表座標です。東改札外ベンチそのものの位置を示していません。 現在の設置状態・空席・利用条件の変更・料金の有無は現地未確認です。駅の案内表示を優先してください。",
+      "facilities": [
+        "親子ベンチ（交通局の設置案内あり。現況・空席は未確認）"
+      ],
+      "sourceUrl": "https://kotsu.city.nagoya.jp/rp/subway/trp0005401.htm",
+      "sourceLabel": "名古屋市交通局：子ども・子育てサポートベンチ設置駅",
+      "rights": "公式サイトのベンチ設置場所と利用対象の事実を独自に要約（写真・原文転載なし）。座標は駅の概略位置として参照：https://mapfan.com/spots/SCH%2CJ%2C5VT。座標はベンチの実測値ではありません。第三者地図画像や口コミ等の転載は行っていません。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-12-12",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-12898367449",
+      "name": "名駅周辺のベンチ（01）",
+      "category": "other",
+      "lat": 35.1711545,
+      "lon": 136.875775,
+      "address": "名古屋市・名駅周辺（OSM記録座標 35.1711545, 136.875775。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/12898367449",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 12898367449、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/12898367449。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-10015239515",
+      "name": "伏見・丸の内周辺のベンチ（01）",
+      "category": "other",
+      "lat": 35.1677683,
+      "lon": 136.8921877,
+      "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1677683, 136.8921877。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/10015239515",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 10015239515、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/10015239515。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-9945170721",
+      "name": "伏見・丸の内周辺のベンチ（02）",
+      "category": "other",
+      "lat": 35.1683072,
+      "lon": 136.8971229,
+      "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1683072, 136.8971229。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/9945170721",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 9945170721、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/9945170721。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-5291422930",
+      "name": "伏見・丸の内周辺のベンチ（03）",
+      "category": "other",
+      "lat": 35.1712966,
+      "lon": 136.8993418,
+      "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1712966, 136.8993418。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/5291422930",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 5291422930、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/5291422930。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-5291422940",
+      "name": "伏見・丸の内周辺のベンチ（04）",
+      "category": "other",
+      "lat": 35.172395,
+      "lon": 136.8995286,
+      "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.172395, 136.8995286。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/5291422940",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 5291422940、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/5291422940。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-10559301646",
+      "name": "伏見・丸の内周辺のベンチ（05）",
+      "category": "other",
+      "lat": 35.178325,
+      "lon": 136.9023972,
+      "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.178325, 136.9023972。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/10559301646",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 10559301646、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/10559301646。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-5745085309",
+      "name": "伏見・丸の内周辺のベンチ（06）",
+      "category": "other",
+      "lat": 35.1773239,
+      "lon": 136.8946156,
+      "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1773239, 136.8946156。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/5745085309",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 5745085309、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/5745085309。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-6344772940",
+      "name": "伏見・丸の内周辺のベンチ（07）",
+      "category": "other",
+      "lat": 35.1643171,
+      "lon": 136.8991224,
+      "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1643171, 136.8991224。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/6344772940",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 6344772940、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/6344772940。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-12135386086",
+      "name": "栄・久屋大通周辺のベンチ（01）",
+      "category": "other",
+      "lat": 35.1809949,
+      "lon": 136.9097194,
+      "address": "名古屋市・栄・久屋大通周辺（OSM記録座標 35.1809949, 136.9097194。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/12135386086",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 12135386086、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/12135386086。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-10559301648",
+      "name": "栄・久屋大通周辺のベンチ（02）",
+      "category": "other",
+      "lat": 35.1784219,
+      "lon": 136.9042682,
+      "address": "名古屋市・栄・久屋大通周辺（OSM記録座標 35.1784219, 136.9042682。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/10559301648",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 10559301648、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/10559301648。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-10031292808",
+      "name": "大須周辺のベンチ（01）",
+      "category": "other",
+      "lat": 35.1572734,
+      "lon": 136.8929253,
+      "address": "名古屋市・大須周辺（OSM記録座標 35.1572734, 136.8929253。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/10031292808",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 10031292808、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/10031292808。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-8979383664",
+      "name": "大須周辺のベンチ（02）",
+      "category": "other",
+      "lat": 35.1564857,
+      "lon": 136.9093817,
+      "address": "名古屋市・大須周辺（OSM記録座標 35.1564857, 136.9093817。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/8979383664",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 8979383664、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/8979383664。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-3029248602",
+      "name": "鶴舞周辺のベンチ（01）",
+      "category": "other",
+      "lat": 35.1573977,
+      "lon": 136.9257428,
+      "address": "名古屋市・鶴舞周辺（OSM記録座標 35.1573977, 136.9257428。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/3029248602",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 3029248602、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/3029248602。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-6398525641",
+      "name": "鶴舞周辺のベンチ（02）",
+      "category": "other",
+      "lat": 35.1557448,
+      "lon": 136.9206425,
+      "address": "名古屋市・鶴舞周辺（OSM記録座標 35.1557448, 136.9206425。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/6398525641",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 6398525641、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/6398525641。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
+    },
+    {
+      "id": "osm-bench-6944805811",
+      "name": "鶴舞周辺のベンチ（03）",
+      "category": "other",
+      "lat": 35.1595768,
+      "lon": 136.9242103,
+      "address": "名古屋市・鶴舞周辺（OSM記録座標 35.1595768, 136.9242103。正確な住所は未確認）",
+      "cost": "unknown",
+      "conditions": "OpenStreetMapのベンチノードとして記録された地点です。参照した名古屋市の抽出ファイルは2025年6月30日更新の旧データであり、2026年現在の設置状況・公衆利用可否・料金・空席・設備は確認できていません。現地で位置と利用条件を確認してください。",
+      "facilities": [
+        "ベンチ（旧OSMデータ上の記録。現物・空席は未確認）"
+      ],
+      "sourceUrl": "https://www.openstreetmap.org/node/6944805811",
+      "sourceLabel": "OpenStreetMap：ベンチ地点（node 6944805811、旧データ）",
+      "rights": "位置・amenity=benchタグ：© OpenStreetMap contributors / ODbL 1.0（https://www.openstreetmap.org/copyright）。元ノード https://www.openstreetmap.org/node/6944805811。2025-06-30更新のMobility Sim Lab名古屋市OSM配布ファイル（https://mobilitysimlabcom.b-cdn.net/asia/2-nagoya/2-nagoya.osm.pbf）から抽出。現況・利用許可は別途未確認。",
+      "verifiedAt": "2026-11-14",
+      "validUntil": "2026-11-21",
+      "published": true,
+      "fixture": false
     }
   ]
 }
