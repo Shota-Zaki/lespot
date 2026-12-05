@@ -39,7 +39,13 @@ export interface Filters {
   stayDurations?: readonly StayDuration[];
 }
 
-export type SearchResult = { spot: Spot; distance: number };
+export type SearchResult = {
+  spot: Spot;
+  /** 検索の起点（エリア中心・地図中心・現在地）からの直線距離。並び順に使う */
+  distance: number;
+  /** 現在地からの直線距離。位置情報が許可されているときだけ入る */
+  fromUser?: number;
+};
 
 const AMENITY_PATTERNS = {
   indoor: /屋内|屋根|地下|館内|室内/,
@@ -468,7 +474,7 @@ export function calcWalkingMinutes(distanceMeters: number): number {
   const safeMeters = Number.isFinite(distanceMeters)
     ? Math.max(0, distanceMeters)
     : 0;
-  return Math.max(1, Math.ceil(safeMeters / 80));
+  return Math.max(1, Math.ceil(safeMeters / WALKING_METERS_PER_MINUTE));
 }
 
 export function formatWalkingDistance(distanceMeters: number): string {
@@ -505,4 +511,116 @@ export function getSpotAmenityTags(spot: Spot): string[] {
   if (hasAmenity(spot, 'vendingMachine')) tags.push('自販機');
   if (matchesWifiLevel(spot, 'yes')) tags.push('Wi-Fi');
   return tags;
+}
+
+/** 徒歩分数の計算に使う速度（m/分）。不動産表示の目安と同じ80m/分。直線距離なので実際の道のりより短めに出る */
+export const WALKING_METERS_PER_MINUTE = 80;
+
+/** 一覧カードで大きく出す短い徒歩表記（例：「約3分」） */
+export function formatWalkingMinutesShort(meters: number): string {
+  return `約${calcWalkingMinutes(meters)}分`;
+}
+
+export type KeyBadgeKind = 'roof' | 'seats' | 'power' | 'smoking' | 'cost';
+/** good=助かる / caution=条件あり / neutral=なし・有料 / unknown=未確認 */
+export type KeyBadgeTone = 'good' | 'caution' | 'neutral' | 'unknown';
+export interface KeyBadge {
+  kind: KeyBadgeKind;
+  label: string;
+  tone: KeyBadgeTone;
+}
+
+function resolveRoofLevel(spot: Spot): RoofLevel | null {
+  return (
+    spot.amenities?.roofLevel ??
+    (matchesRoofLevel(spot, 'roofed')
+      ? 'roofed'
+      : matchesRoofLevel(spot, 'indoor')
+        ? 'indoor'
+        : matchesRoofLevel(spot, 'outdoor')
+          ? 'outdoor'
+          : null)
+  );
+}
+
+function roofBadge(spot: Spot): KeyBadge {
+  const level = resolveRoofLevel(spot);
+  if (level === 'indoor') return { kind: 'roof', label: '屋内', tone: 'good' };
+  if (level === 'roofed')
+    return { kind: 'roof', label: '屋根あり', tone: 'good' };
+  if (level === 'outdoor')
+    return { kind: 'roof', label: '屋根なし', tone: 'neutral' };
+  return { kind: 'roof', label: '屋根？', tone: 'unknown' };
+}
+
+function seatsBadge(spot: Spot): KeyBadge {
+  if (spot.seatScale === 'few')
+    return { kind: 'seats', label: '〜5人座れる', tone: 'neutral' };
+  if (spot.seatScale === 'normal')
+    return { kind: 'seats', label: '6〜15人座れる', tone: 'good' };
+  if (spot.seatScale === 'many')
+    return { kind: 'seats', label: '15人以上座れる', tone: 'good' };
+  return { kind: 'seats', label: '座れる人数？', tone: 'unknown' };
+}
+
+function powerBadge(spot: Spot): KeyBadge {
+  if (
+    matchesPowerLevel(spot, 'outlet') ||
+    matchesPowerLevel(spot, 'usb') ||
+    matchesPowerLevel(spot, 'both')
+  ) {
+    return { kind: 'power', label: '電源あり', tone: 'good' };
+  }
+  if (matchesPowerLevel(spot, 'paid_nearby'))
+    return { kind: 'power', label: '有料充電あり', tone: 'caution' };
+  if (matchesPowerLevel(spot, 'none'))
+    return { kind: 'power', label: '電源なし', tone: 'neutral' };
+  return { kind: 'power', label: '電源？', tone: 'unknown' };
+}
+
+/** 喫煙できる場所だけに出す。喫煙場所そのものの屋内／屋外を示す */
+function smokingBadge(spot: Spot): KeyBadge | null {
+  if (matchesSmokingLevel(spot, 'no_smoking_nearby'))
+    return { kind: 'smoking', label: '近くに喫煙所', tone: 'caution' };
+  if (!hasSmokingSpace(spot)) return null;
+  const level = resolveRoofLevel(spot);
+  if (level === 'indoor')
+    return { kind: 'smoking', label: '喫煙所・屋内', tone: 'good' };
+  if (level === 'roofed')
+    return { kind: 'smoking', label: '喫煙所・屋外（屋根あり）', tone: 'good' };
+  if (level === 'outdoor')
+    return { kind: 'smoking', label: '喫煙所・屋外', tone: 'neutral' };
+  return { kind: 'smoking', label: '喫煙所・屋内外？', tone: 'unknown' };
+}
+
+function costBadge(spot: Spot): KeyBadge {
+  if (matchesCostTier(spot, 'free'))
+    return { kind: 'cost', label: '無料', tone: 'good' };
+  if (matchesCostTier(spot, 'conditional_free'))
+    return { kind: 'cost', label: '条件付き無料', tone: 'caution' };
+  if (matchesCostTier(spot, 'paid'))
+    return { kind: 'cost', label: '有料', tone: 'neutral' };
+  return { kind: 'cost', label: '料金？', tone: 'unknown' };
+}
+
+/**
+ * 各スポットで必ず見せる項目（2026-12-05 ユーザー指定）：
+ * 屋根の有無・座れる人数・電源・（喫煙所なら）屋内か屋外か。加えて無料優先のため料金。
+ * 根拠がないものは「？（未確認）」にし、あり・無料とは表示しない。
+ */
+export function getKeyBadges(spot: Spot): KeyBadge[] {
+  const smoking = smokingBadge(spot);
+  return [
+    roofBadge(spot),
+    seatsBadge(spot),
+    powerBadge(spot),
+    ...(smoking ? [smoking] : []),
+    costBadge(spot),
+  ];
+}
+
+/** キーバッジと重複するタグを除いた設備タグ */
+export function getExtraAmenityTags(spot: Spot): string[] {
+  const shown = new Set(['屋内', '充電', '喫煙スペース']);
+  return getSpotAmenityTags(spot).filter((tag) => !shown.has(tag));
 }

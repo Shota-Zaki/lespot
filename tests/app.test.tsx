@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, it, expect, vi } from 'vitest';
 import App from '../src/app/App';
@@ -120,7 +120,16 @@ it('auto-locates on mount with high-to-low accuracy fallback, sorts nearest firs
   );
   const articles = screen.getAllByRole('article');
   expect(articles[0]).toHaveTextContent(spots[1]!.name);
-  expect(articles[0]).toHaveTextContent(/ここから\d+m・徒歩約\d+分/);
+  expect(articles[0]).toHaveTextContent(/徒歩約\d+分/);
+  expect(articles[0]).toHaveTextContent(/直線(約\d+m|10m未満)/);
+  expect(articles[0]).toHaveTextContent('現在地からいちばん近い');
+  expect(articles[1]).not.toHaveTextContent('現在地からいちばん近い');
+  expect(
+    within(articles[0]!).getByRole('list', {
+      name: '屋根・座れる人数・電源・料金',
+    }),
+  ).toHaveTextContent('6〜15人座れる');
+  expect(screen.getByText(/分速80mで割った目安/)).toBeInTheDocument();
 });
 
 it('recovers from fetch error and distinguishes empty DB data', async () => {
@@ -318,7 +327,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   await userEvent.click(
     screen.getByRole('button', { name: 'スポット一覧を開く' }),
   );
-  expect(screen.getByText('席数：多め')).toBeInTheDocument();
+  expect(screen.getByText('15人以上座れる')).toBeInTheDocument();
   expect(
     screen.getByText(/行き方：栄駅サカエチカクリスタル広場すぐ/),
   ).toBeInTheDocument();

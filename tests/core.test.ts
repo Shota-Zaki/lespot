@@ -5,8 +5,10 @@ import {
   formatDistance,
   calcWalkingMinutes,
   formatWalkingDistance,
+  formatWalkingMinutesShort,
+  getKeyBadges,
 } from '../src/lib/search';
-import { parseDataset } from '../src/lib/validation';
+import { parseDataset, type Spot } from '../src/lib/validation';
 import { mapLinks } from '../src/lib/mapLinks';
 import { defaultFilters, areas } from '../src/lib/config';
 import { importCsv, columns } from '../scripts/csv';
@@ -253,5 +255,70 @@ describe('external maps', () => {
     expect(new URL(mapLinks(spot)[2]!.href).searchParams.get('viewpoint')).toBe(
       '35.1709,136.9084',
     );
+  });
+});
+
+describe('key badges (roof / seats / power / smoking / cost)', () => {
+  const labels = (s: Spot) =>
+    getKeyBadges(s).map((b) => `${b.kind}:${b.label}:${b.tone}`);
+
+  it('never turns missing evidence into yes/free', () => {
+    expect(labels({ ...spot, cost: 'unknown', facilities: [] })).toEqual([
+      'roof:屋根？:unknown',
+      'seats:座れる人数？:unknown',
+      'power:電源？:unknown',
+      'cost:料金？:unknown',
+    ]);
+  });
+
+  it('uses explicit amenities first', () => {
+    expect(
+      labels({
+        ...spot,
+        seatScale: 'few',
+        amenities: {
+          roofLevel: 'roofed',
+          powerLevels: ['paid_nearby'],
+          costTier: 'conditional_free',
+        },
+      } as Spot),
+    ).toEqual([
+      'roof:屋根あり:good',
+      'seats:〜5人座れる:neutral',
+      'power:有料充電あり:caution',
+      'cost:条件付き無料:caution',
+    ]);
+  });
+
+  it('falls back to facility text', () => {
+    expect(
+      labels({ ...spot, cost: 'paid', facilities: ['屋内', 'コンセント'] }),
+    ).toEqual([
+      'roof:屋内:good',
+      'seats:座れる人数？:unknown',
+      'power:電源あり:good',
+      'cost:有料:neutral',
+    ]);
+    expect(labels({ ...spot, facilities: ['屋根なし'] })[0]).toBe(
+      'roof:屋根なし:neutral',
+    );
+  });
+
+  it('shows indoor/outdoor only for smoking spots', () => {
+    const smoking = (roofLevel?: 'indoor' | 'outdoor') =>
+      getKeyBadges({
+        ...spot,
+        amenities: { smokingLevel: 'allowed', roofLevel },
+      } as Spot).find((b) => b.kind === 'smoking')?.label;
+    expect(smoking('outdoor')).toBe('喫煙所・屋外');
+    expect(smoking('indoor')).toBe('喫煙所・屋内');
+    expect(smoking()).toBe('喫煙所・屋内外？');
+    expect(getKeyBadges(spot).some((b) => b.kind === 'smoking')).toBe(false);
+  });
+
+  it('formats short walking minutes at 80m/min', () => {
+    expect(formatWalkingMinutesShort(0)).toBe('約1分');
+    expect(formatWalkingMinutesShort(240)).toBe('約3分');
+    expect(formatWalkingMinutesShort(241)).toBe('約4分');
   });
 });

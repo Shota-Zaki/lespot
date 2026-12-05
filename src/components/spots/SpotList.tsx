@@ -9,6 +9,7 @@ export function SpotList({
   onShowMap,
   today,
   hasUserLocation = false,
+  sortedFromUser = false,
 }: {
   results: SearchResult[];
   selected: string | null;
@@ -16,9 +17,16 @@ export function SpotList({
   onShowMap: (id: string) => void;
   today: string;
   hasUserLocation?: boolean;
+  /** 結果が現在地から近い順に並んでいるとき true（先頭に「いちばん近い」を出す） */
+  sortedFromUser?: boolean;
 }) {
   return (
     <div className={styles.list}>
+      {hasUserLocation && (
+        <p className={styles.walkNote}>
+          徒歩分数は直線距離を分速80mで割った目安です（実際の道のりはもう少しかかります）。
+        </p>
+      )}
       {results.map((result, index) => (
         <SpotCard
           key={result.spot.id}
@@ -29,6 +37,7 @@ export function SpotList({
           onShowMap={() => onShowMap(result.spot.id)}
           today={today}
           hasUserLocation={hasUserLocation}
+          nearest={sortedFromUser && index === 0}
         />
       ))}
     </div>

@@ -1,12 +1,15 @@
 import { categories } from '../../lib/config';
 import {
+  formatDistance,
   formatWalkingDistance,
-  getSeatScaleBadgeText,
-  getSpotAmenityTags,
+  formatWalkingMinutesShort,
+  getExtraAmenityTags,
+  getKeyBadges,
   type SearchResult,
 } from '../../lib/search';
 import type { TelemetryEventId } from '../../lib/telemetry';
 import { isFresh } from '../../lib/validation';
+import { KeyBadges } from './KeyBadges';
 import { SpotActions } from './SpotActions';
 import { SpotPhotoGallery } from './SpotPhotoGallery';
 import styles from './SpotCard.module.css';
@@ -20,6 +23,7 @@ export function SpotCard({
   today,
   mode = 'list',
   hasUserLocation = false,
+  nearest = false,
   onOpenFakeDoor,
   onLineAction,
 }: {
@@ -31,17 +35,19 @@ export function SpotCard({
   today: string;
   mode?: 'list' | 'detail';
   hasUserLocation?: boolean;
+  /** 現在地から一番近い結果（現在地起点の並びの先頭）だけtrue */
+  nearest?: boolean;
   onOpenFakeDoor?: (eventId: TelemetryEventId, spotName: string) => void;
   onLineAction?: () => void;
 }) {
-  const { spot, distance } = result;
+  const { spot, fromUser } = result;
   const fresh = isFresh(spot, today);
-  const seatBadge = getSeatScaleBadgeText(spot);
-  const amenityTags = getSpotAmenityTags(spot);
+  const keyBadges = getKeyBadges(spot);
+  const amenityTags = getExtraAmenityTags(spot);
   const isDetail = mode === 'detail';
-  const walkingDistanceLabel = hasUserLocation
-    ? formatWalkingDistance(distance)
-    : null;
+  const userDistance = hasUserLocation ? fromUser : undefined;
+  const walkingDistanceLabel =
+    userDistance !== undefined ? formatWalkingDistance(userDistance) : null;
 
   return (
     <article
@@ -50,11 +56,22 @@ export function SpotCard({
       aria-label={spot.name}
     >
       <div className={styles.row}>
-        {!isDetail && (
-          <span aria-hidden="true" className={styles.number}>
-            {index + 1}
-          </span>
-        )}
+        {!isDetail &&
+          (userDistance !== undefined ? (
+            <span
+              className={`${styles.walkTime} ${nearest ? styles.walkTimeNearest : ''}`}
+              aria-label={`現在地から徒歩${formatWalkingMinutesShort(userDistance)}（直線距離からの目安）`}
+            >
+              <span className={styles.walkTimeLabel}>徒歩</span>
+              <strong className={styles.walkTimeValue}>
+                {formatWalkingMinutesShort(userDistance)}
+              </strong>
+            </span>
+          ) : (
+            <span aria-hidden="true" className={styles.number}>
+              {index + 1}
+            </span>
+          ))}
         <div className={styles.content}>
           {!isDetail && (
             <>
@@ -68,19 +85,18 @@ export function SpotCard({
                   {spot.name}
                 </button>
               </h2>
+              {nearest && (
+                <p className={styles.nearestLabel}>現在地からいちばん近い</p>
+              )}
               <div className={styles.meta}>
                 <span>{categories[spot.category]}</span>
-                {walkingDistanceLabel && (
-                  <span className={styles.walkingDistanceBadge}>
-                    {walkingDistanceLabel}
+                {userDistance !== undefined && (
+                  <span className={styles.straightDistance}>
+                    直線{formatDistance(userDistance)}
                   </span>
                 )}
-                <span
-                  className={`${styles.seatScaleBadge} ${spot.seatScale ? styles.seatScaleConfirmed : styles.seatScalePending}`}
-                >
-                  {seatBadge}
-                </span>
               </div>
+              <KeyBadges badges={keyBadges} />
               {amenityTags.length > 0 && (
                 <ul className={styles.miniTagList} aria-label="対応設備">
                   {amenityTags.map((tag) => (
@@ -124,15 +140,11 @@ export function SpotCard({
                       {walkingDistanceLabel}
                     </span>
                   )}
-                  <span
-                    className={`${styles.seatScaleBadge} ${spot.seatScale ? styles.seatScaleConfirmed : styles.seatScalePending}`}
-                  >
-                    {seatBadge}
-                  </span>
                   <span className={styles.seatDetailText}>
                     {spot.seatDetail ?? '詳細席数：現地確認中'}
                   </span>
                 </div>
+                <KeyBadges badges={keyBadges} />
                 {amenityTags.length > 0 && (
                   <ul className={styles.miniTagList} aria-label="対応設備">
                     {amenityTags.map((tag) => (
