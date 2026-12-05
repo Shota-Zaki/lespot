@@ -84,6 +84,10 @@ export function SpotPhotoGallery({ spot }: { spot: Spot }) {
         <div
           ref={scrollerRef}
           className={styles.scroller}
+          // 横にスクロールする領域なので、キーボードでも届くようにする（矢印キーで送れる）
+          role="group"
+          aria-label="写真（横にスクロール）"
+          tabIndex={0}
           onScroll={handleScroll}
         >
           {slides.map((slide, index) => {

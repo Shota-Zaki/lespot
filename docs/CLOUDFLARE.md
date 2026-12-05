@@ -38,7 +38,7 @@ npm run cf:dev                                      # ビルド → ローカル
 - 確認：`/` が200、`/api/spots` が25件、`/api/admin/spots` が認証なしで401、`/api/auth-providers` が `{"google":false,"line":false}`（ログインは準備中の表示）。
 - 前の版に戻す：`npx wrangler rollback`（直前のデプロイに戻る。D1の中身は戻らない）。
 - 公開を止める：`wrangler.jsonc` の `routes` を外してデプロイするか、Cloudflareの画面でWorkerのドメインを外す。旧サイトは残してあるので、URLの案内を戻せば閲覧は続けられる。
-- D1を前の状態に戻す：Cloudflareの画面のD1「Time Travel」（無料枠では過去7日）。
+- D1を前の状態に戻す：D1のTime Travel（`npx wrangler d1 time-travel restore lespot --timestamp=<戻したい時刻>`。無料枠で戻せるのは過去7日。この手順は未実施で、実行前にオーナーの承認が必要）。
 - `zakkolab.com` のゾーンではCloudflare Web Analyticsのスクリプトが自動で差し込まれるが、CSP（`script-src 'self'`）で読み込みを止めている。ブラウザのコンソールにエラーが1件出るのはこのため。計測を使うかはオーナー判断（使うならCSPとプライバシーポリシーを直す）。
 
 ## ログイン（Google / LINE、M3・I-28）

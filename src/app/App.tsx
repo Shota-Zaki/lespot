@@ -462,7 +462,12 @@ export default function App() {
         <button
           className={`${styles.railIconButton} ${activePanel === 'results' ? styles.railIconActive : ''}`}
           type="button"
-          aria-label="スポット一覧を開く"
+          // 見えている件数を名前にも含める（表示と読み上げを一致させる）
+          aria-label={
+            data.status === 'ready'
+              ? `スポット一覧を開く（${results.length}件）`
+              : 'スポット一覧を開く'
+          }
           aria-pressed={activePanel === 'results'}
           title="スポット一覧"
           onClick={() =>
@@ -485,9 +490,13 @@ export default function App() {
             <circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none" />
           </svg>
           {data.status === 'ready' && (
-            <span className={styles.railCount} aria-hidden="true">
-              {results.length}
-            </span>
+            // 件数は飾りとして描く（文字として置くと、ボタンの名前と表示が食い違う扱いになる）。
+            // 読み上げには aria-label の件数を使う。
+            <span
+              className={styles.railCount}
+              data-count={results.length}
+              aria-hidden="true"
+            />
           )}
         </button>
       </div>

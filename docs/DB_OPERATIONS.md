@@ -1,5 +1,7 @@
 # LeSpot DB管理・運用（2026-10-24）
 
+> 2026-12-05追記：公開サイトは Cloudflare Workers ＋ D1（https://lespot.zakkolab.com/ 、管理画面は https://lespot.zakkolab.com/admin.html ）へ移りました。現在の正本はD1で、手順は[CLOUDFLARE.md](CLOUDFLARE.md)です。下のUpstash Redis・Vercelの記述は旧サイトの記録です。
+
 ## データの正本
 
 スポットは**Upstash Redis**の1キー `lespot:spots:v1` にJSONとして保存する（revision付、原子的な比較更新）。ユーザー公開APIは `GET /api/spots`、運営者は`/admin.html`と`GET/PUT /api/admin/spots`を使う。CSVは本番データ更新に使用しない。

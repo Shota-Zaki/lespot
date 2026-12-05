@@ -494,6 +494,7 @@ export function SearchControls({
               <input
                 ref={inputRef}
                 type="search"
+                role="combobox"
                 aria-label="スポット名・場所"
                 aria-autocomplete="list"
                 aria-controls="place-suggestions"
@@ -548,7 +549,12 @@ export function SearchControls({
             <button
               type="button"
               className={`${styles.searchAction} ${activeConditionCount > 0 || open ? styles.searchActionActive : ''}`}
-              aria-label={open ? '検索条件を閉じる' : '検索条件を開く'}
+              aria-label={
+                (open ? '検索条件を閉じる' : '検索条件を開く') +
+                (activeConditionCount > 0
+                  ? `（${activeConditionCount}件を指定中）`
+                  : '')
+              }
               aria-expanded={open}
               onClick={() => {
                 setOpen((prev) => !prev);
@@ -568,9 +574,11 @@ export function SearchControls({
                 <circle cx="15" cy="17" r="2.5" fill="white" />
               </svg>
               {activeConditionCount > 0 && (
-                <span className={styles.conditionBadge} aria-hidden="true">
-                  {activeConditionCount}
-                </span>
+                <span
+                  className={styles.conditionBadge}
+                  data-count={activeConditionCount}
+                  aria-hidden="true"
+                />
               )}
             </button>
           </div>
@@ -753,6 +761,8 @@ export function SearchControls({
                 className={styles.mobileResultList}
                 role="listbox"
                 aria-label="検索候補"
+                // 候補が無いときは、空の一覧を読み上げさせない
+                hidden={suggestions.length === 0}
               >
                 {suggestions.map((spot) => (
                   <li
@@ -901,37 +911,34 @@ export function SearchControls({
                 {supplementarySpots.map((spot) => (
                   <li
                     key={`spot-history-${spot.id}`}
-                    role="option"
-                    aria-selected={false}
-                    tabIndex={0}
-                    className={styles.mobileResultRow}
-                    onClick={() => choose(spot)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        choose(spot);
-                      }
-                    }}
+                    className={styles.mobileHistoryListItem}
                   >
-                    <span className={styles.mobileRowIcon} aria-hidden="true">
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M12 21s-6-5.6-6-10.2a6 6 0 1 1 12 0C18 15.4 12 21 12 21Z" />
-                        <circle cx="12" cy="10.8" r="2.2" />
-                      </svg>
-                    </span>
-                    <div className={styles.mobileRowText}>
-                      <strong>{spot.name}</strong>
-                      <small>{spot.accessNote ?? spot.address}</small>
-                    </div>
+                    {/* 履歴の行と同じく、ふつうのボタンにする（一覧は listbox ではないため） */}
+                    <button
+                      type="button"
+                      className={styles.mobileResultButton}
+                      onClick={() => choose(spot)}
+                    >
+                      <span className={styles.mobileRowIcon} aria-hidden="true">
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M12 21s-6-5.6-6-10.2a6 6 0 1 1 12 0C18 15.4 12 21 12 21Z" />
+                          <circle cx="12" cy="10.8" r="2.2" />
+                        </svg>
+                      </span>
+                      <span className={styles.mobileRowText}>
+                        <strong>{spot.name}</strong>
+                        <small>{spot.accessNote ?? spot.address}</small>
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>

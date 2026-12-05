@@ -125,6 +125,10 @@
   background: #e5f3f1;
 }
 
+.conditionBadge::after {
+  content: attr(data-count);
+}
+
 .conditionBadge {
   position: absolute;
   top: 3px;

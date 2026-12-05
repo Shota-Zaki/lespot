@@ -104,7 +104,7 @@ function stubApi(initial: { signedIn?: boolean } = {}) {
 
 async function openFirstSpot() {
   await userEvent.click(
-    await screen.findByRole('button', { name: 'スポット一覧を開く' }),
+    await screen.findByRole('button', { name: /スポット一覧を開く/ }),
   );
   await userEvent.click(screen.getByRole('button', { name: spots[0]!.name }));
 }
@@ -132,7 +132,9 @@ it('saves places on the device without login and never calls the account API', a
   // ログインしていない閲覧では、ログイン・お気に入りのAPIを呼ばない（D1を読まない）
   expect(api.calls).toEqual([]);
 
-  await userEvent.click(screen.getByRole('button', { name: '保存済みの場所' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: /^保存済みの場所/ }),
+  );
   const sheet = screen.getByRole('dialog', { name: '保存済みの場所' });
   expect(
     within(sheet).getByText(/この端末に保存しています/),
@@ -163,7 +165,7 @@ it('carries device favorites over to the account after login', async () => {
     expect(window.localStorage.getItem(FAVORITES_KEY)).toBeNull(),
   );
   await userEvent.click(
-    await screen.findByRole('button', { name: '保存済みの場所' }),
+    await screen.findByRole('button', { name: /^保存済みの場所/ }),
   );
   const sheet = screen.getByRole('dialog', { name: '保存済みの場所' });
   expect(

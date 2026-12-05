@@ -53,7 +53,11 @@ export function WhooBottomDock({
         <button
           type="button"
           className={`${styles.dockButton} ${activeTab === 'saved' ? styles.active : ''}`}
-          aria-label="保存済みの場所"
+          aria-label={
+            savedCount > 0
+              ? `保存済みの場所（${savedCount}件）`
+              : '保存済みの場所'
+          }
           aria-pressed={activeTab === 'saved'}
           onClick={() => onSelectTab('saved')}
         >
@@ -71,9 +75,12 @@ export function WhooBottomDock({
               <path d="M6.5 4.5h11a1 1 0 0 1 1 1V20l-6.5-4.2L5.5 20V5.5a1 1 0 0 1 1-1Z" />
             </svg>
             {savedCount > 0 && (
-              <span className={styles.countDot}>
-                {savedCount > 9 ? '9+' : savedCount}
-              </span>
+              // 件数は飾りとして描く（読み上げには aria-label の件数を使う）
+              <span
+                className={styles.countDot}
+                aria-hidden="true"
+                data-count={savedCount > 9 ? '9+' : savedCount}
+              />
             )}
           </span>
           <span className={styles.label} aria-hidden="true">

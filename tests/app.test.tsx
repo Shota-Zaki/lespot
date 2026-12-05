@@ -16,12 +16,13 @@ afterEach(() => {
 it('starts with the map, without an open information sheet', async () => {
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  // 件数は読み上げ用の名前に入れる（バッジは飾りとして描く）
+  await screen.findByRole('button', { name: 'スポット一覧を開く（3件）' });
   expect(
     screen.queryByRole('heading', { name: /休憩スポット.*件/ }),
   ).not.toBeInTheDocument();
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   expect(screen.getAllByRole('article')).toHaveLength(3);
   await userEvent.click(
@@ -33,7 +34,7 @@ it('starts with the map, without an open information sheet', async () => {
 it('supports filtering and safe walking links in contextual panels', async () => {
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
   expect(
     screen.getByText('掲載スポットはすべて無料対象（プロトタイプ版）'),
   ).toBeInTheDocument();
@@ -51,7 +52,7 @@ it('supports filtering and safe walking links in contextual panels', async () =>
     screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
   );
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   await userEvent.click(
     screen.getByRole('button', { name: '絞り込みをリセット' }),
@@ -66,7 +67,7 @@ it('requests geolocation on mount and keeps manual area usable after denial', as
   render(<App />);
   expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/位置情報が許可されていません/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
   await userEvent.selectOptions(screen.getByLabelText('検索する地域'), 'yaba');
   expect(screen.getByText(/矢場町から近い順/)).toBeInTheDocument();
 });
@@ -111,13 +112,13 @@ it('auto-locates on mount with high-to-low accuracy fallback, sorts nearest firs
   });
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
 
   expect(getCurrentPosition).toHaveBeenCalledTimes(2);
   expect(watchPosition).toHaveBeenCalledTimes(1);
 
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   const articles = screen.getAllByRole('article');
   expect(articles[0]).toHaveTextContent(spots[1]!.name);
@@ -155,7 +156,7 @@ it('renders always-visible 1-tap quick chips below search bar and filters withou
     ],
   });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
   expect(
     screen.getByPlaceholderText('今すぐ無料で休める場所を探そう'),
   ).toBeInTheDocument();
@@ -182,7 +183,7 @@ it('renders always-visible 1-tap quick chips below search bar and filters withou
 
   // Opening results shows 1 filtered spot
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   expect(screen.getAllByRole('article')).toHaveLength(1);
 
@@ -233,8 +234,8 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
     ],
   });
   render(<App />);
-  await screen.findByRole('button', { name: '検索条件を開く' });
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await screen.findByRole('button', { name: /検索条件を開く/ });
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
 
   const seatingGroup = screen.getByRole('group', { name: '席のタイプ' });
   const unspecifiedBtn = seatingGroup.querySelector('button')!;
@@ -274,8 +275,8 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
 it('suggests verified DB places and opens their details from search', async () => {
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
-  const search = screen.getByRole('searchbox', { name: 'スポット名・場所' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
+  const search = screen.getByRole('combobox', { name: 'スポット名・場所' });
   await userEvent.type(search, 'カフェB');
   const option = screen.getByRole('option', { name: /架空テスト用のカフェB/ });
   await userEvent.click(option);
@@ -306,7 +307,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
     ],
   });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
 
   const dock = screen.getByRole('navigation', { name: 'メインアクション' });
   const dockButtons = Array.from(dock.querySelectorAll('button')).map((btn) =>
@@ -324,7 +325,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
 
   // スポット一覧からスポットを選択し、Peek表示・詳細表示（横スライドギャラリー・行き方・席数・フェイクドア）を確認
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   expect(screen.getByText('10人以上座れる')).toBeInTheDocument();
   expect(
@@ -452,9 +453,9 @@ it('opens full-screen search view on mobile portrait focus and toggles between s
   );
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
 
-  const search = screen.getByRole('searchbox', { name: 'スポット名・場所' });
+  const search = screen.getByRole('combobox', { name: 'スポット名・場所' });
   await userEvent.click(search);
 
   expect(
@@ -467,7 +468,7 @@ it('opens full-screen search view on mobile portrait focus and toggles between s
   expect(screen.getByText('検索履歴')).toBeInTheDocument();
 
   // スマホ検索中に詳細検索ボタンを押すと、地図には戻らず検索履歴の部分が丸ごと詳細検索ページになる
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
   expect(
     screen.queryByRole('region', { name: '全画面検索' }),
   ).not.toBeInTheDocument();
@@ -480,7 +481,7 @@ it('opens full-screen search view on mobile portrait focus and toggles between s
 
   // もう一度詳細検索ボタンを押すと、詳細検索が消えて再び検索履歴画面が表示される
   await userEvent.click(
-    screen.getByRole('button', { name: '検索条件を閉じる' }),
+    screen.getByRole('button', { name: /検索条件を閉じる/ }),
   );
   expect(
     screen.queryByRole('region', { name: 'こだわり条件メニュー' }),
@@ -500,9 +501,9 @@ it('shows search history on PC search focus and replaces it with detailed filter
   window.localStorage.clear();
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
 
-  const search = screen.getByRole('searchbox', { name: 'スポット名・場所' });
+  const search = screen.getByRole('combobox', { name: 'スポット名・場所' });
   await userEvent.click(search);
 
   expect(
@@ -512,7 +513,7 @@ it('shows search history on PC search focus and replaces it with detailed filter
   expect(screen.getByText('検索履歴')).toBeInTheDocument();
 
   // PC検索中に詳細検索ボタンを押すと、検索履歴だったところが詳細検索ページに切り替わる
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
   expect(
     screen.queryByRole('region', { name: '全画面検索' }),
   ).not.toBeInTheDocument();
@@ -522,7 +523,7 @@ it('shows search history on PC search focus and replaces it with detailed filter
 
   // もう一度押すと検索履歴に戻る
   await userEvent.click(
-    screen.getByRole('button', { name: '検索条件を閉じる' }),
+    screen.getByRole('button', { name: /検索条件を閉じる/ }),
   );
   expect(
     screen.queryByRole('region', { name: 'こだわり条件メニュー' }),

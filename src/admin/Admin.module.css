@@ -48,6 +48,10 @@
   font-weight: 700;
   border: 0;
 }
+.login button:hover,
+.save:hover {
+  background: #066158;
+}
 .heading {
   display: flex;
   align-items: center;
