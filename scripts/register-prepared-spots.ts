@@ -1,20 +1,22 @@
 /**
- * Register (upsert) the records in data/prepared-spots.json into the live
- * Upstash Redis dataset through the same admin API that /admin.html uses.
+ * data/spots/ のスポット（1件1ファイル）を、管理画面と同じ管理API経由で
+ * 本番DBへ登録（追加・更新）する。DBにあってファイルに無いスポットは消さない。
+ * 追加の手順は docs/ADDING_SPOTS.md。
  *
- * Usage (run by the operator on their own machine):
- *   LESPOT_ADMIN_TOKEN=... npm run data:register            # dry run, shows the diff only
- *   LESPOT_ADMIN_TOKEN=... npm run data:register -- --apply # backup, then save
+ * 使い方（オーナーが自分のPCで実行する）:
+ *   LESPOT_ADMIN_TOKEN=... npm run data:register            # ドライラン。差分を表示するだけ
+ *   LESPOT_ADMIN_TOKEN=... npm run data:register -- --apply # バックアップを取ってから保存
  *
- * The admin key is read from the environment only. Never put it in a file,
- * URL, chat, or the repository.
+ * 管理キーは環境変数からだけ読む。ファイル・URL・チャット・リポジトリに書かない。
+ * 接続先は LESPOT_BASE_URL で変えられる（ローカル確認: http://localhost:3000）。
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import {
   parseDataset,
   type Dataset,
   type Spot,
 } from '../src/lib/validation.js';
+import { loadSpotDataset, SPOTS_DIR } from './spot-files.js';
 
 type Stored = { revision: number; data: Dataset };
 
@@ -23,8 +25,7 @@ const base = (
 ).replace(/\/$/, '');
 const token = process.env.LESPOT_ADMIN_TOKEN;
 const apply = process.argv.includes('--apply');
-const inputPath =
-  process.env.LESPOT_PREPARED_FILE ?? 'data/prepared-spots.json';
+const spotsDir = process.env.LESPOT_SPOTS_DIR ?? SPOTS_DIR;
 
 function fail(message: string): never {
   console.error(`エラー: ${message}`);
@@ -65,7 +66,8 @@ async function main() {
       '環境変数 LESPOT_ADMIN_TOKEN を設定してください（値は表示・保存しません）。',
     );
 
-  const prepared = parseDataset(JSON.parse(await readFile(inputPath, 'utf8')));
+  const prepared = parseDataset(loadSpotDataset(spotsDir));
+  console.log(`${spotsDir}/: ${prepared.spots.length}件`);
   const current = await adminRequest('GET');
   console.log(
     `現在のDB: revision ${current.revision}、${current.data.spots.length}件`,

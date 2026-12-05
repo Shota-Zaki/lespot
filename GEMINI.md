@@ -32,6 +32,7 @@
 ## LeSpot固有の注意
 
 - 要件の正本は`docs/REQUIREMENTS.md`。本番施設データの正本は現行DB（Cloudflare D1への移行完了まではUpstash Redis）。bootstrap JSONは空DBの初期投入専用で、既存DBへ自動反映されない。
+- スポットの追加・修正は[docs/ADDING_SPOTS.md](docs/ADDING_SPOTS.md)の手順で行う。`data/spots/`に1件1ファイルで追加し、既存ファイルを丸ごと置き換えない。
 - 公開施設データは出典、位置、利用条件、権利を確認し、未確認の料金・設備・営業時間・空席は断定しない。写真や口コミを収集・転載しない。
 - MapLibre GL JS＋OpenFreeMapを使用し、道路レイヤーだけを残す。APIキー・アカウント・課金は不要。地図APIや費用条件を変える場合は公式条件を再確認する。
 - GPSは利用者が明示的に許可した時だけ取得し、永続保存しない。秘密情報をチャット、URL、Repositoryに書かない。
