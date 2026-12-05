@@ -40,10 +40,10 @@ node .claude/skills/run-lespot/driver.mjs detail    # 一覧を開く→先頭�
 ステップは順に実行される（`click=` はボタン/リンクのアクセシブル名の部分一致）:
 
 ```bash
-# スマホ表示・現在地を栄に許可して、カテゴリ「公園」で絞り込み
+# スマホ表示・現在地を栄に許可して、カテゴリ「休憩（rest）」＋直線1km以内で絞り込み（4件）
 node .claude/skills/run-lespot/driver.mjs --mobile --geo=35.1691,136.9084 \
-  wait=2500 click=検索条件を開く select=カテゴリ=park click=この条件で探す \
-  wait=800 shot=m-park 'eval=document.querySelectorAll("article").length' text=鶴舞公園
+  wait=2500 click=検索条件を開く select=カテゴリ=rest select=直線距離=1000 click=この条件で探す \
+  wait=800 shot=m-1km 'eval=document.querySelectorAll("article").length' text=白川公園
 
 # 管理画面（ログイン→一覧表示）
 node .claude/skills/run-lespot/driver.mjs --url=http://127.0.0.1:3000/admin.html \
@@ -53,6 +53,8 @@ node .claude/skills/run-lespot/driver.mjs --url=http://127.0.0.1:3000/admin.html
 
 ステップ一覧: `shot=名前` `click=名前` `fill=ラベル=値` `select=ラベル=値` `key=Escape`
 `wait=ms` `text=文字列`（無ければ失敗） `buttons`（表示中のボタン名） `eval=JS`。
+`select=` の値は `<option>` の value（カテゴリは `all,rest,smoking,toilet,charging,cafe`、直線距離は `500,1000,3000,10000`）。
+選択肢は `'eval=[...document.querySelectorAll("select")].map(s=>[...s.options].map(o=>o.value).join(","))'` で確認できる。
 オプション: `--url=` `--mobile`（iPhone 13） `--geo=緯度,経度`（未指定は位置情報拒否） `--out=` `--real-tiles`。
 撮った画像は Read で必ず目視する。
 
@@ -75,7 +77,7 @@ node .claude/skills/run-lespot/driver.mjs --url=http://127.0.0.1:3001 detail
 ## テスト
 
 ```bash
-npm run check     # typecheck・lint・prettier・vitest（66件）・build。約20秒。PR前に必須
+npm run check     # typecheck・lint・prettier・vitest（69件）・build。約20秒。PR前に必須
 # E2E（既存のずれで現状 6/9 失敗。下の注意を参照）
 E2E_BASE_URL=http://127.0.0.1:3001 E2E_CHROMIUM_PATH=/opt/pw-browsers/chromium \
   npx playwright test --trace off --reporter=line

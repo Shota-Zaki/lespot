@@ -9,9 +9,9 @@
 ## 検証
 
 - `npm ci`：成功。
-- `npm run dev`（メモリ内DB）＋driverで、トップ、一覧→詳細、スマホ表示＋現在地＋カテゴリ「公園」絞り込み（7件）、管理画面ログイン→一覧を操作し、スクリーンショットを目視確認：成功。
+- `npm run dev`（メモリ内DB）＋driverで、トップ、一覧→詳細、スマホ表示＋現在地＋カテゴリ「休憩」・直線1km以内の絞り込み（4件）、管理画面ログイン→一覧を操作し、スクリーンショットを目視確認：成功。
 - `npm run build`→`npm start -- --port 3001`＋driver `detail`：成功。
-- `npm run check`：成功（Vitest 66件）。
+- `npm run check`：成功（Vitest 69件、データ項目v3のマージ後）。
 - E2E（`E2E_BASE_URL`指定、同梱Chromium）：9件中6件失敗。axe違反と`published.spec.ts`のタイムアウトで、今回の変更前からある新UIとのずれ。
 
 ## 残り
