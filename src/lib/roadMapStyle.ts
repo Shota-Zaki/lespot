@@ -20,6 +20,31 @@ function isNameLabelExpression(value: unknown): boolean {
   );
 }
 
+/**
+ * 施設の記号・名前のレイヤーから駐車場を外す（2026-12-05 オーナー決定：地図の上で邪魔になるため）。
+ * OpenFreeMap の施設データでは、駐車場は class または subclass が parking。
+ */
+function withoutParking(filter: unknown): unknown {
+  const serialized = JSON.stringify(filter ?? null);
+  // 古い書き方（["==", "class", ...]）のフィルターには、同じ古い書き方で足す
+  const legacy =
+    filter !== undefined &&
+    !serialized.includes('["get"') &&
+    !serialized.includes('["geometry-type"]');
+  const notParking = legacy
+    ? [
+        ['!=', 'class', 'parking'],
+        ['!=', 'subclass', 'parking'],
+      ]
+    : [
+        ['!=', ['get', 'class'], 'parking'],
+        ['!=', ['get', 'subclass'], 'parking'],
+      ];
+  return filter === undefined
+    ? ['all', ...notParking]
+    : ['all', filter, ...notParking];
+}
+
 function createTerrainReliefLayer(): LayerSpecification {
   return {
     id: 'terrain-relief',
@@ -365,6 +390,9 @@ function tuneLayerStyle(layer: LayerSpecification): LayerSpecification {
       ...layer,
       ...(nextLayout ? { layout: nextLayout } : {}),
       ...(nextPaint ? { paint: nextPaint } : {}),
+      ...('source-layer' in layer && layer['source-layer'] === 'poi'
+        ? { filter: withoutParking(layer.filter) }
+        : {}),
     } as LayerSpecification;
   }
 
