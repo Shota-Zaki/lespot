@@ -28,6 +28,7 @@ export function SpotCard({
   onOpenFakeDoor,
   onLineAction,
   signedIn = false,
+  userName,
   onRequestLogin,
 }: {
   result: SearchResult;
@@ -44,6 +45,8 @@ export function SpotCard({
   onLineAction?: () => void;
   /** 口コミを書けるか（ログイン中か） */
   signedIn?: boolean;
+  /** ログイン中のアカウントの表示名（口コミの公開名の案内に使う） */
+  userName?: string;
   onRequestLogin?: () => void;
 }) {
   const { spot, fromUser } = result;
@@ -221,6 +224,7 @@ export function SpotCard({
                 key={spot.id}
                 spotId={spot.id}
                 signedIn={signedIn}
+                {...(userName ? { userName } : {})}
                 onRequestLogin={() => onRequestLogin?.()}
               />
             </div>

@@ -3,8 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { handleRequest } from '../worker/index';
 import type { Env } from '../worker/d1';
 import type { GetUser } from '../worker/session';
+import { clearLimits } from '../worker/limiter';
 import { clearReviewsCache } from '../worker/userApi';
-import { MAX_FAVORITES, createReview } from '../worker/userContent';
+import {
+  MAX_FAVORITES,
+  MAX_FAVORITE_CHANGES_PER_HOUR,
+  MAX_REVIEW_POSTS_PER_HOUR,
+  createReview,
+} from '../worker/userContent';
 import { createMigratedD1 } from './helpers/migratedD1';
 
 const ORIGIN = 'https://lespot.example';
@@ -80,6 +86,7 @@ async function publicReviews(spotId: string) {
 
 beforeEach(async () => {
   clearReviewsCache();
+  clearLimits();
   env = {
     DB: createMigratedD1(),
     ASSETS: { fetch: async () => new Response('asset') },
@@ -138,6 +145,32 @@ describe('favorites API', () => {
     expect((await put({ add: many })).status).toBe(200);
     expect((await put({ add: ['one-more'] })).status).toBe(409);
     expect(await count('favorites')).toBe(MAX_FAVORITES);
+  });
+});
+
+describe('favorites limits', () => {
+  it('returns the list in saved order and stops adding and removing in a loop', async () => {
+    const put = (body: unknown, user = 'u1') =>
+      call('/api/favorites', { method: 'PUT', user, body });
+    await put({ add: ['spot-z'] });
+    const res = await put({ add: ['spot-b', 'spot-a'], remove: ['none'] });
+    expect(await res.json()).toEqual({
+      spotIds: ['spot-z', 'spot-a', 'spot-b'],
+    });
+    // 保存されている中身は同じ（テストでは保存の時刻が同じになるため、並びは比べない）
+    const listed = (await (
+      await call('/api/favorites', { user: 'u1' })
+    ).json()) as { spotIds: string[] };
+    expect([...listed.spotIds].sort()).toEqual(['spot-a', 'spot-b', 'spot-z']);
+
+    const many = Array.from({ length: 150 }, (_, i) => `bulk-${i}`);
+    let last = 200;
+    for (let used = 4; used + 150 <= MAX_FAVORITE_CHANGES_PER_HOUR; used += 150)
+      last = (await put(used % 300 < 150 ? { add: many } : { remove: many }))
+        .status;
+    expect(last).toBe(200);
+    expect((await put({ add: many })).status).toBe(429);
+    expect((await put({ add: ['spot-c'] }, 'u2')).status).toBe(200);
   });
 });
 
@@ -201,7 +234,9 @@ describe('reviews API', () => {
   it('lets only the author delete a review', async () => {
     const { id } = await postReview('u1', 'spot-a');
     const mine = await call('/api/reviews/mine', { user: 'u1' });
-    expect(await mine.json()).toEqual({ reviews: [{ id, spotId: 'spot-a' }] });
+    expect(await mine.json()).toEqual({
+      reviews: [{ id, spotId: 'spot-a', hidden: false }],
+    });
     expect((await call('/api/reviews/mine')).status).toBe(401);
     const del = (user: string) =>
       call(`/api/reviews/${id}`, { method: 'DELETE', user });
@@ -223,6 +258,27 @@ describe('reviews API', () => {
     expect((await report('u4')).status).toBe(200);
     expect(await publicReviews('spot-a')).toHaveLength(0);
     expect(await count('review_reports')).toBe(3);
+    // 非公開にされた口コミも、本人には分かり、本人が消せる
+    const mine = await call('/api/reviews/mine', { user: 'u1' });
+    expect(await mine.json()).toEqual({
+      reviews: [{ id, spotId: 'spot-a', hidden: true }],
+    });
+    expect(
+      (await call(`/api/reviews/${id}`, { method: 'DELETE', user: 'u1' }))
+        .status,
+    ).toBe(200);
+    expect(await count('reviews')).toBe(0);
+  });
+
+  it('stops posting and deleting in a loop', async () => {
+    for (let i = 0; i < MAX_REVIEW_POSTS_PER_HOUR; i++) {
+      const { status, id } = await postReview('u1', 'spot-a');
+      expect(status).toBe(201);
+      await call(`/api/reviews/${id}`, { method: 'DELETE', user: 'u1' });
+    }
+    expect((await postReview('u1', 'spot-a')).status).toBe(429);
+    // ほかの利用者には影響しない
+    expect((await postReview('u2', 'spot-a')).status).toBe(201);
   });
 
   it('lets the operator review reports, restore, hide and delete', async () => {

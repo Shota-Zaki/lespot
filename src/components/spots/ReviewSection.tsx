@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ApiError,
   MAX_REVIEW_LENGTH,
   deleteReview,
-  fetchOwnReviewIds,
+  fetchOwnReviews,
   fetchReviews,
   postReview,
   reportReview,
+  type OwnReview,
   type Review,
 } from '../../lib/userApi';
 import styles from './ReviewSection.module.css';
@@ -18,7 +19,17 @@ type Loaded =
   | { status: 'closed' }
   | { status: 'loading' }
   | { status: 'unavailable' }
-  | { status: 'ready'; reviews: Review[]; ownIds: string[] };
+  | { status: 'ready'; reviews: Review[]; own: OwnReview | null };
+
+/** このスポットに自分が書いた口コミ（無ければ null）。未ログイン・取得失敗も null */
+async function loadOwn(
+  spotId: string,
+  signedIn: boolean,
+): Promise<OwnReview | null> {
+  if (!signedIn) return null;
+  const all = await fetchOwnReviews().catch(() => []);
+  return all.find((review) => review.spotId === spotId) ?? null;
+}
 
 function formatDate(iso: string): string {
   const date = new Date(iso);
@@ -29,10 +40,13 @@ function formatDate(iso: string): string {
 export function ReviewSection({
   spotId,
   signedIn,
+  userName,
   onRequestLogin,
 }: {
   spotId: string;
   signedIn: boolean;
+  /** ログイン中のアカウントの表示名。口コミに公開される名前として投稿欄に出す */
+  userName?: string;
   onRequestLogin: () => void;
 }) {
   const [state, setState] = useState<Loaded>({ status: 'closed' });
@@ -40,16 +54,36 @@ export function ReviewSection({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [reported, setReported] = useState<string[]>([]);
+  /** 自分の口コミを、どのログイン状態で調べたか */
+  const ownCheckedFor = useRef<boolean | null>(null);
+  const ready = state.status === 'ready';
+
+  // 口コミを開いたあとにログイン・ログアウトしたら、自分の口コミを調べ直す
+  useEffect(() => {
+    if (!ready || ownCheckedFor.current === signedIn) return;
+    ownCheckedFor.current = signedIn;
+    let cancelled = false;
+    void loadOwn(spotId, signedIn).then((own) => {
+      if (!cancelled)
+        setState((current) =>
+          current.status === 'ready' ? { ...current, own } : current,
+        );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, signedIn, spotId]);
 
   async function open(): Promise<void> {
     setState({ status: 'loading' });
     setMessage(null);
     try {
-      const [reviews, ownIds] = await Promise.all([
-        fetchReviews(spotId),
-        signedIn ? fetchOwnReviewIds().catch(() => []) : Promise.resolve([]),
+      ownCheckedFor.current = signedIn;
+      const [reviews, own] = await Promise.all([
+        fetchReviews(spotId, signedIn),
+        loadOwn(spotId, signedIn),
       ]);
-      setState({ status: 'ready', reviews, ownIds });
+      setState({ status: 'ready', reviews, own });
     } catch {
       setState({ status: 'unavailable' });
     }
@@ -82,7 +116,7 @@ export function ReviewSection({
       setState({
         status: 'ready',
         reviews: [review, ...state.reviews],
-        ownIds: [...state.ownIds, review.id],
+        own: { id: review.id, spotId, hidden: false },
       });
       setDraft('');
     });
@@ -91,11 +125,16 @@ export function ReviewSection({
   function remove(id: string): void {
     if (state.status !== 'ready') return;
     void act(async () => {
-      await deleteReview(id);
+      try {
+        await deleteReview(id);
+      } catch (error) {
+        // すでに消えている（運営者が先に消したなど）なら、消せたものとして扱う
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
       setState({
         status: 'ready',
         reviews: state.reviews.filter((review) => review.id !== id),
-        ownIds: state.ownIds.filter((own) => own !== id),
+        own: null,
       });
     });
   }
@@ -107,9 +146,12 @@ export function ReviewSection({
     });
   }
 
-  const hasOwn =
+  const own = state.status === 'ready' ? state.own : null;
+  /** 自分の口コミが一覧に出ていない（通報で非公開、または反映待ち） */
+  const ownNotListed =
     state.status === 'ready' &&
-    state.reviews.some((review) => state.ownIds.includes(review.id));
+    own !== null &&
+    !state.reviews.some((review) => review.id === own.id);
 
   return (
     <section className={styles.section} aria-label="口コミ">
@@ -146,7 +188,7 @@ export function ReviewSection({
           ) : (
             <ul className={styles.list}>
               {state.reviews.map((review) => {
-                const own = state.ownIds.includes(review.id);
+                const mine = own?.id === review.id;
                 return (
                   <li key={review.id} className={styles.item}>
                     <p className={styles.body}>{review.body}</p>
@@ -154,7 +196,7 @@ export function ReviewSection({
                       <span>
                         {review.authorName}・{formatDate(review.createdAt)}
                       </span>
-                      {own ? (
+                      {mine ? (
                         <button
                           type="button"
                           className={styles.link}
@@ -200,13 +242,31 @@ export function ReviewSection({
             </div>
           )}
 
-          {signedIn && hasOwn && (
+          {signedIn && own && !ownNotListed && (
             <p className={styles.note}>
               このスポットには口コミを書いています（1スポットにつき1件）。
             </p>
           )}
 
-          {signedIn && !hasOwn && (
+          {signedIn && own && ownNotListed && (
+            <div className={styles.loginRow}>
+              <p className={styles.note}>
+                {own.hidden
+                  ? 'あなたの口コミは、通報があったため非公開になっています。運営者が確認します。'
+                  : 'あなたの口コミは投稿済みです（この一覧には出ていないことがあります）。'}
+              </p>
+              <button
+                type="button"
+                className={styles.link}
+                disabled={busy}
+                onClick={() => remove(own.id)}
+              >
+                自分の口コミを消す
+              </button>
+            </div>
+          )}
+
+          {signedIn && !own && (
             <form className={styles.form} onSubmit={submit}>
               <label className={styles.label} htmlFor={`review-${spotId}`}>
                 口コミを書く
@@ -220,6 +280,12 @@ export function ReviewSection({
                 placeholder="実際に利用して分かったことを書いてください"
                 onChange={(event) => setDraft(event.target.value)}
               />
+              <p className={styles.note}>
+                {/* サーバーが保存する名前と同じ整え方（前後の空白を除き、40文字まで） */}
+                {userName?.trim()
+                  ? `アカウントの表示名「${userName.trim().slice(0, 40)}」で公開されます。`
+                  : '「利用者」という名前で公開されます。'}
+              </p>
               <div className={styles.formFooter}>
                 <span className={styles.counter}>
                   {draft.length}/{MAX_REVIEW_LENGTH}

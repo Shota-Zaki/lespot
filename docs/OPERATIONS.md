@@ -12,7 +12,7 @@ DB管理、秘密情報、バックアップおよび復旧は
 
 ## 公開と検証
 
-1. GitHubの`suzaking/lespot`最新mainを確認します。
+1. GitHubの`Shota-Zaki/lespot`（旧 `suzaking/lespot` から移転済み）最新mainを確認します。移転後のVercelのGit連携の状態は未確認です。3の前に、Vercelの接続先がこのリポジトリになっているかを確かめます。
 2. `npm ci`、`npm run check`、ブラウザの`npm run release:check`を実施します。
 3. Vercelの対応するCommitでProductionをデプロイします。
 4. `/`、`/admin.html`、`/api/spots`の応答を確認します。

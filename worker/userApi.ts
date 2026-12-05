@@ -1,12 +1,16 @@
 import { ZodError, z } from 'zod';
 import type { Env } from './d1';
 import { authorized, json, readJson, sameOrigin } from './http';
+import { spend } from './limiter';
 import {
   expiredSessionCookies,
   type GetUser,
   type SessionUser,
 } from './session';
 import {
+  MAX_FAVORITE_CHANGES_PER_HOUR,
+  MAX_REPORTS_PER_HOUR,
+  MAX_REVIEW_POSTS_PER_HOUR,
   SPOT_ID,
   changeFavorites,
   createReview,
@@ -47,6 +51,8 @@ const badOrigin = () => json({ error: '不正な送信元です' }, 403);
 const badInput = () => json({ error: '入力内容が不正です' }, 400);
 const notFound = () => json({ error: '見つかりません' }, 404);
 const notAllowed = () => json({ error: '許可されていない操作です' }, 405);
+const tooMany = (error: string) => json({ error }, 429);
+const HOUR_MS = 60 * 60 * 1000;
 
 /** 書き込みの共通確認。送信元とログイン（D1 で確かめる）を見て、利用者か拒否の応答を返す */
 async function writer(
@@ -96,11 +102,18 @@ async function favorites(
   const payload = await readJson(request, MAX_BODY);
   if (payload === 'too_large')
     return json({ error: 'データが大きすぎます' }, 413);
-  const spotIds = await changeFavorites(
-    env.DB,
-    user.id,
-    favoritesChangeSchema.parse(payload),
-  );
+  const change = favoritesChangeSchema.parse(payload);
+  if (
+    !spend(
+      `favorites:${user.id}`,
+      Math.max(1, change.add.length + change.remove.length),
+      MAX_FAVORITE_CHANGES_PER_HOUR,
+      MAX_REPORTS_PER_HOUR,
+      HOUR_MS,
+    )
+  )
+    return tooMany('保存の操作が多すぎます。時間をおいてください');
+  const spotIds = await changeFavorites(env.DB, user.id, change);
   if (!spotIds)
     return json({ error: '保存できる件数の上限を超えています' }, 409);
   return json({ spotIds });
@@ -123,17 +136,15 @@ async function reviews(
     if (payload === 'too_large')
       return json({ error: 'データが大きすぎます' }, 413);
     const input = reviewInputSchema.parse(payload);
+    const busy = '短い時間に多くの口コミが投稿されました。時間をおいてください';
+    // 消して書き直す繰り返しは D1 の件数では数えられないため、試した回数でも止める
+    if (!spend(`reviews:${user.id}`, 1, MAX_REVIEW_POSTS_PER_HOUR, HOUR_MS))
+      return tooMany(busy);
     const result = await createReview(env.DB, user, input);
     if (!result.ok)
       return result.reason === 'duplicate'
         ? json({ error: 'このスポットにはすでに口コミを書いています' }, 409)
-        : json(
-            {
-              error:
-                '短い時間に多くの口コミが投稿されました。時間をおいてください',
-            },
-            429,
-          );
+        : tooMany(busy);
     clearReviewsCache(input.spotId);
     return json({ review: result.review }, 201);
   }
@@ -158,6 +169,8 @@ async function reviews(
     if (method !== 'POST') return notAllowed();
     const user = await writer(request, env, getUser);
     if (user instanceof Response) return user;
+    if (!spend(`reports:${user.id}`, 1, MAX_REPORTS_PER_HOUR, HOUR_MS))
+      return tooMany('通報の操作が多すぎます。時間をおいてください');
     const reported = await reportReview(env.DB, user.id, id);
     if (!reported) return notFound();
     if (reported.hidden) clearReviewsCache(reported.spotId);

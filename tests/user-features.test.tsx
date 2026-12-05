@@ -25,9 +25,11 @@ function stubApi(initial: { signedIn?: boolean } = {}) {
     signedIn: initial.signedIn ?? false,
     favorites: [] as string[],
     reviews: [] as Review[],
-    ownIds: [] as string[],
+    own: [] as { id: string; spotId: string; hidden: boolean }[],
     reported: [] as string[],
     calls: [] as string[],
+    /** 設定すると、お気に入りの読み込みをこの Promise が終わるまで待たせる */
+    favoritesGate: null as Promise<void> | null,
   };
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
@@ -44,6 +46,7 @@ function stubApi(initial: { signedIn?: boolean } = {}) {
       return Response.json(state.signedIn ? { user: { name: 'ざき' } } : null);
     if (url.pathname === '/api/favorites') {
       if (!state.signedIn) return needLogin();
+      if (method === 'GET' && state.favoritesGate) await state.favoritesGate;
       if (method === 'PUT') {
         const add = (body.add as string[] | undefined) ?? [];
         const remove = (body.remove as string[] | undefined) ?? [];
@@ -65,14 +68,16 @@ function stubApi(initial: { signedIn?: boolean } = {}) {
         createdAt: '2026-12-05T03:00:00.000Z',
       };
       state.reviews = [review, ...state.reviews];
-      state.ownIds.push(review.id);
+      state.own.push({
+        id: review.id,
+        spotId: String(body.spotId),
+        hidden: false,
+      });
       return Response.json({ review }, { status: 201 });
     }
     if (url.pathname === '/api/reviews/mine')
       return state.signedIn
-        ? Response.json({
-            reviews: state.ownIds.map((id) => ({ id, spotId: 'x' })),
-          })
+        ? Response.json({ reviews: state.own })
         : needLogin();
     const reviewPath = /^\/api\/reviews\/([^/]+)(\/report)?$/.exec(
       url.pathname,
@@ -80,7 +85,10 @@ function stubApi(initial: { signedIn?: boolean } = {}) {
     if (reviewPath) {
       if (!state.signedIn) return needLogin();
       if (reviewPath[2]) state.reported.push(reviewPath[1]!);
-      else state.reviews = state.reviews.filter((r) => r.id !== reviewPath[1]);
+      else {
+        state.reviews = state.reviews.filter((r) => r.id !== reviewPath[1]);
+        state.own = state.own.filter((r) => r.id !== reviewPath[1]);
+      }
       return Response.json({ ok: true });
     }
     if (url.pathname === '/api/account' && method === 'DELETE') {
@@ -196,6 +204,46 @@ it('keeps account favorites and does not reload them when the account sheet open
   ).toHaveLength(1);
 });
 
+it('sends a save pressed while the account list is loading to the account', async () => {
+  window.localStorage.setItem(HINT_KEY, '1');
+  const api = stubApi({ signedIn: true });
+  let release = () => {};
+  api.favoritesGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  render(<App />);
+  await openFirstSpot();
+  await waitFor(() => expect(api.calls).toContain('GET /api/favorites'));
+  await userEvent.click(screen.getByRole('button', { name: '保存' }));
+  // 読み込みが終わるまでは、端末内にもアカウントにも書かない
+  expect(window.localStorage.getItem(FAVORITES_KEY)).toBeNull();
+  expect(api.favorites).toEqual([]);
+
+  release();
+  await waitFor(() => expect(api.favorites).toEqual([spots[0]!.id]));
+  expect(
+    await screen.findByRole('button', { name: '保存済み' }),
+  ).toBeInTheDocument();
+  expect(window.localStorage.getItem(FAVORITES_KEY)).toBeNull();
+});
+
+it('carries over only what fits in the account and keeps the rest on the device', async () => {
+  const local = Array.from({ length: 20 }, (_, i) => `local-${i}`);
+  window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(local));
+  window.localStorage.setItem(HINT_KEY, '1');
+  const api = stubApi({ signedIn: true });
+  api.favorites = Array.from({ length: 190 }, (_, i) => `server-${i}`);
+  render(<App />);
+
+  await waitFor(() => expect(api.favorites).toHaveLength(200));
+  expect(api.favorites.slice(190)).toEqual(local.slice(0, 10));
+  await waitFor(() =>
+    expect(JSON.parse(window.localStorage.getItem(FAVORITES_KEY)!)).toEqual(
+      local.slice(10),
+    ),
+  );
+});
+
 it('forgets the sign-in hint when the session has ended', async () => {
   window.localStorage.setItem(HINT_KEY, '1');
   stubApi({ signedIn: false });
@@ -279,6 +327,30 @@ it('lets a signed-in user post, report and delete reviews', async () => {
   );
   expect(
     screen.getByRole('textbox', { name: '口コミを書く' }),
+  ).toBeInTheDocument();
+});
+
+it('shows the public name before posting and lets the author delete a hidden review', async () => {
+  window.localStorage.setItem(HINT_KEY, '1');
+  const api = stubApi({ signedIn: true });
+  api.own = [{ id: 'h1', spotId: spots[0]!.id, hidden: true }];
+  render(<App />);
+  await openFirstSpot();
+  await userEvent.click(screen.getByRole('button', { name: '詳細を見る' }));
+  await userEvent.click(screen.getByRole('button', { name: '口コミを見る' }));
+
+  // 通報で非公開になった自分の口コミは、一覧に無くても消せる。二重に投稿させない
+  expect(await screen.findByText(/非公開になっています/)).toBeInTheDocument();
+  expect(
+    screen.queryByRole('textbox', { name: '口コミを書く' }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', { name: '自分の口コミを消す' }),
+  );
+  await screen.findByRole('textbox', { name: '口コミを書く' });
+  expect(api.own).toEqual([]);
+  expect(
+    screen.getByText('アカウントの表示名「ざき」で公開されます。'),
   ).toBeInTheDocument();
 });
 

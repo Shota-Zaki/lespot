@@ -8,6 +8,13 @@ export interface Review {
   createdAt: string;
 }
 
+/** 自分が書いた口コミ。hidden は通報で非公開にされている状態 */
+export interface OwnReview {
+  id: string;
+  spotId: string;
+  hidden: boolean;
+}
+
 export const MAX_REVIEW_LENGTH = 400;
 
 export class ApiError extends Error {
@@ -23,12 +30,14 @@ async function request(
   url: string,
   method = 'GET',
   body?: unknown,
+  cache?: RequestCache,
 ): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(url, {
       method,
       credentials: 'same-origin',
+      ...(cache ? { cache } : {}),
       headers: {
         accept: 'application/json',
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
@@ -90,9 +99,19 @@ export async function changeFavorites(change: {
   return stringArray(data?.spotIds);
 }
 
-export async function fetchReviews(spotId: string): Promise<Review[]> {
+/**
+ * スポットの口コミ（公開分）。
+ * fresh はログイン中に使う。自分が書いた・消した直後に、ブラウザに残った60秒前の一覧を出さないため。
+ */
+export async function fetchReviews(
+  spotId: string,
+  fresh = false,
+): Promise<Review[]> {
   const data = (await request(
     `/api/reviews?spotId=${encodeURIComponent(spotId)}`,
+    'GET',
+    undefined,
+    fresh ? 'no-store' : undefined,
   )) as { reviews?: unknown };
   if (!Array.isArray(data?.reviews)) throw new ApiError(0, '形式が不正です');
   return data.reviews
@@ -100,14 +119,16 @@ export async function fetchReviews(spotId: string): Promise<Review[]> {
     .filter((review): review is Review => review !== null);
 }
 
-/** 自分が書いた口コミのID */
-export async function fetchOwnReviewIds(): Promise<string[]> {
+/** 自分が書いた口コミ（非公開にされたものを含む） */
+export async function fetchOwnReviews(): Promise<OwnReview[]> {
   const data = (await request('/api/reviews/mine')) as { reviews?: unknown };
-  return Array.isArray(data?.reviews)
-    ? data.reviews
-        .map((item) => (item as { id?: unknown } | null)?.id)
-        .filter((id): id is string => typeof id === 'string')
-    : [];
+  if (!Array.isArray(data?.reviews)) return [];
+  return data.reviews.flatMap((item) => {
+    const v = (item ?? {}) as Record<string, unknown>;
+    return typeof v.id === 'string' && typeof v.spotId === 'string'
+      ? [{ id: v.id, spotId: v.spotId, hidden: v.hidden === true }]
+      : [];
+  });
 }
 
 export async function postReview(

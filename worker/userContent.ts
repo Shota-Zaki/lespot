@@ -15,6 +15,12 @@ export const MAX_REVIEW_LENGTH = 400;
 export const MAX_REVIEWS_PER_HOUR = 5;
 /** 1スポットで返す口コミの件数 */
 export const REVIEWS_PER_SPOT = 50;
+/** 1時間に口コミの投稿を試せる回数（消して書き直す繰り返しを止める。インスタンス内で数える） */
+export const MAX_REVIEW_POSTS_PER_HOUR = 10;
+/** 1時間にお気に入りを追加・削除できる件数（端末からの引き継ぎ200件が収まる大きさ） */
+export const MAX_FAVORITE_CHANGES_PER_HOUR = 600;
+/** 1時間に通報できる回数（同じ口コミへの繰り返しでも D1 を読み書きするため） */
+export const MAX_REPORTS_PER_HOUR = 30;
 /** この人数から通報されたら、運営者が判断するまで非公開にする */
 export const REPORTS_TO_HIDE = 3;
 
@@ -74,11 +80,12 @@ export async function changeFavorites(
   change: { add: string[]; remove: string[] },
   now = new Date().toISOString(),
 ): Promise<string[] | null> {
-  const current = new Set(await listFavorites(db, userId));
+  const before = await listFavorites(db, userId);
+  const current = new Set(before);
   const remove = [...new Set(change.remove)].filter((id) => current.has(id));
-  const add = [...new Set(change.add)].filter(
-    (id) => !current.has(id) && !change.remove.includes(id),
-  );
+  const add = [...new Set(change.add)]
+    .filter((id) => !current.has(id) && !change.remove.includes(id))
+    .sort();
   if (current.size - remove.length + add.length > MAX_FAVORITES) return null;
   const statements: D1PreparedStatement[] = [
     ...remove.map((id) =>
@@ -94,9 +101,12 @@ export async function changeFavorites(
         .bind(userId, id, now),
     ),
   ];
-  if (statements.length === 0) return [...current];
+  if (statements.length === 0) return before;
   await db.batch(statements);
-  return listFavorites(db, userId);
+  // 反映後の一覧は手元で作る（もう一度読むと、最大200行の読み込みが増える）。
+  // 並びは通常 listFavorites と同じ（保存した順。同時に足した分はIDの順）。
+  // 保存の時刻が既存の行と同じになった場合は、次に読み込んだときに並びが変わることがある。
+  return [...before.filter((id) => !remove.includes(id)), ...add];
 }
 
 // ---- 口コミ ----
@@ -124,16 +134,23 @@ export async function listReviews(
   }));
 }
 
-/** 本人の口コミ（どのスポットに書いたか）。画面で「自分の口コミを消す」を出すために使う */
+/**
+ * 本人の口コミ（どのスポットに書いたか、非公開にされているか）。
+ * 画面で「自分の口コミを消す」を出すために使う。非公開の口コミも本人は消せる。
+ */
 export async function listOwnReviews(
   db: D1Database,
   userId: string,
-): Promise<{ id: string; spotId: string }[]> {
+): Promise<{ id: string; spotId: string; hidden: boolean }[]> {
   const { results } = await db
-    .prepare('SELECT id, spot_id FROM reviews WHERE user_id = ?')
+    .prepare('SELECT id, spot_id, status FROM reviews WHERE user_id = ?')
     .bind(userId)
-    .all<{ id: string; spot_id: string }>();
-  return results.map((row) => ({ id: row.id, spotId: row.spot_id }));
+    .all<{ id: string; spot_id: string; status: string }>();
+  return results.map((row) => ({
+    id: row.id,
+    spotId: row.spot_id,
+    hidden: row.status === 'hidden',
+  }));
 }
 
 export async function createReview(
