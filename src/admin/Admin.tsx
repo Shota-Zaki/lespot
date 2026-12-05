@@ -2,8 +2,9 @@ import { useState } from 'react';
 import {
   categories,
   costs,
-  seatScaleLabels,
+  seatCapacityLabels,
   seatingTypeLabels,
+  smokingAreaLabels,
 } from '../lib/config';
 import {
   clearTelemetryStore,
@@ -15,12 +16,14 @@ import {
 import type {
   Dataset,
   PhotoRole,
-  SeatScale,
+  SeatCapacity,
+  SmokingArea,
   SeatingType,
   Spot,
   SpotAmenities,
   SpotPhoto,
 } from '../lib/validation';
+import { ReviewModeration } from './ReviewModeration';
 import styles from './Admin.module.css';
 
 type Stored = { revision: number; data: Dataset };
@@ -64,13 +67,14 @@ function blank(): Spot {
   return {
     id: '',
     name: '',
-    category: 'park',
+    category: 'rest',
     cost: 'free',
     lat: 35.1709,
     lon: 136.9084,
     address: '',
     accessNote: undefined,
-    seatScale: undefined,
+    seatCapacity: undefined,
+    smokingArea: undefined,
     seatDetail: undefined,
     amenities: {
       indoor: false,
@@ -147,9 +151,6 @@ function normalizeDraftForSave(draft: Spot): Spot {
         ...(rawAmenities.powerLevels && rawAmenities.powerLevels.length > 0
           ? { powerLevels: rawAmenities.powerLevels }
           : {}),
-        ...(rawAmenities.crowdLevel
-          ? { crowdLevel: rawAmenities.crowdLevel }
-          : {}),
         ...(rawAmenities.stayDuration
           ? { stayDuration: rawAmenities.stayDuration }
           : {}),
@@ -174,7 +175,10 @@ function normalizeDraftForSave(draft: Spot): Spot {
     lon: draft.lon,
     address: draft.address.trim(),
     ...(trimmedAccess ? { accessNote: trimmedAccess } : {}),
-    ...(draft.seatScale ? { seatScale: draft.seatScale } : {}),
+    ...(draft.seatCapacity ? { seatCapacity: draft.seatCapacity } : {}),
+    ...(draft.category === 'smoking' && draft.smokingArea
+      ? { smokingArea: draft.smokingArea }
+      : {}),
     ...(trimmedSeatDetail ? { seatDetail: trimmedSeatDetail } : {}),
     ...(hasAmenityKeys ? { amenities: cleanedAmenities } : {}),
     ...(cleanedPhotos.length > 0 ? { photos: cleanedPhotos } : {}),
@@ -464,9 +468,9 @@ export default function Admin() {
                   <div>
                     <strong>{spot.name}</strong>
                     <small>{spot.accessNote ?? spot.address}</small>
-                    {spot.seatScale && (
+                    {spot.seatCapacity && (
                       <small className={styles.spotRowMeta}>
-                        席数：{seatScaleLabels[spot.seatScale]}
+                        座れる人数：{seatCapacityLabels[spot.seatCapacity]}
                         {spot.seatDetail ? `（${spot.seatDetail}）` : ''}
                       </small>
                     )}
@@ -544,6 +548,28 @@ export default function Admin() {
                     </select>
                   </label>
                 </div>
+                {draft.category === 'smoking' && (
+                  <label>
+                    喫煙所の屋内／屋外
+                    <select
+                      value={draft.smokingArea ?? ''}
+                      onChange={(e) =>
+                        change(
+                          'smokingArea',
+                          (e.target.value || undefined) as
+                            SmokingArea | undefined,
+                        )
+                      }
+                    >
+                      <option value="">未確認</option>
+                      {Object.entries(smokingAreaLabels).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label>
                   住所
                   <input
@@ -591,23 +617,25 @@ export default function Admin() {
 
                 <div className={styles.two}>
                   <label>
-                    席数感（パッと見）
+                    座れる人数の目安
                     <select
-                      value={draft.seatScale ?? ''}
+                      value={draft.seatCapacity ?? ''}
                       onChange={(e) =>
                         change(
-                          'seatScale',
+                          'seatCapacity',
                           (e.target.value || undefined) as
-                            SeatScale | undefined,
+                            SeatCapacity | undefined,
                         )
                       }
                     >
-                      <option value="">未選択（現地確認中）</option>
-                      {Object.entries(seatScaleLabels).map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {label}
-                        </option>
-                      ))}
+                      <option value="">未確認</option>
+                      {Object.entries(seatCapacityLabels).map(
+                        ([key, label]) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ),
+                      )}
                     </select>
                   </label>
                   <label>
@@ -815,6 +843,12 @@ export default function Admin() {
               </form>
             </section>
           </div>
+          <ReviewModeration
+            token={token}
+            spotNames={
+              new Map(record.data.spots.map((spot) => [spot.id, spot.name]))
+            }
+          />
         </>
       )}
 

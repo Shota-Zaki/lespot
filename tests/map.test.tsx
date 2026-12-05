@@ -205,7 +205,7 @@ it('assigns genre data attributes to pins for free, paid, and cafe spots', () =>
         ...spot,
         id: 's-paid',
         cost: 'paid' as const,
-        validUntil: future,
+        validUntil: '2020-01-01',
       },
       distance: 20,
     },
@@ -229,8 +229,8 @@ it('assigns genre data attributes to pins for free, paid, and cafe spots', () =>
     />,
   );
   const buttons = screen.getAllByRole('button', { name: /を選択/ });
-  expect(buttons[0]).toHaveAttribute('data-pin-genre', 'free');
-  expect(buttons[1]).toHaveAttribute('data-pin-genre', 'paid');
+  expect(buttons[0]).toHaveAttribute('data-pin-genre', 'rest');
+  expect(buttons[1]).toHaveAttribute('data-pin-genre', 'stale');
   expect(buttons[2]).toHaveAttribute('data-pin-genre', 'cafe');
 });
 

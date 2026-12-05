@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, it, expect, vi } from 'vitest';
 import App from '../src/app/App';
 import Admin from '../src/admin/Admin';
 import { loadSpots } from '../src/data/spotRepository';
+import { loadTelemetryStore } from '../src/lib/telemetry';
 import { spots } from './fixtures';
 
 vi.mock('../src/data/spotRepository', () => ({ loadSpots: vi.fn() }));
@@ -120,7 +121,16 @@ it('auto-locates on mount with high-to-low accuracy fallback, sorts nearest firs
   );
   const articles = screen.getAllByRole('article');
   expect(articles[0]).toHaveTextContent(spots[1]!.name);
-  expect(articles[0]).toHaveTextContent(/ここから\d+m・徒歩約\d+分/);
+  expect(articles[0]).toHaveTextContent(/徒歩約\d+分/);
+  expect(articles[0]).toHaveTextContent(/直線(約\d+m|10m未満)/);
+  expect(articles[0]).toHaveTextContent('現在地からいちばん近い');
+  expect(articles[1]).not.toHaveTextContent('現在地からいちばん近い');
+  expect(
+    within(articles[0]!).getByRole('list', {
+      name: '屋根・座れる人数・電源・料金',
+    }),
+  ).toHaveTextContent('6〜10人座れる');
+  expect(screen.getByText(/分速80mで割った目安/)).toBeInTheDocument();
 });
 
 it('recovers from fetch error and distinguishes empty DB data', async () => {
@@ -187,7 +197,7 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
     spots: [
       {
         ...spots[0]!,
-        seatScale: 'many',
+        seatCapacity: '10+',
         amenities: {
           seatingTypes: ['bench_backrest'],
           deskLevel: 'yes',
@@ -197,13 +207,12 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
           acLevel: 'strong',
           wifiLevel: 'yes',
           powerLevel: 'outlet',
-          crowdLevel: 'quiet',
           stayDuration: 'long',
         },
       },
       {
         ...spots[1]!,
-        seatScale: 'few',
+        seatCapacity: '3-5',
         amenities: {
           seatingTypes: ['counter'],
           deskLevel: 'side_table',
@@ -213,7 +222,6 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
           acLevel: 'weak',
           wifiLevel: 'no',
           powerLevel: 'usb',
-          crowdLevel: 'lively',
           stayDuration: 'short_15m',
         },
       },
@@ -284,7 +292,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
       {
         ...spots[0]!,
         accessNote: '栄駅サカエチカクリスタル広場すぐ',
-        seatScale: 'many',
+        seatCapacity: '10+',
         seatDetail: '約12席（ベンチ4台）',
         amenities: {
           indoor: true,
@@ -304,8 +312,8 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   const dockButtons = Array.from(dock.querySelectorAll('button')).map((btn) =>
     btn.getAttribute('aria-label'),
   );
-  // 左から 投稿 → チャット → 保存済みの場所（右から 保存済みの場所 → チャット → 投稿）
-  expect(dockButtons).toEqual(['投稿', 'チャット', '保存済みの場所']);
+  // 左から 投稿 → 保存済みの場所（チャットは作らない）
+  expect(dockButtons).toEqual(['投稿', '保存済みの場所']);
 
   // 下部ドックは近日公開（フェイクドア）モーダルを開き、クリック需要を記録する
   await userEvent.click(screen.getByRole('button', { name: '投稿' }));
@@ -318,7 +326,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   await userEvent.click(
     screen.getByRole('button', { name: 'スポット一覧を開く' }),
   );
-  expect(screen.getByText('席数：多め')).toBeInTheDocument();
+  expect(screen.getByText('10人以上座れる')).toBeInTheDocument();
   expect(
     screen.getByText(/行き方：栄駅サカエチカクリスタル広場すぐ/),
   ).toBeInTheDocument();
@@ -363,7 +371,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   ).toBeInTheDocument();
 });
 
-it('shows an account button above the info icon that opens the coming-soon sheet', async () => {
+it('shows an account button above the info icon that opens the account sheet', async () => {
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
   const accountBtn = await screen.findByRole('button', { name: 'アカウント' });
@@ -373,11 +381,58 @@ it('shows an account button above the info icon that opens the coming-soon sheet
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 
+  // ログインAPIが無い環境（Vercel版・開発サーバー）では「準備中」と表示する
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('not found', { status: 404 })),
+  );
   await userEvent.click(accountBtn);
   expect(
-    screen.getByRole('heading', { name: 'この機能は近日公開予定です' }),
+    screen.getByRole('heading', { name: 'アカウント' }),
   ).toBeInTheDocument();
-  expect(screen.getByText(/アカウント登録・ログイン機能/)).toBeInTheDocument();
+  expect(await screen.findByText(/ログインは準備中です/)).toBeInTheDocument();
+  vi.unstubAllGlobals();
+});
+
+it('offers only the configured login methods and shows the signed-in user', async () => {
+  vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
+  let signedIn = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/auth-providers')
+        return Response.json({ google: true, line: false });
+      if (url === '/api/auth/get-session')
+        return Response.json(signedIn ? { user: { name: 'ざき' } } : null);
+      if (url === '/api/auth/sign-out') {
+        signedIn = false;
+        return Response.json({ success: true });
+      }
+      return new Response('not found', { status: 404 });
+    }),
+  );
+  render(<App />);
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'アカウント' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Googleでログイン' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'LINEでログイン' }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'アカウントを閉じる' }),
+  );
+
+  signedIn = true;
+  await userEvent.click(screen.getByRole('button', { name: 'アカウント' }));
+  expect(await screen.findByText('ざき')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'ログアウト' }));
+  expect(
+    await screen.findByRole('button', { name: 'Googleでログイン' }),
+  ).toBeInTheDocument();
+  vi.unstubAllGlobals();
 });
 
 it('opens full-screen search view on mobile portrait focus and toggles between search history and detailed filters without returning to map', async () => {
@@ -524,8 +579,8 @@ it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin'
     '栄駅8番出口徒歩2分',
   );
   await userEvent.selectOptions(
-    screen.getByLabelText('席数感（パッと見）'),
-    'many',
+    screen.getByLabelText('座れる人数の目安'),
+    '10+',
   );
   await userEvent.type(
     screen.getByLabelText('詳細席数（120文字以内）'),
@@ -562,4 +617,22 @@ it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin'
     ).toBeInTheDocument(),
   );
   expect(screen.getByText('栄広場ベンチ')).toBeInTheDocument();
+});
+
+it('ignores telemetry entries of removed features left in localStorage', () => {
+  window.localStorage.setItem(
+    'lespot.telemetry.v1',
+    JSON.stringify({
+      fake_door_dock_chat: {
+        count: 3,
+        lastClickedAt: '2026-11-01T00:00:00.000Z',
+      },
+      fake_door_dock_post: {
+        count: 1,
+        lastClickedAt: '2026-11-02T00:00:00.000Z',
+      },
+    }),
+  );
+  expect(Object.keys(loadTelemetryStore())).toEqual(['fake_door_dock_post']);
+  window.localStorage.clear();
 });

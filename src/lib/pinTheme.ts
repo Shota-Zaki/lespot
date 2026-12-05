@@ -1,6 +1,6 @@
-import { isFresh, type Spot } from './validation';
+import { isFresh, type Spot, type SpotCategory } from './validation';
 
-export type PinGenre = 'free' | 'cafe' | 'paid' | 'park' | 'public' | 'other';
+export type PinGenre = SpotCategory | 'stale';
 
 export interface PinTheme {
   id: PinGenre;
@@ -10,64 +10,50 @@ export interface PinTheme {
 }
 
 /**
- * ピン色分けの拡張土台。
- * 今後「電源あり」「屋内」「仮眠」などのジャンルを追加する場合は、
- * PinGenre / PIN_THEMES / resolvePinGenre を拡張して利用する。
+ * ピンはカテゴリで色分けする（要件書v3 3章）。
+ * 確認期限切れのスポットはカテゴリに関係なく「要確認」の灰色にする。
  */
 export const PIN_THEMES: Record<PinGenre, PinTheme> = {
+  rest: {
+    id: 'rest',
+    label: 'ベンチ・休憩スペース',
+    description: '座って休める場所',
+    color: '#08796f',
+  },
+  smoking: {
+    id: 'smoking',
+    label: '喫煙所',
+    description: '喫煙所',
+    color: '#6d4c41',
+  },
+  toilet: {
+    id: 'toilet',
+    label: 'トイレ',
+    description: 'トイレ',
+    color: '#1a73e8',
+  },
+  charging: {
+    id: 'charging',
+    label: '充電スポット',
+    description: 'スマートフォンなどを充電できる場所',
+    color: '#8e24aa',
+  },
   cafe: {
     id: 'cafe',
     label: 'カフェ',
     description: 'カフェ・飲食を伴う休憩場所',
     color: '#b45309',
   },
-  free: {
-    id: 'free',
-    label: '無料',
-    description: '確認期限内で無料で休めるスポット',
-    color: '#08796f',
-  },
-  paid: {
-    id: 'paid',
-    label: '有料',
-    description: '確認期限内で有料の休憩スポット',
-    color: '#1a73e8',
-  },
-  park: {
-    id: 'park',
-    label: '公園・広場（要確認）',
-    description: '料金未確認または確認期限切れの公園',
-    color: '#2e7d32',
-  },
-  public: {
-    id: 'public',
-    label: '公共施設（要確認）',
-    description: '料金未確認または確認期限切れの公共施設',
-    color: '#4f5d95',
-  },
-  other: {
-    id: 'other',
-    label: 'その他（要確認）',
-    description: 'その他の休憩スポット',
+  stale: {
+    id: 'stale',
+    label: '要確認',
+    description: '確認期限が切れているスポット',
     color: '#5f6368',
   },
 };
 
-export const PIN_LEGEND: PinTheme[] = [
-  PIN_THEMES.free,
-  PIN_THEMES.paid,
-  PIN_THEMES.cafe,
-  PIN_THEMES.park,
-  PIN_THEMES.public,
-];
-
 export function resolvePinGenre(spot: Spot, today: string): PinGenre {
-  if (spot.category === 'cafe') return 'cafe';
-  if (isFresh(spot, today)) {
-    if (spot.cost === 'free') return 'free';
-    if (spot.cost === 'paid') return 'paid';
-  }
-  return spot.category;
+  return isFresh(spot, today) ? spot.category : 'stale';
 }
 
 export type PinLabelSide = 'right' | 'left';

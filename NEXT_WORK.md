@@ -1,8 +1,43 @@
 # LeSpot — next work
 
-Current production source: `suzaking/lespot`, branch `main`.
+Source repository: `Shota-Zaki/lespot`, branch `main`（旧 `suzaking/lespot` から移転済み。移転後のVercelのGit連携の状態は未確認）.
 Live: https://lespot-lac.vercel.app/
 Design authority: [design.md](design.md).
+
+## 最新登録状況 — 2026-11-14（街中ベンチ15件追加）
+
+- ユーザー要請：**スポットを優先的に増やす**。本Work Unitで名古屋市のOSM個別ベンチ15地点を`data/bootstrap-spots.json`に追加。直前に加えた交通局公式の駅ベンチ3件と合わせ新規18件。現時点のbootstrapは**合計25件**、GitHubで管理する初期登録候補。
+- **データ品質の重要事項**：15件のノード番号・座標・`amenity=bench`はMobility Sim Labの名古屋市用OSM PBF（2025-06-30更新）由来。古いOSM記録のため2026年11月現在の実在を検証したものではない。料金・現況・利用可否は不明。駅ベンチ3件は交通局の公式設置案内に基づくが座標は駅代表であり個別座標ではない。根拠と全IDは`docs/DATA_EVIDENCE.md`に記録。
+- **本番公開は別**：2026-11-14の`GET /api/spots`で確認できたのは鶴舞公園・ノリタケの森の2件。Upstash Redisは未変更。bootstrapの25件を`公開25件`と混同しない。旧データ15件と期限切れベンチ5件はまず出典再検証する。
+- **次のWork Unit：I-15→I-14/I-12**。現況を再確認できた地点を管理者がバックアップ・差分確認後に認証付きでUpstash Redisへ**追加のみ**反映する。新たな街路ベンチは最新OSMデータで検証して増やす。公開キー・課金は触らない。
+- Vercel/Hobbyのサイト公開・本番DB更新・デプロイは本Work Unitでは未実施。GitHub APIのみの作業につきnpm/check/E2EはNOT_RUN、JSON必須項目・一意性・座標・期限は静的確認済み。
+- 直下の「現行スポット追加」節は今回より前の3件登録時の**中間報告**（当時10件）。最新数は本節の25件を優先。
+
+## 現行スポット追加 — 2026-11-14
+
+- ユーザーからスポット拡充を最優先する指示あり。名古屋市交通局の一次情報で設置を確認した駅の親子ベンチ（名城公園駅・新瑞橋駅・名古屋駅）3件を`data/bootstrap-spots.json`へ新規登録。既存7件と合わせ**10件**。いずれも**ベンチ実位置ではなく駅の概略座標**で、現況・空席・料金は不明、出典は`docs/DATA_EVIDENCE.md`を参照。
+- 公開`https://lespot-lac.vercel.app/api/spots`は2026-11-14時点で既存の鶴舞公園とノリタケの森の**2件**。bootstrapの更新は初期化済みRedisに反映されない。運営者の認証付き管理画面からバックアップを取得した後、差分/重複/期限を確認して追加する（元データ全上書き厳禁）。
+- 既存ベンチ5件は`validUntil`が11月9日/10日で期限切れ。期限を延長していないので再点検が必要。
+- 街中の個別ベンチ10件追加目標 I-17 は**部分完了（3件）**。次Work Unitはread-only OSMデータソースから再調査し、確度を記録して地図上の実座標を持つベンチを追加。今回Overpass公開APIはタイムアウト/502、Chubu広域extractは取得・処理が短時間で完了せず、新たなOSM地点を検証できなかった。未検証ノードや推測座標は登録しない。
+- このWork UnitはGitHub文書と初期データの更新のみ。デプロイ・Redis書込・課金追加なし。GitHub API操作のため全`npm run check`/E2EはNOT_RUN、JSONの静的検査のみ。
+
+## 追加改善タスクの引継ぎ — 2026-11-14
+
+- タスク正本`TASKS.md`にI-14〜I-23の10件（P0=2 / P1=6 / P2=2）を追加。既存I-11実機QA、I-12ベンチ5地点の本番反映は引き続き未完了。I-13の45件Vitest・9件E2E成功は既存のローカル検証記録であり、新改善タスクの実装・テスト完了ではない。
+- 調査時点の`data/bootstrap-spots.json`は7件。ベンチ5件の`validUntil`が2026-11-09/10で期限切れ、元の2地点は2026-11-21が期限。現時点の本番Redis件数は改めて公開APIで確認する必要がある。
+- **次のWork Unit 1（P0）：I-15**。出典・座標・rights・現況の確認可能な範囲を調査し、確認した事実だけで`docs/DATA_EVIDENCE.md`とデータを更新する。期限を自動延長しない。
+- **Work Unit 2（P0）：I-14 → I-12**。公開APIとbootstrapの差分を読み取り専用で可視化し、管理者がバックアップ・revision検証・プレビュー後に本番反映する。認証情報がなくても報告側は進められる。本番Redisの変更は管理者の明示操作が前提。
+- **並行検証：I-11**。iOS Safari/Android Chrome、実GPS許可/拒否、道路のみの実タイル・帰属、ピン・タッチ・読み上げを実機で確認。モックE2Eの成功をもって代替しない。
+- **次段階：I-16/I-17** ベンチ絞り込みと実地点拡充。**品質・運用：I-18〜I-21** 障害耐性・速度・CI・稼働/コスト点検。**後続：I-22/I-23** 共有URL・文書整合。
+- 本タスク登録で変更するのはタスク/引継ぎ文書のみ。アプリコード、Vercelデプロイ、Redis、依存、課金設定は未変更。GitHub APIからの文書更新のみなので`npm run check`・E2EはNOT_RUNと記録する。
+
+## Current handoff — 2026-11-14
+
+The latest main UI browser pass is complete. `npm run check` passed, followed by 9 Playwright tests on desktop, 390px mobile, and 320px narrow viewports. The tests verify map/list flows, search and filters, denied geolocation, retry, axe on sampled states, and horizontal overflow. Map tiles and the spots API were deliberately stubbed/blocked in these tests; they do not verify live tile rendering or production API behavior. Desktop and narrow screenshots were reviewed.
+
+The run fixed stale two-spot expectations, blocked controls caused by overlay hit testing, the search input's combobox semantics, active filter contrast, and the browse button's accessible name. Prettier now uses `endOfLine: auto` so the check works with Windows CRLF checkouts.
+
+Next work is manual device QA: iOS Safari and Android Chrome, allowed/denied real GPS, real OpenFreeMap roads-only rendering and attribution, touch/keyboard/screen-reader behavior. Do not report these as complete until tested. Keep production Redis unchanged; its staged bench records still need the separately documented administrator backup/import step.
 
 ## 2026-10-24 Google Maps-style map refinement
 

@@ -1,13 +1,14 @@
+import { seatCapacityLabels } from './config';
 import type {
   AcLevel,
   Coordinates,
   CostTier,
-  CrowdLevel,
   DeskLevel,
   PowerLevel,
   RoofLevel,
-  SeatScale,
+  SeatCapacity,
   SeatingType,
+  SmokingArea,
   SmokingLevel,
   Spot,
   StayDuration,
@@ -34,12 +35,18 @@ export interface Filters {
   acLevels?: readonly AcLevel[];
   wifiLevels?: readonly WifiLevel[];
   powerLevels?: readonly PowerLevel[];
-  seatScales?: readonly SeatScale[];
-  crowdLevels?: readonly CrowdLevel[];
+  seatCapacities?: readonly SeatCapacity[];
+  smokingAreas?: readonly SmokingArea[];
   stayDurations?: readonly StayDuration[];
 }
 
-export type SearchResult = { spot: Spot; distance: number };
+export type SearchResult = {
+  spot: Spot;
+  /** 検索の起点（エリア中心・地図中心・現在地）からの直線距離。並び順に使う */
+  distance: number;
+  /** 現在地からの直線距離。位置情報が許可されているときだけ入る */
+  fromUser?: number;
+};
 
 const AMENITY_PATTERNS = {
   indoor: /屋内|屋根|地下|館内|室内/,
@@ -110,6 +117,7 @@ export function hasFreeAccess(spot: Spot): boolean {
 }
 
 export function hasSmokingSpace(spot: Spot): boolean {
+  if (spot.category === 'smoking') return true;
   const level = spot.amenities?.smokingLevel;
   if (level === 'allowed' || level === 'no_smoking_nearby') return true;
   if (level === 'no_smoking') return false;
@@ -277,12 +285,16 @@ export function matchesPowerLevel(spot: Spot, level: PowerLevel): boolean {
   return false;
 }
 
-export function matchesSeatScale(spot: Spot, scale: SeatScale): boolean {
-  return spot.seatScale === scale;
+export function matchesSeatCapacity(
+  spot: Spot,
+  capacity: SeatCapacity,
+): boolean {
+  return spot.seatCapacity === capacity;
 }
 
-export function matchesCrowdLevel(spot: Spot, level: CrowdLevel): boolean {
-  return spot.amenities?.crowdLevel === level;
+/** 喫煙所カテゴリで屋内／屋外が確認済みのものだけ一致させる（未確認は含めない） */
+export function matchesSmokingArea(spot: Spot, area: SmokingArea): boolean {
+  return spot.category === 'smoking' && spot.smokingArea === area;
 }
 
 export function matchesStayDuration(
@@ -359,8 +371,8 @@ export function searchSpots(
   const acLevels = filters.acLevels ?? [];
   const wifiLevels = filters.wifiLevels ?? [];
   const powerLevels = filters.powerLevels ?? [];
-  const seatScales = filters.seatScales ?? [];
-  const crowdLevels = filters.crowdLevels ?? [];
+  const seatCapacities = filters.seatCapacities ?? [];
+  const smokingAreas = filters.smokingAreas ?? [];
   const stayDurations = filters.stayDurations ?? [];
 
   return spots
@@ -432,14 +444,14 @@ export function searchSpots(
         return false;
       }
       if (
-        seatScales.length > 0 &&
-        !seatScales.some((sc) => matchesSeatScale(s, sc))
+        seatCapacities.length > 0 &&
+        !seatCapacities.some((c) => matchesSeatCapacity(s, c))
       ) {
         return false;
       }
       if (
-        crowdLevels.length > 0 &&
-        !crowdLevels.some((lv) => matchesCrowdLevel(s, lv))
+        smokingAreas.length > 0 &&
+        !smokingAreas.some((a) => matchesSmokingArea(s, a))
       ) {
         return false;
       }
@@ -468,7 +480,7 @@ export function calcWalkingMinutes(distanceMeters: number): number {
   const safeMeters = Number.isFinite(distanceMeters)
     ? Math.max(0, distanceMeters)
     : 0;
-  return Math.max(1, Math.ceil(safeMeters / 80));
+  return Math.max(1, Math.ceil(safeMeters / WALKING_METERS_PER_MINUTE));
 }
 
 export function formatWalkingDistance(distanceMeters: number): string {
@@ -482,13 +494,6 @@ export function formatWalkingDistance(distanceMeters: number): string {
   }
   const km = (safeMeters / 1000).toFixed(1);
   return `ここから${km}km・徒歩約${minutes}分`;
-}
-
-export function getSeatScaleBadgeText(spot: Spot): string {
-  if (spot.seatScale === 'few') return '席数：少なめ';
-  if (spot.seatScale === 'normal') return '席数：普通';
-  if (spot.seatScale === 'many') return '席数：多め';
-  return '席数：現地確認中';
 }
 
 export function getSpotAmenityTags(spot: Spot): string[] {
@@ -505,4 +510,114 @@ export function getSpotAmenityTags(spot: Spot): string[] {
   if (hasAmenity(spot, 'vendingMachine')) tags.push('自販機');
   if (matchesWifiLevel(spot, 'yes')) tags.push('Wi-Fi');
   return tags;
+}
+
+/** 徒歩分数の計算に使う速度（m/分）。不動産表示の目安と同じ80m/分。直線距離なので実際の道のりより短めに出る */
+export const WALKING_METERS_PER_MINUTE = 80;
+
+/** 一覧カードで大きく出す短い徒歩表記（例：「約3分」） */
+export function formatWalkingMinutesShort(meters: number): string {
+  return `約${calcWalkingMinutes(meters)}分`;
+}
+
+export type KeyBadgeKind = 'roof' | 'seats' | 'power' | 'smoking' | 'cost';
+/** good=助かる / caution=条件あり / neutral=なし・有料 / unknown=未確認 */
+export type KeyBadgeTone = 'good' | 'caution' | 'neutral' | 'unknown';
+export interface KeyBadge {
+  kind: KeyBadgeKind;
+  label: string;
+  tone: KeyBadgeTone;
+}
+
+function resolveRoofLevel(spot: Spot): RoofLevel | null {
+  return (
+    spot.amenities?.roofLevel ??
+    (matchesRoofLevel(spot, 'roofed')
+      ? 'roofed'
+      : matchesRoofLevel(spot, 'indoor')
+        ? 'indoor'
+        : matchesRoofLevel(spot, 'outdoor')
+          ? 'outdoor'
+          : null)
+  );
+}
+
+function roofBadge(spot: Spot): KeyBadge {
+  const level = resolveRoofLevel(spot);
+  if (level === 'indoor') return { kind: 'roof', label: '屋内', tone: 'good' };
+  if (level === 'roofed')
+    return { kind: 'roof', label: '屋根あり', tone: 'good' };
+  if (level === 'outdoor')
+    return { kind: 'roof', label: '屋根なし', tone: 'neutral' };
+  return { kind: 'roof', label: '屋根？', tone: 'unknown' };
+}
+
+function seatsBadge(spot: Spot): KeyBadge {
+  if (spot.seatCapacity)
+    return {
+      kind: 'seats',
+      label: `${seatCapacityLabels[spot.seatCapacity]}座れる`,
+      tone: spot.seatCapacity === '1-2' ? 'neutral' : 'good',
+    };
+  return { kind: 'seats', label: '座れる人数？', tone: 'unknown' };
+}
+
+function powerBadge(spot: Spot): KeyBadge {
+  if (
+    matchesPowerLevel(spot, 'outlet') ||
+    matchesPowerLevel(spot, 'usb') ||
+    matchesPowerLevel(spot, 'both')
+  ) {
+    return { kind: 'power', label: '電源あり', tone: 'good' };
+  }
+  if (matchesPowerLevel(spot, 'paid_nearby'))
+    return { kind: 'power', label: '有料充電あり', tone: 'caution' };
+  if (matchesPowerLevel(spot, 'none'))
+    return { kind: 'power', label: '電源なし', tone: 'neutral' };
+  return { kind: 'power', label: '電源？', tone: 'unknown' };
+}
+
+/** 喫煙できる場所だけに出す。喫煙場所そのものの屋内／屋外を示す */
+function smokingBadge(spot: Spot): KeyBadge | null {
+  if (matchesSmokingLevel(spot, 'no_smoking_nearby'))
+    return { kind: 'smoking', label: '近くに喫煙所', tone: 'caution' };
+  if (!hasSmokingSpace(spot)) return null;
+  // 屋内／屋外は喫煙区画そのものの確認値だけを使い、施設全体の屋根から推測しない
+  if (spot.smokingArea === 'indoor')
+    return { kind: 'smoking', label: '喫煙所・屋内', tone: 'good' };
+  if (spot.smokingArea === 'outdoor')
+    return { kind: 'smoking', label: '喫煙所・屋外', tone: 'neutral' };
+  return { kind: 'smoking', label: '喫煙所・屋内外？', tone: 'unknown' };
+}
+
+function costBadge(spot: Spot): KeyBadge {
+  if (matchesCostTier(spot, 'free'))
+    return { kind: 'cost', label: '無料', tone: 'good' };
+  if (matchesCostTier(spot, 'conditional_free'))
+    return { kind: 'cost', label: '条件付き無料', tone: 'caution' };
+  if (matchesCostTier(spot, 'paid'))
+    return { kind: 'cost', label: '有料', tone: 'neutral' };
+  return { kind: 'cost', label: '料金？', tone: 'unknown' };
+}
+
+/**
+ * 各スポットで必ず見せる項目（2026-12-05 ユーザー指定）：
+ * 屋根の有無・座れる人数・電源・（喫煙所なら）屋内か屋外か。加えて無料優先のため料金。
+ * 根拠がないものは「？（未確認）」にし、あり・無料とは表示しない。
+ */
+export function getKeyBadges(spot: Spot): KeyBadge[] {
+  const smoking = smokingBadge(spot);
+  return [
+    roofBadge(spot),
+    seatsBadge(spot),
+    powerBadge(spot),
+    ...(smoking ? [smoking] : []),
+    costBadge(spot),
+  ];
+}
+
+/** キーバッジと重複するタグを除いた設備タグ */
+export function getExtraAmenityTags(spot: Spot): string[] {
+  const shown = new Set(['屋内', '充電', '喫煙スペース']);
+  return getSpotAmenityTags(spot).filter((tag) => !shown.has(tag));
 }

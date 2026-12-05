@@ -4,12 +4,12 @@ import {
   areas,
   categories,
   costTierLabels,
-  crowdLevelLabels,
   deskLevelLabels,
   powerLevelLabels,
   roofLevelLabels,
-  seatScaleLabels,
+  seatCapacityLabels,
   seatingTypeLabels,
+  smokingAreaLabels,
   smokingLevelLabels,
   stayDurationLabels,
   wifiLevelLabels,
@@ -23,12 +23,12 @@ import type { TelemetryEventId } from '../../lib/telemetry';
 import type {
   AcLevel,
   CostTier,
-  CrowdLevel,
   DeskLevel,
   PowerLevel,
   RoofLevel,
-  SeatScale,
+  SeatCapacity,
   SeatingType,
+  SmokingArea,
   SmokingLevel,
   Spot,
   StayDuration,
@@ -193,22 +193,20 @@ const POWER_LEVEL_OPTIONS: ReadonlyArray<{
   { value: 'none', label: powerLevelLabels.none },
 ];
 
-const SEAT_SCALE_OPTIONS: ReadonlyArray<{
-  value: SeatScale;
+const SEAT_CAPACITY_OPTIONS: ReadonlyArray<{
+  value: SeatCapacity;
   label: string;
-}> = [
-  { value: 'many', label: seatScaleLabels.many },
-  { value: 'normal', label: seatScaleLabels.normal },
-  { value: 'few', label: seatScaleLabels.few },
-];
+}> = (Object.keys(seatCapacityLabels) as SeatCapacity[]).map((value) => ({
+  value,
+  label: seatCapacityLabels[value],
+}));
 
-const CROWD_LEVEL_OPTIONS: ReadonlyArray<{
-  value: CrowdLevel;
+const SMOKING_AREA_OPTIONS: ReadonlyArray<{
+  value: SmokingArea;
   label: string;
 }> = [
-  { value: 'quiet', label: crowdLevelLabels.quiet },
-  { value: 'normal', label: crowdLevelLabels.normal },
-  { value: 'lively', label: crowdLevelLabels.lively },
+  { value: 'indoor', label: smokingAreaLabels.indoor },
+  { value: 'outdoor', label: smokingAreaLabels.outdoor },
 ];
 
 const STAY_DURATION_OPTIONS: ReadonlyArray<{
@@ -340,8 +338,8 @@ export function SearchControls({
   const acLevels = filters.acLevels ?? [];
   const wifiLevels = filters.wifiLevels ?? [];
   const powerLevels = filters.powerLevels ?? [];
-  const seatScales = filters.seatScales ?? [];
-  const crowdLevels = filters.crowdLevels ?? [];
+  const seatCapacities = filters.seatCapacities ?? [];
+  const smokingAreas = filters.smokingAreas ?? [];
   const stayDurations = filters.stayDurations ?? [];
 
   const activeConditionCount =
@@ -357,8 +355,8 @@ export function SearchControls({
     acLevels.length +
     wifiLevels.length +
     powerLevels.length +
-    seatScales.length +
-    crowdLevels.length +
+    seatCapacities.length +
+    smokingAreas.length +
     stayDurations.length;
 
   function recordHistory(entry: SearchHistoryItem) {
@@ -1130,30 +1128,30 @@ export function SearchControls({
             }
           />
 
-          {/* 9. おおよその席数 */}
+          {/* 9. 座れる人数の目安 */}
           <MultiChoiceSection
-            title="おおよその席数"
-            options={SEAT_SCALE_OPTIONS}
-            selected={seatScales}
-            onClear={() => setFilters({ ...filters, seatScales: [] })}
+            title="座れる人数の目安"
+            options={SEAT_CAPACITY_OPTIONS}
+            selected={seatCapacities}
+            onClear={() => setFilters({ ...filters, seatCapacities: [] })}
             onToggle={(val) =>
               setFilters({
                 ...filters,
-                seatScales: toggleMultiFilterOption(seatScales, val),
+                seatCapacities: toggleMultiFilterOption(seatCapacities, val),
               })
             }
           />
 
-          {/* 10. 雰囲気・人通り */}
+          {/* 10. 喫煙所の屋内／屋外 */}
           <MultiChoiceSection
-            title="雰囲気・人通り"
-            options={CROWD_LEVEL_OPTIONS}
-            selected={crowdLevels}
-            onClear={() => setFilters({ ...filters, crowdLevels: [] })}
+            title="喫煙所の屋内／屋外"
+            options={SMOKING_AREA_OPTIONS}
+            selected={smokingAreas}
+            onClear={() => setFilters({ ...filters, smokingAreas: [] })}
             onToggle={(val) =>
               setFilters({
                 ...filters,
-                crowdLevels: toggleMultiFilterOption(crowdLevels, val),
+                smokingAreas: toggleMultiFilterOption(smokingAreas, val),
               })
             }
           />

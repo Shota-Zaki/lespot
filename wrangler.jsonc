@@ -1,0 +1,24 @@
+// Cloudflare Workers（画面配信とAPI）＋ D1 の設定。要件書v3 10章。
+// 画面は dist/（npm run build の出力）を静的ファイルとして配信し、/api/* だけ Worker で処理する。
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "lespot",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lespot",
+      // 本番D1（2026-12-05作成、0001_spots.sql 適用済み）。ローカル開発は --local で .wrangler/ に別のDBを作る。
+      "database_id": "f2671092-b6c8-49b5-a7b5-0cb224f04830",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "observability": { "enabled": true },
+}

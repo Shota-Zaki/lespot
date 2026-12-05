@@ -1,0 +1,18 @@
+{
+  "id": "noritake-garden",
+  "name": "ノリタケの森",
+  "category": "rest",
+  "lat": 35.17989,
+  "lon": 136.881573,
+  "address": "名古屋市西区則武新町3-1-36",
+  "cost": "free",
+  "conditions": "入園無料。クラフトセンター入館や飲食店の利用は別料金です。持参の飲食物は噴水ひろば・せせらぎ周辺の椅子やベンチで、譲り合って利用してください。食べ歩き・芝生上での飲食は禁止。ゴミは持ち帰り、園内禁煙。開園状況は公式案内をご確認ください。",
+  "facilities": ["噴水ひろば・せせらぎ周辺に椅子・ベンチ（空席は未確認）"],
+  "sourceUrl": "https://www.noritake.co.jp/mori/others/faq/",
+  "sourceLabel": "ノリタケの森：よくあるご質問",
+  "rights": "公式FAQの事実を独自に要約（写真・本文転載なし）。座標は愛知県「景観資源・名古屋市」フィーチャ13を丸めて利用。このデータは同資料を改変して利用しています。愛知県、CC BY 2.1 JP（https://creativecommons.org/licenses/by/2.1/jp/）。原資料：https://maps.pref.aichi.jp/map/files/opendata/c200538/c200538.csv",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false
+}

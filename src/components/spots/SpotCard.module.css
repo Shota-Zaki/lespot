@@ -457,3 +457,53 @@
     gap: 11px;
   }
 }
+
+/* 現在地からの徒歩目安（一覧の左端に大きく） */
+.walkTime {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 54px;
+  padding: 5px 4px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: #05584f;
+  line-height: 1.1;
+}
+
+.walkTimeNearest {
+  background: var(--accent);
+  color: white;
+}
+
+.walkTimeLabel {
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.walkTimeValue {
+  font-size: 1.02rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.nearestLabel {
+  margin: 0 0 2px;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.straightDistance {
+  color: var(--muted);
+}
+
+.walkNote {
+  margin: 0;
+  padding: 8px 18px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}

@@ -1,10 +1,7 @@
 export type TelemetryEventId =
   | 'fake_door_account'
   | 'fake_door_rating'
-  | 'fake_door_review'
-  | 'fake_door_place_save'
   | 'fake_door_dock_post'
-  | 'fake_door_dock_chat'
   | 'fake_door_dock_saved'
   | 'line_official_add';
 
@@ -21,10 +18,7 @@ const STORAGE_KEY = 'lespot.telemetry.v1';
 export const TELEMETRY_EVENT_LABELS: Record<TelemetryEventId, string> = {
   fake_door_account: 'アカウント・ログイン',
   fake_door_rating: '滞在しやすさ（5段階評価）',
-  fake_door_review: '口コミ・最新メモ',
-  fake_door_place_save: 'スポット詳細：保存ボタン',
   fake_door_dock_post: '下部ドック：投稿',
-  fake_door_dock_chat: '下部ドック：チャット（口コミ）',
   fake_door_dock_saved: '下部ドック：保存済みの場所',
   line_official_add: 'LINE公式アカウント友だち追加',
 };
@@ -32,10 +26,7 @@ export const TELEMETRY_EVENT_LABELS: Record<TelemetryEventId, string> = {
 export const TELEMETRY_EVENT_ORDER: ReadonlyArray<TelemetryEventId> = [
   'fake_door_account',
   'fake_door_rating',
-  'fake_door_review',
-  'fake_door_place_save',
   'fake_door_dock_post',
-  'fake_door_dock_chat',
   'fake_door_dock_saved',
   'line_official_add',
 ];

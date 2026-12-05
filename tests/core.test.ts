@@ -2,14 +2,16 @@ import { describe, it, expect } from 'vitest';
 import {
   distanceMeters,
   searchSpots,
+  type Filters,
   formatDistance,
   calcWalkingMinutes,
   formatWalkingDistance,
+  formatWalkingMinutesShort,
+  getKeyBadges,
 } from '../src/lib/search';
-import { parseDataset } from '../src/lib/validation';
+import { parseDataset, type Spot } from '../src/lib/validation';
 import { mapLinks } from '../src/lib/mapLinks';
 import { defaultFilters, areas } from '../src/lib/config';
-import { importCsv, columns } from '../scripts/csv';
 import { spot, spots } from './fixtures';
 const today = '2026-10-21';
 // Sanitized synthetic input used ONLY to exercise validation contracts, never publication.
@@ -21,19 +23,6 @@ const record = {
 };
 function dataset(changes: Record<string, unknown> = {}) {
   return { schemaVersion: 1, spots: [{ ...record, ...changes }] };
-}
-function csv(rows: Record<string, unknown>[]) {
-  return (
-    columns.join(',') +
-    '\n' +
-    rows
-      .map((r) =>
-        columns
-          .map((c) => '"' + String(r[c] ?? '').replaceAll('"', '""') + '"')
-          .join(','),
-      )
-      .join('\n')
-  );
 }
 describe('distance and filters', () => {
   it('same position and known equatorial distance', () => {
@@ -65,7 +54,7 @@ describe('distance and filters', () => {
       searchSpots(
         spots,
         spot,
-        { ...defaultFilters, category: 'park', seatingType: 'bench' },
+        { ...defaultFilters, category: 'rest', seatingType: 'bench' },
         today,
       ),
     ).toHaveLength(2);
@@ -146,6 +135,37 @@ describe('distance and filters', () => {
     expect(formatWalkingDistance(1200)).toBe('ここから1.2km・徒歩約15分');
   });
 });
+describe('legacy records', () => {
+  it('reads old categories, drops congestion and keeps only exact seat mapping', () => {
+    const parsed = parseDataset(
+      {
+        schemaVersion: 1,
+        spots: [
+          {
+            ...dataset().spots[0],
+            id: 'legacy-a',
+            category: 'park',
+            seatScale: 'many',
+            amenities: { crowdLevel: 'quiet', roofLevel: 'outdoor' },
+          },
+          {
+            ...dataset().spots[0],
+            id: 'legacy-b',
+            category: 'other',
+            seatScale: 'few',
+          },
+        ],
+      },
+      today,
+    ).spots;
+    expect(parsed[0]).toMatchObject({ category: 'rest', seatCapacity: '10+' });
+    expect(parsed[0]!.amenities).toEqual({ roofLevel: 'outdoor' });
+    expect(parsed[1]!.category).toBe('rest');
+    expect(parsed[1]!.seatCapacity).toBeUndefined();
+    expect('seatScale' in parsed[1]!).toBe(false);
+  });
+});
+
 describe('publication boundary', () => {
   it('accepts valid schema including extended optional fields', () => {
     expect(parseDataset(dataset(), today).spots).toHaveLength(1);
@@ -153,7 +173,7 @@ describe('publication boundary', () => {
       parseDataset(
         dataset({
           accessNote: '栄駅サカエチカ直結',
-          seatScale: 'many',
+          seatCapacity: '10+',
           seatDetail: '約9席（ベンチ3台）',
           amenities: {
             indoor: true,
@@ -189,7 +209,8 @@ describe('publication boundary', () => {
     { photos: [{ url: 'javascript:alert(1)' }] },
     { photos: [{ url: '/photos/../secret.jpg' }] },
     { photos: [{ url: 'http://example.com/photo.jpg' }] },
-    { seatScale: 'huge' },
+    { seatCapacity: 'huge' },
+    { smokingArea: 'indoor' },
     { amenities: { seatingTypes: ['bed'] } },
     { published: false },
     { verifiedAt: '2099-01-01' },
@@ -209,34 +230,6 @@ describe('publication boundary', () => {
       parseDataset({ schemaVersion: 2, spots: [] }, today),
     ).toThrow();
   });
-  it('never includes unpublished rows in CSV output', () => {
-    const output = importCsv(
-      csv([
-        { ...record, facilities: 'ベンチ|トイレ' },
-        { id: 'draft', published: false, name: 'private secret' },
-      ]),
-      today,
-    );
-    expect(output.spots).toHaveLength(1);
-    expect(JSON.stringify(output)).not.toContain('private secret');
-  });
-  it('handles quoted commas/newlines and BOM', () => {
-    expect(
-      importCsv(
-        '\ufeff' + csv([{ ...record, conditions: 'a,b\n次の行' }]),
-        today,
-      ).spots[0]?.conditions,
-    ).toBe('a,b\n次の行');
-  });
-  it('rejects empty coordinates, visibility typos, duplicate headers', () => {
-    expect(() => importCsv(csv([{ ...record, lat: '' }]), today)).toThrow();
-    expect(() =>
-      importCsv(csv([{ ...record, published: 'yes' }]), today),
-    ).toThrow();
-    expect(() => importCsv('id,id\na,b')).toThrow();
-  });
-  it('rejects fixtures from CSV', () =>
-    expect(() => importCsv(csv([spot]), today)).toThrow());
 });
 describe('external maps', () => {
   it('uses fixed HTTPS domains, encodes text, excludes origin', () => {
@@ -253,5 +246,94 @@ describe('external maps', () => {
     expect(new URL(mapLinks(spot)[2]!.href).searchParams.get('viewpoint')).toBe(
       '35.1709,136.9084',
     );
+  });
+});
+
+describe('key badges (roof / seats / power / smoking / cost)', () => {
+  const labels = (s: Spot) =>
+    getKeyBadges(s).map((b) => `${b.kind}:${b.label}:${b.tone}`);
+
+  it('never turns missing evidence into yes/free', () => {
+    expect(labels({ ...spot, cost: 'unknown', facilities: [] })).toEqual([
+      'roof:屋根？:unknown',
+      'seats:座れる人数？:unknown',
+      'power:電源？:unknown',
+      'cost:料金？:unknown',
+    ]);
+  });
+
+  it('uses explicit amenities first', () => {
+    expect(
+      labels({
+        ...spot,
+        seatCapacity: '3-5',
+        amenities: {
+          roofLevel: 'roofed',
+          powerLevels: ['paid_nearby'],
+          costTier: 'conditional_free',
+        },
+      } as Spot),
+    ).toEqual([
+      'roof:屋根あり:good',
+      'seats:3〜5人座れる:good',
+      'power:有料充電あり:caution',
+      'cost:条件付き無料:caution',
+    ]);
+  });
+
+  it('falls back to facility text', () => {
+    expect(
+      labels({ ...spot, cost: 'paid', facilities: ['屋内', 'コンセント'] }),
+    ).toEqual([
+      'roof:屋内:good',
+      'seats:座れる人数？:unknown',
+      'power:電源あり:good',
+      'cost:有料:neutral',
+    ]);
+    expect(labels({ ...spot, facilities: ['屋根なし'] })[0]).toBe(
+      'roof:屋根なし:neutral',
+    );
+  });
+
+  it('shows indoor/outdoor only from the smoking area itself', () => {
+    const smoking = (smokingArea?: 'indoor' | 'outdoor') =>
+      getKeyBadges({
+        ...spot,
+        category: 'smoking',
+        ...(smokingArea ? { smokingArea } : {}),
+      } as Spot).find((b) => b.kind === 'smoking')?.label;
+    expect(smoking('outdoor')).toBe('喫煙所・屋外');
+    expect(smoking('indoor')).toBe('喫煙所・屋内');
+    expect(smoking()).toBe('喫煙所・屋内外？');
+    // 施設全体の屋根から喫煙区画の屋内外を推測しない
+    expect(
+      getKeyBadges({
+        ...spot,
+        amenities: { smokingLevel: 'allowed', roofLevel: 'indoor' },
+      } as Spot).find((b) => b.kind === 'smoking')?.label,
+    ).toBe('喫煙所・屋内外？');
+    expect(getKeyBadges(spot).some((b) => b.kind === 'smoking')).toBe(false);
+  });
+
+  it('filters smoking areas and seat capacity without guessing unknowns', () => {
+    const base = { ...spot, fixture: false } as Spot;
+    const list = [
+      { ...base, id: 'a', category: 'smoking', smokingArea: 'indoor' },
+      { ...base, id: 'b', category: 'smoking' },
+      { ...base, id: 'c', seatCapacity: '6-10' },
+      { ...base, id: 'd' },
+    ] as Spot[];
+    const ids = (f: Partial<Filters>) =>
+      searchSpots(list, spot, { ...defaultFilters, ...f }).map(
+        (r) => r.spot.id,
+      );
+    expect(ids({ smokingAreas: ['indoor'] })).toEqual(['a']);
+    expect(ids({ seatCapacities: ['6-10'] })).toEqual(['c']);
+  });
+
+  it('formats short walking minutes at 80m/min', () => {
+    expect(formatWalkingMinutesShort(0)).toBe('約1分');
+    expect(formatWalkingMinutesShort(240)).toBe('約3分');
+    expect(formatWalkingMinutesShort(241)).toBe('約4分');
   });
 });

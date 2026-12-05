@@ -7,9 +7,10 @@ import {
 } from '../lib/config';
 import {
   searchSpots,
+  distanceMeters,
   formatWalkingDistance,
-  getSeatScaleBadgeText,
-  getSpotAmenityTags,
+  getExtraAmenityTags,
+  getKeyBadges,
   type Filters,
 } from '../lib/search';
 import { mapLinks } from '../lib/mapLinks';
@@ -27,6 +28,7 @@ import {
 import { useSpots } from '../hooks/useSpots';
 import { useGeolocation, type LocatedPoint } from '../hooks/useGeolocation';
 import { SearchControls } from '../components/search/SearchControls';
+import { KeyBadges } from '../components/spots/KeyBadges';
 import { SpotList } from '../components/spots/SpotList';
 import { SpotCard } from '../components/spots/SpotCard';
 import { StatusPanel } from '../components/ui/StatusPanel';
@@ -37,6 +39,14 @@ import {
   type DockTab,
 } from '../components/dock/WhooBottomDock';
 import { FakeDoorSheet } from '../components/sheets/FakeDoorSheet';
+import { AccountSheet } from '../components/sheets/AccountSheet';
+import { SavedSheet } from '../components/sheets/SavedSheet';
+import { useFavorites } from '../hooks/useFavorites';
+import {
+  hasSignInHint,
+  loadAuthState,
+  type AuthState,
+} from '../lib/authClient';
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
@@ -46,12 +56,6 @@ interface FakeDoorModalState {
   eventId: TelemetryEventId;
   targetName?: string;
 }
-
-const DOCK_TAB_TO_TELEMETRY: Record<DockTab, TelemetryEventId> = {
-  post: 'fake_door_dock_post',
-  chat: 'fake_door_dock_chat',
-  saved: 'fake_door_dock_saved',
-};
 
 export default function App() {
   const data = useSpots();
@@ -79,6 +83,39 @@ export default function App() {
     loadTelemetryStore(),
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // ログイン状態。null は「まだ確かめていない」。
+  // ログインしたことがある端末だけ起動時に確かめ、それ以外はアカウント画面を開いたときに確かめる。
+  const [auth, setAuth] = useState<AuthState | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const signedIn = auth?.status === 'signedIn';
+  const favorites = useFavorites(signedIn);
+
+  useEffect(() => {
+    if (!hasSignInHint()) return;
+    let cancelled = false;
+    void loadAuthState().then((state) => {
+      if (!cancelled) setAuth(state);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function openAccount(): void {
+    setAccountOpen(true);
+    // ログイン中は表示を変えずに確かめ直す。いったん「確認中」に戻すと、
+    // お気に入りが端末内の分に戻り、アカウントの一覧をもう一度読みに行ってしまう。
+    setAuth((current) =>
+      current?.status === 'signedIn' ? current : { status: 'loading' },
+    );
+    void loadAuthState().then(setAuth);
+  }
+
+  function reloadAccount(): void {
+    setAuth({ status: 'loading' });
+    void loadAuthState().then(setAuth);
+  }
 
   const geo = useGeolocation((point, meta) => {
     setUserLocation(point);
@@ -96,6 +133,11 @@ export default function App() {
     requestInitialLocation({ silentIfUnsupported: true });
   }, [requestInitialLocation]);
   const hasUserLocation = Boolean(userLocation);
+  const originIsUser = Boolean(
+    userLocation &&
+    origin.lat === userLocation.lat &&
+    origin.lon === userLocation.lon,
+  );
   const activeToast = toastMessage ?? geo.toastMessage;
   const today = new Date().toISOString().slice(0, 10);
   const results = useMemo(() => {
@@ -105,21 +147,28 @@ export default function App() {
       mapBounds ? { ...filters, radius: 250000 } : filters,
       today,
     );
-    return mapBounds
+    const visible = mapBounds
       ? found.filter(({ spot }) => isSpotInViewport(spot, mapBounds))
       : found;
-  }, [data.spots, origin, filters, today, mapBounds]);
+    // 徒歩の目安は検索の起点ではなく、常に現在地から測る
+    return userLocation
+      ? visible.map((result) => ({
+          ...result,
+          fromUser: distanceMeters(userLocation, result.spot),
+        }))
+      : visible;
+  }, [data.spots, origin, filters, today, mapBounds, userLocation]);
   const selectedResult = results.find((result) => result.spot.id === selected);
   const selectedId = selectedResult?.spot.id ?? null;
   const selectedAmenityTags = selectedResult
-    ? getSpotAmenityTags(selectedResult.spot)
+    ? getExtraAmenityTags(selectedResult.spot)
     : [];
-  const selectedSeatBadge = selectedResult
-    ? getSeatScaleBadgeText(selectedResult.spot)
-    : '';
+  const selectedKeyBadges = selectedResult
+    ? getKeyBadges(selectedResult.spot)
+    : [];
   const selectedWalkingLabel =
-    selectedResult && hasUserLocation
-      ? formatWalkingDistance(selectedResult.distance)
+    selectedResult?.fromUser !== undefined
+      ? formatWalkingDistance(selectedResult.fromUser)
       : null;
   const areaName =
     area === 'current'
@@ -147,8 +196,8 @@ export default function App() {
     (filters.acLevels?.length ?? 0) > 0 ||
     (filters.wifiLevels?.length ?? 0) > 0 ||
     (filters.powerLevels?.length ?? 0) > 0 ||
-    (filters.seatScales?.length ?? 0) > 0 ||
-    (filters.crowdLevels?.length ?? 0) > 0 ||
+    (filters.seatCapacities?.length ?? 0) > 0 ||
+    (filters.smokingAreas?.length ?? 0) > 0 ||
     (filters.stayDurations?.length ?? 0) > 0;
   const walking = selectedResult
     ? mapLinks(selectedResult.spot).find((link) =>
@@ -280,9 +329,23 @@ export default function App() {
       closeFakeDoor();
       return;
     }
+    if (tab === 'saved') {
+      closeFakeDoor();
+      setActiveDockTab('saved');
+      setSavedOpen(true);
+      return;
+    }
     setActiveDockTab(tab);
-    const eventId = DOCK_TAB_TO_TELEMETRY[tab];
-    openFakeDoor(eventId);
+    openFakeDoor('fake_door_dock_post');
+  }
+  function closeSaved(): void {
+    setSavedOpen(false);
+    setActiveDockTab(null);
+  }
+  function toggleFavorite(spotId: string): void {
+    void favorites.toggle(spotId).then((error) => {
+      if (error) showToast(error);
+    });
   }
   function handleLocateReturn(): void {
     if (userLocation) {
@@ -368,8 +431,8 @@ export default function App() {
           className={styles.accountButton}
           type="button"
           aria-label="アカウント"
-          title="アカウント（近日公開予定）"
-          onClick={() => openFakeDoor('fake_door_account')}
+          title="アカウント"
+          onClick={openAccount}
         >
           <svg
             width="28"
@@ -429,12 +492,11 @@ export default function App() {
         </button>
       </div>
 
-      {/* whoo風 下部3ボタン（右から「保存済みの場所」「チャット」「投稿」）+ 右下現在地ボタン */}
+      {/* whoo風 下部2ボタン（左から「投稿」「保存済みの場所」）+ 右下現在地ボタン */}
       <WhooBottomDock
         activeTab={activeDockTab}
         onSelectTab={handleDockTab}
-        savedCount={0}
-        hasUnreadChat={false}
+        savedCount={favorites.ids.length}
         onLocate={handleLocateReturn}
         geoPending={geo.pending}
         geoActive={hasUserLocation}
@@ -497,6 +559,7 @@ export default function App() {
                   onShowMap={selectSpot}
                   today={today}
                   hasUserLocation={hasUserLocation}
+                  sortedFromUser={originIsUser}
                 />
               ) : (
                 <StatusPanel
@@ -534,12 +597,8 @@ export default function App() {
                     {selectedWalkingLabel}
                   </span>
                 )}
-                <span
-                  className={`${styles.peekSeatBadge} ${selectedResult.spot.seatScale ? styles.peekSeatConfirmed : styles.peekSeatPending}`}
-                >
-                  {selectedSeatBadge}
-                </span>
               </div>
+              <KeyBadges badges={selectedKeyBadges} />
               {selectedAmenityTags.length > 0 && (
                 <ul className={styles.peekTagList} aria-label="対応設備">
                   {selectedAmenityTags.map((tag) => (
@@ -584,11 +643,10 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() =>
-                openFakeDoor('fake_door_place_save', selectedResult.spot.name)
-              }
+              aria-pressed={favorites.has(selectedResult.spot.id)}
+              onClick={() => toggleFavorite(selectedResult.spot.id)}
             >
-              保存
+              {favorites.has(selectedResult.spot.id) ? '保存済み' : '保存'}
             </button>
             <button type="button" onClick={openSelectedInList}>
               一覧で詳細を見る
@@ -618,6 +676,11 @@ export default function App() {
                 today={today}
                 onOpenFakeDoor={openFakeDoor}
                 onLineAction={handleLineAction}
+                signedIn={signedIn}
+                {...(auth?.status === 'signedIn'
+                  ? { userName: auth.user.name }
+                  : {})}
+                onRequestLogin={openAccount}
               />
             </div>
           )}
@@ -761,15 +824,36 @@ export default function App() {
               </details>
 
               <div className={styles.operatorLinks}>
+                <a href="/terms.html">利用規約</a>
+                <a href="/privacy.html">プライバシーポリシー</a>
                 <a href="/admin.html">運営者向け管理</a>
-                {' · '}
-                <a href="/lespot.zip" download="lespot.zip">
-                  最新プロジェクトZIPを保存
-                </a>
               </div>
             </section>
           </div>
         </aside>
+      )}
+
+      {accountOpen && auth && (
+        <AccountSheet
+          state={auth}
+          onClose={() => setAccountOpen(false)}
+          onSignedOut={reloadAccount}
+        />
+      )}
+
+      {savedOpen && (
+        <SavedSheet
+          spots={data.spots}
+          savedIds={favorites.ids}
+          signedIn={signedIn}
+          onSelect={(spotId) => {
+            const spot = data.spots.find((item) => item.id === spotId);
+            closeSaved();
+            if (spot) chooseSuggestion(spot);
+          }}
+          onRemove={toggleFavorite}
+          onClose={closeSaved}
+        />
       )}
 
       {fakeDoorModal && (
