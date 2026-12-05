@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest';
-import worker from '../worker/index';
+import worker, { clearPublicSpotsCache } from '../worker/index';
 import type { Env } from '../worker/d1';
 import { replaceStored } from '../worker/spotStore';
 import { createMigratedD1 } from './helpers/migratedD1';
@@ -27,6 +27,7 @@ function adminPut(body: unknown, headers: Record<string, string> = {}) {
 }
 
 beforeEach(() => {
+  clearPublicSpotsCache();
   env = {
     DB: createMigratedD1(),
     ASSETS: { fetch: async () => new Response('asset') },
@@ -38,7 +39,7 @@ describe('Cloudflare Worker API (D1)', () => {
   it('seeds an empty DB once from bootstrap and serves public spots', async () => {
     const first = await request('/api/spots');
     expect(first.status).toBe(200);
-    expect(first.headers.get('cache-control')).toBe('no-store');
+    expect(first.headers.get('cache-control')).toBe('public, max-age=60');
     const data = (await first.json()) as { spots: { category: string }[] };
     expect(data.spots).toHaveLength(25);
     expect(new Set(data.spots.map((s) => s.category))).toEqual(
@@ -100,6 +101,39 @@ describe('Cloudflare Worker API (D1)', () => {
     // 古い revision を前提にした書き込みは反映しない
     expect(await replaceStored(env.DB, 1, data, undefined, 'a')).not.toBeNull();
     expect(await replaceStored(env.DB, 1, data, undefined, 'b')).toBeNull();
+  });
+
+  it('rewrites only changed spots to save D1 writes', async () => {
+    const stored = (await (
+      await request('/api/admin/spots', {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      })
+    ).json()) as {
+      revision: number;
+      data: { schemaVersion: 1; spots: { id: string; name: string }[] };
+    };
+    const batches: number[] = [];
+    const db = env.DB;
+    env.DB = {
+      ...db,
+      prepare: db.prepare.bind(db),
+      batch: async (statements) => {
+        batches.push(statements.length);
+        return db.batch(statements);
+      },
+    };
+    // 変更なしの保存は revision の更新1文だけ
+    await adminPut({ revision: 1, data: stored.data });
+    // 1件だけ名前を変えると、revision＋その1件の2文
+    const spots = stored.data.spots.map((s, i) =>
+      i === 0 ? { ...s, name: `${s.name}（改）` } : s,
+    );
+    await adminPut({ revision: 2, data: { ...stored.data, spots } });
+    expect(batches).toEqual([1, 2]);
+    const pub = (await (await request('/api/spots')).json()) as {
+      spots: { name: string }[];
+    };
+    expect(pub.spots[0]!.name).toMatch(/（改）$/);
   });
 
   it('passes non-API paths to static assets and 404s unknown APIs', async () => {

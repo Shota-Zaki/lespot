@@ -39,9 +39,32 @@ async function authorized(request: Request, env: Env): Promise<boolean> {
   return diff === 0;
 }
 
+/**
+ * 公開スポットの応答を同じWorkerインスタンス内で60秒だけ使い回し、D1の読み込み行数を抑える。
+ * 管理画面から保存したときは消す（別インスタンスでは最大60秒古い内容が出る）。
+ */
+const PUBLIC_CACHE_MS = 60_000;
+let publicSpotsCache: { body: string; expires: number } | null = null;
+
+export function clearPublicSpotsCache(): void {
+  publicSpotsCache = null;
+}
+
 async function getSpots(env: Env): Promise<Response> {
   try {
-    return json((await loadStored(env.DB)).data);
+    const now = Date.now();
+    if (!publicSpotsCache || publicSpotsCache.expires <= now) {
+      const body = JSON.stringify((await loadStored(env.DB)).data);
+      publicSpotsCache = { body, expires: now + PUBLIC_CACHE_MS };
+    }
+    return new Response(publicSpotsCache.body, {
+      headers: {
+        'Content-Type': 'application/json',
+        // ブラウザ側でも60秒は再取得しない
+        'Cache-Control': 'public, max-age=60',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
   } catch {
     return json({ error: 'スポットを取得できませんでした' }, 503);
   }
@@ -80,6 +103,7 @@ async function adminPut(request: Request, env: Env): Promise<Response> {
     )
       throw new SyntaxError('Invalid revision');
     const saved = await replaceStored(env.DB, record.revision, record.data);
+    if (saved) clearPublicSpotsCache();
     if (!saved) return json({ error: '更新競合です。再読込してください' }, 409);
     return json(saved);
   } catch (error) {
