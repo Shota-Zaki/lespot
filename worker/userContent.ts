@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { D1Database, D1PreparedStatement } from './d1';
 import type { SessionUser } from './session';
+import { accountSubmissionDeletes } from './submissions';
 
 // お気に入り・口コミ・アカウント削除の D1 読み書き（I-29〜I-31）。
 // 1リクエストあたりの読み書き行数を小さく保つ（docs/CLOUDFLARE.md の無料枠の決まり）。
@@ -338,6 +339,7 @@ export async function deleteAccount(
       .bind(userId, userId),
     db.prepare('DELETE FROM reviews WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM favorites WHERE user_id = ?').bind(userId),
+    ...accountSubmissionDeletes(db, userId),
     db.prepare('DELETE FROM "session" WHERE "userId" = ?').bind(userId),
     db.prepare('DELETE FROM "account" WHERE "userId" = ?').bind(userId),
     db.prepare('DELETE FROM "user" WHERE "id" = ?').bind(userId),

@@ -9,6 +9,7 @@ import type { Env } from './d1';
 import { authorized, json } from './http';
 import { getSessionUser, type GetUser } from './session';
 import { loadStored, replaceStored } from './spotStore';
+import { handleSubmissionApi } from './submissionApi';
 import { handleUserApi } from './userApi';
 
 // Cloudflare Workers の入口。/api/* だけを処理し、それ以外は静的ファイル（dist/）を返す。
@@ -134,7 +135,9 @@ export async function handleRequest(
     });
   }
   if (pathname.startsWith('/api/')) {
-    const response = await handleUserApi(request, env, getUser);
+    const response =
+      (await handleSubmissionApi(request, env, getUser)) ??
+      (await handleUserApi(request, env, getUser));
     return response ?? json({ error: '見つかりません' }, 404);
   }
   return env.ASSETS.fetch(request);

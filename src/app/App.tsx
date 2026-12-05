@@ -41,6 +41,10 @@ import {
 import { FakeDoorSheet } from '../components/sheets/FakeDoorSheet';
 import { AccountSheet } from '../components/sheets/AccountSheet';
 import { SavedSheet } from '../components/sheets/SavedSheet';
+import { SubmitSheet } from '../components/sheets/SubmitSheet';
+import { SubmissionDetail } from '../components/spots/SubmissionDetail';
+import { fetchPublishedSubmissions } from '../lib/submissionApi';
+import type { PublicSubmission } from '../lib/submissionRules';
 import { useFavorites } from '../hooks/useFavorites';
 import {
   hasSignInHint,
@@ -50,7 +54,7 @@ import {
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
-type Panel = 'closed' | 'results' | 'place' | 'info';
+type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
 
 interface FakeDoorModalState {
   eventId: TelemetryEventId;
@@ -90,6 +94,24 @@ export default function App() {
   const [savedOpen, setSavedOpen] = useState(false);
   const signedIn = auth?.status === 'signedIn';
   const favorites = useFavorites(signedIn);
+  // 利用者の投稿（I-32）。公開済みの分は起動時に1回だけ読む。API が無い環境では空のまま。
+  const [submissions, setSubmissions] = useState<PublicSubmission[]>([]);
+  const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const [submitOpen, setSubmitOpen] = useState(false);
+  /** 地図の中心（投稿の場所に使う。現在地ではない）。地図が報告するまでは null */
+  const [mapCenter, setMapCenter] = useState<Coordinates | null>(null);
+  /** 確認待ちの投稿の「地図で見る」で示す場所 */
+  const [preview, setPreview] = useState<Coordinates | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPublishedSubmissions().then((list) => {
+      if (!cancelled) setSubmissions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasSignInHint()) return;
@@ -207,6 +229,10 @@ export default function App() {
 
   const activePanel =
     data.status === 'error' && panel === 'closed' ? 'results' : panel;
+  const selectedSubmission =
+    activePanel === 'submission'
+      ? submissions.find((item) => item.id === submissionId)
+      : undefined;
 
   function showToast(msg: string): void {
     setToastMessage(msg);
@@ -265,6 +291,13 @@ export default function App() {
     setSelected(id);
     setExpanded(false);
     setPanel('place');
+  }
+  function selectSubmission(id: string): void {
+    setPendingViewport(null);
+    setSelected(null);
+    setExpanded(false);
+    setSubmissionId(id);
+    setPanel('submission');
   }
   function openResults(): void {
     setSheetExtent('half');
@@ -325,18 +358,26 @@ export default function App() {
     });
   }
   function handleDockTab(tab: DockTab): void {
-    if (activeDockTab === tab && fakeDoorModal) {
-      closeFakeDoor();
-      return;
-    }
+    closeFakeDoor();
+    setActiveDockTab(tab);
     if (tab === 'saved') {
-      closeFakeDoor();
-      setActiveDockTab('saved');
       setSavedOpen(true);
       return;
     }
-    setActiveDockTab(tab);
-    openFakeDoor('fake_door_dock_post');
+    setPreview(null);
+    setSubmitOpen(true);
+    // 投稿にはログインが必要なので、まだ確かめていなければここで確かめる
+    if (auth === null) {
+      setAuth({ status: 'loading' });
+      void loadAuthState().then(setAuth);
+    }
+  }
+  function closeSubmit(): void {
+    setSubmitOpen(false);
+    setActiveDockTab(null);
+  }
+  function reloadSubmissions(): void {
+    void fetchPublishedSubmissions(true).then(setSubmissions);
   }
   function closeSaved(): void {
     setSavedOpen(false);
@@ -379,6 +420,11 @@ export default function App() {
               onSelect={selectSpot}
               onViewportChange={setPendingViewport}
               cameraKey={cameraKey}
+              submissions={submissions}
+              selectedSubmission={selectedSubmission?.id ?? null}
+              onSelectSubmission={selectSubmission}
+              onCenterChange={setMapCenter}
+              preview={preview}
             />
           </Suspense>
         </MapBoundary>
@@ -696,6 +742,39 @@ export default function App() {
         </section>
       )}
 
+      {selectedSubmission && (
+        <section
+          className={`${styles.overlayPanel} ${styles.placePanel}`}
+          aria-labelledby="selected-submission-title"
+        >
+          <header className={styles.placeHeader}>
+            <div className={styles.placeHeaderBody}>
+              <h2 id="selected-submission-title">{selectedSubmission.name}</h2>
+              <div className={styles.placeMetaRow}>
+                <span>{categories[selectedSubmission.category]}</span>
+                <span>利用者の投稿</span>
+              </div>
+            </div>
+            <button
+              className={styles.closeButton}
+              onClick={closePanel}
+              aria-label="投稿の詳細を閉じる"
+            >
+              ×
+            </button>
+          </header>
+          <SubmissionDetail
+            key={selectedSubmission.id}
+            submission={selectedSubmission}
+            signedIn={signedIn}
+            onHidden={(id) => {
+              setSubmissions((list) => list.filter((item) => item.id !== id));
+              closePanel();
+            }}
+          />
+        </section>
+      )}
+
       {activePanel === 'info' && (
         <aside
           className={`${styles.overlayPanel} ${styles.infoPanel}`}
@@ -862,6 +941,27 @@ export default function App() {
           }}
           onRemove={toggleFavorite}
           onClose={closeSaved}
+        />
+      )}
+
+      {submitOpen && (
+        <SubmitSheet
+          auth={auth}
+          center={mapCenter ?? origin}
+          onRequestLogin={() => {
+            closeSubmit();
+            openAccount();
+          }}
+          onShowOnMap={(item) => {
+            closeSubmit();
+            closePanel();
+            setPreview({ lat: item.lat, lon: item.lon });
+            showToast(
+              `「${item.name}」の場所に目印を出しました。確かめたら「投稿」からもう一度開いてください`,
+            );
+          }}
+          onPublishedChange={reloadSubmissions}
+          onClose={closeSubmit}
         />
       )}
 

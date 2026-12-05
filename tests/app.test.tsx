@@ -316,12 +316,16 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   // 左から 投稿 → 保存済みの場所（チャットは作らない）
   expect(dockButtons).toEqual(['投稿', '保存済みの場所']);
 
-  // 下部ドックは近日公開（フェイクドア）モーダルを開き、クリック需要を記録する
+  // 「投稿」はスポット投稿のシートを開く（ログインの API が無い環境では「準備中」と出す）
   await userEvent.click(screen.getByRole('button', { name: '投稿' }));
+  const submitSheet = screen.getByRole('dialog', { name: 'スポットを投稿' });
   expect(
-    screen.getByRole('heading', { name: 'この機能は近日公開予定です' }),
+    await within(submitSheet).findByText(/ログインは準備中です/),
   ).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'マップに戻る' }));
+  await userEvent.click(
+    within(submitSheet).getByRole('button', { name: 'スポットの投稿を閉じる' }),
+  );
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
   // スポット一覧からスポットを選択し、Peek表示・詳細表示（横スライドギャラリー・行き方・席数・フェイクドア）を確認
   await userEvent.click(
