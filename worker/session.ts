@@ -33,9 +33,15 @@ export const getSessionUser: GetUser = async (request, env, options) => {
 /** Better Auth のセッション Cookie を消す（アカウント削除の応答に付ける） */
 export function expiredSessionCookies(secure: boolean): string[] {
   const names = ['better-auth.session_token', 'better-auth.session_data'];
-  return names.map((name) =>
-    secure
-      ? `__Secure-${name}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`
-      : `${name}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax`,
-  );
+  // Better Auth が「__Secure-」を付けるかは baseURL の設定で決まる。
+  // こちらの判定と食い違っても残らないよう、https では両方の名前を消す。
+  return names.flatMap((name) => {
+    const plain = `${name}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax`;
+    return secure
+      ? [
+          `__Secure-${name}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`,
+          plain,
+        ]
+      : [plain];
+  });
 }

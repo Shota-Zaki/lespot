@@ -20,6 +20,13 @@ Geminiへの頼み方は、[GEMINI_SPOT_PROMPT.md](GEMINI_SPOT_PROMPT.md)の文�
 
 ## 方法A：GitHubの画面だけで追加する
 
+**最初に必ず：自分のブランチに最新の main を取り込みます。** 古いままだと `data/spots/` フォルダが見つからなかったり、検査が必ず赤になったりします。次のどちらかで行います。
+
+- GitHub Desktop：「Fetch origin」→ ブランチを `noda` にして「Branch」→「Update from main」→「Push origin」。
+- GitHubの画面：「Pull requests」→「New pull request」で base を `main`、compare を `noda` にして開く（差が無いと言われたら最新です）。PRの画面に「This branch is out-of-date」と出たら「Update branch」を押す。
+
+取り込みで「コンフリクト」と表示されたら、自分で解決せずにオーナーへ連絡してください。
+
 1. GitHubでリポジトリを開き、左上のブランチの選択で自分のブランチ（rikNoda2525は `noda`）に切り替える。
 2. `data/spots/` フォルダを開き、「Add file」→「**Create new file**」を選ぶ。
    - 「Upload files」は使いません（古いファイルでの上書きを防ぐため、検査で止まります）。
@@ -146,7 +153,7 @@ PRを作ると同じ検査が自動で動き、結果がPRの検査画面（Summ
 - `✗` は直さないとPRのチェックが通らない問題です。ファイル名と項目名が表示されます。
   - JSONとして読めない、必須の項目が無い、表に無い項目名がある
   - ファイル名と `id` が違う
-  - `verifiedAt` が未来の日付、`validUntil` が確認日の30日後より先
+  - `verifiedAt` が未来の日付、`validUntil` が確認日の30日後より先（31日後は不可）
   - `published` が `true` でない、`fixture` が `false` でない
   - `sourceUrl` がGoogleのページ（Googleマップの共有リンクを含む）
   - 手順書の例の文字（〇〇、example）が名前・住所・出典に残っている

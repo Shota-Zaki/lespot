@@ -11,6 +11,7 @@
 ## やったこと
 
 - `docs/GEMINI_SPOT_PROMPT.md`（新規）：Geminiにそのまま貼る文面。項目・使える値・守ること・出力の形を1つにまとめ、根拠のページを開けなければ作らないよう指示している。検査で赤くなったときの頼み方も載せた。
+- `docs/GEMINI_START.md`（新規）：Geminiと会話を始めるときに最初に読ませるファイル。リポジトリを開けないチャットのGeminiでも、担当範囲・データの決まり・GitHubの決まりが伝わるよう、1つにまとめた。
 - `docs/ADDING_SPOTS.md`：追加のしかたを2つに分けた。
   - 方法A：GitHubの画面の「Create new file」だけで追加する（コマンド不要）。
   - 方法B：手元のリポジトリで、AIにファイル作成から検査まで任せる。
@@ -38,3 +39,16 @@
 - rikNoda2525 が最初に `noda` へ main を取り込む必要がある（GitHub Desktop の「Update from main」か、PRの「Update branch」）。
 - 新しいスポットだけを追加するアップロード（既存ファイルを変えないもの）を検査で許すかは、オーナー判断。今は一律に止めている。
 - OpenStreetMapのノード番号からファイルを自動で作る道具は作っていない（I-33、rikNoda2525担当の範囲）。
+
+## レビュー後の修正（同日）
+
+- 方法Aの最初に「自分のブランチへ最新の main を取り込む」を必須の手順として書いた（今の `noda` には `data/spots/` も検査のスクリプトも無いため）。
+- 検査を直した：期限は30日後まで（31日後は不可）。出典URLの「example」は、例示用のドメインと手順書の例のURLだけを止める。OpenStreetMapの二重登録は、地点の種類と番号で比べる（末尾の `/` や `#map=` の違いを無視）。
+- Geminiへの文面に、idの先頭の決まりと文字数の上限を足した。
+- `npm run check`：成功（テスト98件）。`docs/GEMINI_START.md` をGeminiに読ませて試す確認：NOT_RUN。
+
+まだ直していない点：
+
+- `g.co`、`g.page`、`share.google` の共有リンクは、Googleの出典として止めていない。
+- CIでスポットの検査が失敗すると、後ろの `npm run check` は実行されない。
+- `AGENTS.md` には「Create new file」の例外を書いていない（`CONTRIBUTING.md` と `GEMINI.md` にはある）。

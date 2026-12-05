@@ -173,6 +173,29 @@ it('carries device favorites over to the account after login', async () => {
   await waitFor(() => expect(api.favorites).toEqual([spots[0]!.id]));
 });
 
+it('keeps account favorites and does not reload them when the account sheet opens', async () => {
+  window.localStorage.setItem(HINT_KEY, '1');
+  const api = stubApi({ signedIn: true });
+  api.favorites = [spots[0]!.id];
+  render(<App />);
+  await waitFor(() => expect(api.calls).toContain('GET /api/favorites'));
+  await openFirstSpot();
+  await screen.findByRole('button', { name: '保存済み' });
+
+  await userEvent.click(screen.getByRole('button', { name: 'アカウント' }));
+  await screen.findByRole('dialog', { name: /アカウント/ });
+  await waitFor(() =>
+    expect(
+      api.calls.filter((call) => call === 'GET /api/auth/get-session'),
+    ).toHaveLength(2),
+  );
+  // ログイン中にアカウント画面を開いても、保存の表示は変わらず、D1を読み直さない
+  expect(screen.getByRole('button', { name: '保存済み' })).toBeInTheDocument();
+  expect(
+    api.calls.filter((call) => call === 'GET /api/favorites'),
+  ).toHaveLength(1);
+});
+
 it('forgets the sign-in hint when the session has ended', async () => {
   window.localStorage.setItem(HINT_KEY, '1');
   stubApi({ signedIn: false });

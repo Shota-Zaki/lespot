@@ -104,6 +104,15 @@ export default function App() {
 
   function openAccount(): void {
     setAccountOpen(true);
+    // ログイン中は表示を変えずに確かめ直す。いったん「確認中」に戻すと、
+    // お気に入りが端末内の分に戻り、アカウントの一覧をもう一度読みに行ってしまう。
+    setAuth((current) =>
+      current?.status === 'signedIn' ? current : { status: 'loading' },
+    );
+    void loadAuthState().then(setAuth);
+  }
+
+  function reloadAccount(): void {
     setAuth({ status: 'loading' });
     void loadAuthState().then(setAuth);
   }
@@ -825,7 +834,7 @@ export default function App() {
         <AccountSheet
           state={auth}
           onClose={() => setAccountOpen(false)}
-          onSignedOut={openAccount}
+          onSignedOut={reloadAccount}
         />
       )}
 

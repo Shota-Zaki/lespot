@@ -2,6 +2,8 @@
 
 このファイルはGemini CLIなどの協働AI向けの入口です。共通ルールの正本は[AGENTS.md](AGENTS.md)、共同開発の手順の正本は[CONTRIBUTING.md](CONTRIBUTING.md)です。下の読み込み指定で両方を読みます。内容が食い違う場合はAGENTS.mdとCONTRIBUTING.mdを優先してください。
 
+リポジトリを開けないチャットのGeminiには、[docs/GEMINI_START.md](docs/GEMINI_START.md)を最初に貼ってください（要点を1つにまとめたものです）。
+
 @./AGENTS.md
 @./CONTRIBUTING.md
 

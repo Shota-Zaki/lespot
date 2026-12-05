@@ -5,6 +5,8 @@
 
 ## 使い方
 
+新しい会話では、先に[GEMINI_START.md](GEMINI_START.md)を読ませてください（プロジェクトの決まりが伝わります）。
+
 1. 下の「貼り付ける文面」を全部コピーして、Geminiに貼る。
 2. 最後の「追加したい場所」に、場所の名前・種類・根拠にするページのURLを書く。
 3. Geminiが出したJSONを、[ADDING_SPOTS.md](ADDING_SPOTS.md)の「方法A」か「方法B」で`noda`ブランチに追加する。
@@ -35,7 +37,8 @@ Geminiが根拠のURLを開けなかったと言った場合は、そのスポ�
 そのあとに「確認できたこと」と「確認できなかったこと」を箇条書きで書いてください。
 
 # JSONの項目（必ず書く）
-- id：半角の英小文字・数字・ハイフンだけ、64文字まで。ファイル名と同じにする。
+- id：半角の英小文字・数字・ハイフンだけ、64文字まで。先頭は英小文字か数字。ファイル名と同じにする。
+  test、fixture、sample、demo で始めない。
   OpenStreetMapの地点は `osm-bench-<ノード番号>` のように、種類とノード番号を入れる。
 - name：表示名。
 - category：次のどれか1つ。
@@ -46,6 +49,7 @@ Geminiが根拠のURLを開けなかったと言った場合は、そのスポ�
 - cost："free"（無料）、"paid"（有料）、"unknown"（未確認）。
 - conditions：利用条件（誰が・いつ使えるか）と、確認できていないこと。
 - facilities：設備のメモの配列（20個まで）。無ければ []。
+  （name、address、conditions、facilities の1つずつ、sourceLabel、rights は、それぞれ600文字まで）
 - sourceUrl：根拠にしたページのURL。https だけ。
 - sourceLabel：出典の名前。
 - rights：どの資料の何を使ったか。OpenStreetMapを使ったら

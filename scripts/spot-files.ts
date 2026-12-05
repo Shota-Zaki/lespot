@@ -19,10 +19,36 @@ export const SPOTS_DIR = 'data/spots';
 const DUPLICATE_METERS = 10;
 
 /** 確認期限は確認日からこの日数まで（今の運用は30日。docs/ADDING_SPOTS.md） */
-const MAX_VALID_DAYS = 31;
+const MAX_VALID_DAYS = 30;
 
 /** 手順書の例をそのまま写したときに残る文字 */
 const PLACEHOLDER = /〇〇|○○|example/i;
+
+/**
+ * 出典URLが手順書の例のままか。
+ * 「examples」を含む実在のページを止めないよう、例示用のドメインと手順書の例のURLだけを見る。
+ */
+function isPlaceholderUrl(url: string): boolean {
+  if (/〇〇|○○/.test(url)) return true;
+  try {
+    const { hostname, pathname } = new URL(url);
+    return (
+      /(^|\.)example(\.(com|org|net))?$/i.test(hostname) ||
+      pathname.toLowerCase() === '/example'
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** OpenStreetMap の地点（node/123 など）。書き方の違い（末尾の / や # 以降）を無視して比べる */
+function osmElement(url: string): string | null {
+  const { hostname, pathname } = new URL(url);
+  if (hostname !== 'www.openstreetmap.org' && hostname !== 'openstreetmap.org')
+    return null;
+  const match = /^\/(node|way|relation)\/(\d+)/.exec(pathname);
+  return match ? `${match[1]}/${match[2]}` : null;
+}
 
 /** Google の地図・検索は出典にできない（AGENTS.md） */
 function isGoogleSource(url: string): boolean {
@@ -105,7 +131,7 @@ export function readSpotFiles(
     if (
       PLACEHOLDER.test(spot.name) ||
       PLACEHOLDER.test(spot.address) ||
-      PLACEHOLDER.test(spot.sourceUrl)
+      isPlaceholderUrl(spot.sourceUrl)
     )
       errors.push(
         `${file}: 手順書の例の文字（〇〇、example）が残っています。実際の名前・住所・出典に直してください`,
@@ -133,13 +159,14 @@ export function readSpotFiles(
   const bySource = new Map<string, string>();
   for (const spot of spots) {
     // OpenStreetMap の同じ地点を別のIDで二重に登録していないか
-    if (!spot.sourceUrl.startsWith('https://www.openstreetmap.org/')) continue;
-    const first = bySource.get(spot.sourceUrl);
+    const element = osmElement(spot.sourceUrl);
+    if (!element) continue;
+    const first = bySource.get(element);
     if (first)
       errors.push(
         `${spot.id}.json: ${first}.json と同じOpenStreetMapの地点（${spot.sourceUrl}）です。二重登録になっています`,
       );
-    else bySource.set(spot.sourceUrl, spot.id);
+    else bySource.set(element, spot.id);
   }
 
   const whole = datasetSchema.safeParse({ schemaVersion: 1, spots });
