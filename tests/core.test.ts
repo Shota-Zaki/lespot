@@ -12,7 +12,6 @@ import {
 import { parseDataset, type Spot } from '../src/lib/validation';
 import { mapLinks } from '../src/lib/mapLinks';
 import { defaultFilters, areas } from '../src/lib/config';
-import { importCsv, columns } from '../scripts/csv';
 import { spot, spots } from './fixtures';
 const today = '2026-10-21';
 // Sanitized synthetic input used ONLY to exercise validation contracts, never publication.
@@ -24,19 +23,6 @@ const record = {
 };
 function dataset(changes: Record<string, unknown> = {}) {
   return { schemaVersion: 1, spots: [{ ...record, ...changes }] };
-}
-function csv(rows: Record<string, unknown>[]) {
-  return (
-    columns.join(',') +
-    '\n' +
-    rows
-      .map((r) =>
-        columns
-          .map((c) => '"' + String(r[c] ?? '').replaceAll('"', '""') + '"')
-          .join(','),
-      )
-      .join('\n')
-  );
 }
 describe('distance and filters', () => {
   it('same position and known equatorial distance', () => {
@@ -244,34 +230,6 @@ describe('publication boundary', () => {
       parseDataset({ schemaVersion: 2, spots: [] }, today),
     ).toThrow();
   });
-  it('never includes unpublished rows in CSV output', () => {
-    const output = importCsv(
-      csv([
-        { ...record, facilities: 'ベンチ|トイレ' },
-        { id: 'draft', published: false, name: 'private secret' },
-      ]),
-      today,
-    );
-    expect(output.spots).toHaveLength(1);
-    expect(JSON.stringify(output)).not.toContain('private secret');
-  });
-  it('handles quoted commas/newlines and BOM', () => {
-    expect(
-      importCsv(
-        '\ufeff' + csv([{ ...record, conditions: 'a,b\n次の行' }]),
-        today,
-      ).spots[0]?.conditions,
-    ).toBe('a,b\n次の行');
-  });
-  it('rejects empty coordinates, visibility typos, duplicate headers', () => {
-    expect(() => importCsv(csv([{ ...record, lat: '' }]), today)).toThrow();
-    expect(() =>
-      importCsv(csv([{ ...record, published: 'yes' }]), today),
-    ).toThrow();
-    expect(() => importCsv('id,id\na,b')).toThrow();
-  });
-  it('rejects fixtures from CSV', () =>
-    expect(() => importCsv(csv([spot]), today)).toThrow());
 });
 describe('external maps', () => {
   it('uses fixed HTTPS domains, encodes text, excludes origin', () => {

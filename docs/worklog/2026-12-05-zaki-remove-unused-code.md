@@ -30,3 +30,21 @@
 - `task-progress.html`、`bun.lock`は使っている人がいないか確認してから判断します。
 - Vercel／Redisの経路（`server.ts`、`server/`、`api/`、`vercel.json`、`express`）はI-26の公開時に削除します。
 - 絞り込み条件の新旧一本化は別PRで行います。
+
+## 追加（同日・2回目）：CSVの道具と bun.lock の削除
+
+オーナーの了承を得て、次を削除しました。
+
+- `scripts/csv.ts`、`scripts/import-csv.ts`、`scripts/export-csv.ts`、`data/template.csv`
+  - 2026-10-24にCSV管理を廃止済みで、`package.json`に実行コマンドも残っていませんでした。出力先の`public/spots.json`も廃止済みです。
+- 上のCSVコードだけを対象にしたテスト7件（`tests/import-cli.test.ts`の1件、`tests/core.test.ts`の4件、`tests/published-data.test.ts`の2件）。スポットの検証・検索のテストは残しています。
+- `bun.lock`：パッケージ管理はnpm（`package-lock.json`）で、`bun.lock`は更新されていませんでした。
+
+検証結果
+
+- `npm run check`：成功。テスト67件（74件からCSV用の7件を削除）
+- E2E・実機・本番：NOT_RUN
+
+残り作業（上の一覧からの変更点）
+
+- 依存`csv-parse`と`npm run task-progress`・`task-progress.html`の削除は、`package.json`と`package-lock.json`を触るため、ログイン開発（I-28）のpush後に行います。

@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isFresh, parseDataset } from '../src/lib/validation';
-import { exportCsv, importCsv } from '../scripts/csv';
 import { areas, defaultFilters } from '../src/lib/config';
 import { searchSpots } from '../src/lib/search';
 
@@ -21,19 +20,6 @@ describe('published dataset', () => {
       // records are shown with a stale warning in the UI, not hidden.
       expect(isFresh(spot, '2026-11-14')).toBe(true);
     }
-  });
-
-  it('survives the same CSV round trip used for Sheets updates including amenities', () => {
-    expect(importCsv(exportCsv(data))).toEqual(data);
-  });
-
-  it('rejects spreadsheet formula cells when exporting', () => {
-    expect(() =>
-      exportCsv({
-        ...data,
-        spots: data.spots.map((spot) => ({ ...spot, address: '=1+1' })),
-      }),
-    ).toThrow(/数式/);
   });
 
   it('finds published spots from the default area and radius and filters by factual seatingTypes', () => {
