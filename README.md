@@ -40,9 +40,12 @@ MapLibre GL JS、Zodを使用します。依存は`package-lock.json`で固定�
 ```bash
 npm ci
 npm run dev
+npm run task-progress
 npm run check
 npm run release:check
 ```
+
+`npm run task-progress` opens a local progress view. It reads `TASKS.md` and `NEXT_WORK.md` directly on open and refreshes them every minute; it does not create or edit task source files.
 
 ローカルのVite開発サーバーだけではVercel Functionsが起動しません。
 実DBを使う場合はVercelの開発環境を使ってください。
