@@ -69,3 +69,64 @@ export function resolvePinGenre(spot: Spot, today: string): PinGenre {
   }
   return spot.category;
 }
+
+export type PinLabelSide = 'right' | 'left';
+
+export interface PinLabelPositionInput {
+  id: string;
+  x: number;
+  y: number;
+  labelWidth: number;
+}
+
+/**
+ * 原則としてピンの右横にスポット名を表示し、
+ * 画面右端でスペースが足りない場合や右すぐ近くに別ピンがある場合は左横に切り替える。
+ */
+export function choosePinLabelSide(
+  pin: PinLabelPositionInput,
+  allPins: readonly PinLabelPositionInput[],
+  viewportWidth: number,
+): PinLabelSide {
+  const PIN_HALF_WIDTH = 17;
+  const LABEL_GAP = 6;
+  const EDGE_MARGIN = 12;
+  const requiredRightSpace = PIN_HALF_WIDTH + LABEL_GAP + pin.labelWidth;
+  const requiredLeftSpace = PIN_HALF_WIDTH + LABEL_GAP + pin.labelWidth;
+
+  const canFitLeft = pin.x - requiredLeftSpace >= EDGE_MARGIN;
+  const fitsRightEdge =
+    viewportWidth <= 0 ||
+    pin.x + requiredRightSpace <= viewportWidth - EDGE_MARGIN;
+
+  if (!fitsRightEdge && canFitLeft) {
+    return 'left';
+  }
+
+  const VerticalCollisionThreshold = 26;
+  const blockedOnRight = allPins.some(
+    (other) =>
+      other.id !== pin.id &&
+      Math.abs(other.y - pin.y) < VerticalCollisionThreshold &&
+      other.x > pin.x &&
+      other.x - pin.x < requiredRightSpace + PIN_HALF_WIDTH,
+  );
+
+  if (!blockedOnRight) {
+    return 'right';
+  }
+
+  const blockedOnLeft = allPins.some(
+    (other) =>
+      other.id !== pin.id &&
+      Math.abs(other.y - pin.y) < VerticalCollisionThreshold &&
+      other.x < pin.x &&
+      pin.x - other.x < requiredLeftSpace + PIN_HALF_WIDTH,
+  );
+
+  if (!blockedOnLeft && canFitLeft) {
+    return 'left';
+  }
+
+  return 'right';
+}

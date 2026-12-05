@@ -12,74 +12,133 @@
 }
 
 .pin {
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
+  width: 34px;
+  height: 40px;
+  min-width: 34px;
+  min-height: 40px;
   padding: 0;
-  border-radius: 50%;
-  border: 3px solid white;
-  background: #5f6368;
-  box-shadow: 0 2px 7px #0004;
-  color: white;
-  text-align: center;
-  font: 700 14px/30px sans-serif;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: #2f2a28;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: visible;
+  z-index: 2;
 }
 
-.pin[data-pin-genre='free'] {
-  background: #08796f;
+.pinIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 40px;
+  transform: translateY(-4px);
+  filter: drop-shadow(0 2px 4px rgba(24, 32, 34, 0.28));
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease;
 }
 
-.pin[data-pin-genre='free']:hover {
-  background: #066159;
+.pinSvg {
+  display: block;
+  width: 34px;
+  height: 40px;
+  overflow: visible;
 }
 
-.pin[data-pin-genre='paid'] {
-  background: #1a73e8;
+.pinOuter {
+  fill: #ffffff;
 }
 
-.pin[data-pin-genre='paid']:hover {
-  background: #1557b0;
+.pinInnerRing {
+  fill: #e8392a;
+  transition: fill 140ms ease;
 }
 
-.pin[data-pin-genre='cafe'] {
-  background: #b45309;
+.pinCenterDot {
+  fill: #ffffff;
 }
 
-.pin[data-pin-genre='cafe']:hover {
-  background: #92400e;
+.pin:hover {
+  background: transparent;
+  z-index: 8;
 }
 
-.pin[data-pin-genre='park'] {
-  background: #2e7d32;
+.pin:hover .pinIcon {
+  transform: translateY(-5px) scale(1.06);
+  filter: drop-shadow(0 3px 7px rgba(24, 32, 34, 0.34));
 }
 
-.pin[data-pin-genre='park']:hover {
-  background: #1b5e20;
+.pin:hover .pinInnerRing {
+  fill: #d72b1d;
 }
 
-.pin[data-pin-genre='public'] {
-  background: #4f5d95;
+.pinLabel {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 5px);
+  right: auto;
+  transform: translateY(calc(-50% - 3px));
+  white-space: nowrap;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family:
+    'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic',
+    sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  color: #35302d;
+  text-shadow:
+    -1.6px -1.6px 0 #ffffff,
+    0 -1.6px 0 #ffffff,
+    1.6px -1.6px 0 #ffffff,
+    -1.6px 0 0 #ffffff,
+    1.6px 0 0 #ffffff,
+    -1.6px 1.6px 0 #ffffff,
+    0 1.6px 0 #ffffff,
+    1.6px 1.6px 0 #ffffff,
+    0 2px 4px rgba(255, 255, 255, 0.92);
+  pointer-events: auto;
+  user-select: none;
 }
 
-.pin[data-pin-genre='public']:hover {
-  background: #3b4776;
-}
-
-.pin[data-pin-genre='other'] {
-  background: #5f6368;
+.pin[data-label-side='left'] .pinLabel {
+  left: auto;
+  right: calc(100% + 5px);
+  text-align: right;
 }
 
 .active,
 .pin.active:hover {
-  background: #d93025;
-  outline: 3px solid #d9302540;
-  z-index: 10;
+  background: transparent;
+  z-index: 12;
+}
+
+.active .pinIcon,
+.pin.active:hover .pinIcon {
+  transform: translateY(-6px) scale(1.13);
+  filter: drop-shadow(0 4px 10px rgba(217, 48, 37, 0.42));
+}
+
+.active .pinInnerRing,
+.pin.active:hover .pinInnerRing {
+  fill: #c5221f;
+}
+
+.active .pinLabel {
+  color: #1c1917;
+  font-weight: 800;
 }
 
 /* 現在地マーカー（interactive: false / pointer-events: none で近くのピン操作を一切邪魔しない） */
 .userLocationRoot {
   --accuracy-size: 64px;
-  position: relative;
   width: 22px;
   height: 22px;
   display: grid;
@@ -164,35 +223,4 @@
     bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px));
     left: 4px;
   }
-}
-
-.zoomControls {
-  position: absolute;
-  right: 12px;
-  bottom: 94px;
-  z-index: 800;
-  display: grid;
-  gap: 8px;
-}
-
-.zoomButton {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid #d8dedb;
-  border-radius: 50%;
-  background: #fff;
-  color: #354144;
-  box-shadow: 0 2px 9px #26323833;
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.zoomButton:hover {
-  background: #f2f5f4;
-}
-
-.zoomButton:focus-visible {
-  outline: 3px solid #1764bb;
-  outline-offset: 2px;
 }

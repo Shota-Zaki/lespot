@@ -107,7 +107,7 @@ vi.mock('maplibre-gl', () => ({
   },
 }));
 
-it('names markers and supports click, keyboard, and selected state', async () => {
+it('names markers without numbers, displays spot name label on the right by default, and supports click, keyboard, and selected state', async () => {
   mapState.options = null;
   mapState.map = null;
   mapState.markers = [];
@@ -121,7 +121,12 @@ it('names markers and supports click, keyboard, and selected state', async () =>
       onSelect={onSelect}
     />,
   );
-  const marker = screen.getByRole('button', { name: `1 ${spot.name}を選択` });
+  const marker = screen.getByRole('button', { name: `${spot.name}を選択` });
+  expect(marker).toHaveTextContent(spot.name);
+  expect(marker.textContent).not.toMatch(/^\d+/);
+  expect(marker).toHaveAttribute('data-label-side', 'right');
+  expect(marker.querySelector('svg')).not.toBeNull();
+
   fireEvent.click(marker);
   expect(onSelect).toHaveBeenCalledWith(spot.id);
   marker.focus();
@@ -136,6 +141,48 @@ it('names markers and supports click, keyboard, and selected state', async () =>
     />,
   );
   expect(marker).toHaveAttribute('aria-pressed', 'true');
+  // MapLibreの.maplibregl-marker（position: absolute）を壊さないため、ピン自身にposition: relative等を設定していないことを保証
+  expect(window.getComputedStyle(marker).position).not.toBe('relative');
+});
+
+it('switches pin label to the left side only when space on the right is constrained', () => {
+  mapState.options = null;
+  mapState.map = null;
+  mapState.markers = [];
+  const results = [
+    {
+      spot: { ...spot, id: 'center-spot', name: '中央のスポット', lon: 136.9 },
+      distance: 10,
+    },
+    {
+      spot: { ...spot, id: 'edge-spot', name: '右端のスポット', lon: 136.98 },
+      distance: 20,
+    },
+  ];
+  render(
+    <MapView
+      results={results}
+      origin={spot}
+      selected={null}
+      onSelect={vi.fn()}
+    />,
+  );
+  const mapInstance = mapState.map as {
+    project?: (lngLat: [number, number]) => { x: number; y: number };
+    listeners: globalThis.Map<string, Set<() => void>>;
+  };
+  mapInstance.project = ([lng]) => ({
+    x: lng > 136.95 ? 980 : 400,
+    y: 300,
+  });
+  mapInstance.listeners.get('move')?.forEach((fn) => fn());
+
+  const centerPin = screen.getByRole('button', {
+    name: '中央のスポットを選択',
+  });
+  const edgePin = screen.getByRole('button', { name: '右端のスポットを選択' });
+  expect(centerPin).toHaveAttribute('data-label-side', 'right');
+  expect(edgePin).toHaveAttribute('data-label-side', 'left');
 });
 
 it('assigns genre data attributes to pins for free, paid, and cafe spots', () => {
