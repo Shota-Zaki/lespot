@@ -1,0 +1,21 @@
+{
+  "id": "nishi-osu-park-bench-east",
+  "name": "西大須公園のベンチ（東側）",
+  "category": "rest",
+  "lat": 35.1597714,
+  "lon": 136.8955947,
+  "address": "名古屋市中区大須一丁目30（西大須公園内）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapでベンチとして記録された地点（node 2536280378）です（2026年12月5日にOSM APIで現存・座標を確認、最終編集 2013-11-17）。名古屋市の都市公園一覧（令和8年4月1日現在）に公園名・所在地を確認しています。ベンチ個体の現在の設置状況、利用制限、料金、空席は未確認です。現地表示を優先してください。",
+  "facilities": [
+    "ベンチ（地図上の記録。現在の状態・空席は未確認）",
+    "OSM上のタグ：背もたれなし・石製（現物未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/node/2536280378",
+  "sourceLabel": "OpenStreetMap：ベンチ地点（node 2536280378）",
+  "rights": "位置とベンチタグはOpenStreetMap contributorsのnode 2536280378を出典として利用（ODbL、© OpenStreetMap contributors：https://www.openstreetmap.org/copyright）。公園名・所在地は名古屋市都市公園一覧（令和8年4月1日現在の中区CSVで公園名・所在地を2026-12-05に確認）：https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html。公園の一般利用原則は名古屋市公園利用Q&A：https://www.city.nagoya.jp/kurashi/douro/1014853/1014872/1014876.html。Googleの写真・口コミ・施設データは転載・保存していません。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false
+}

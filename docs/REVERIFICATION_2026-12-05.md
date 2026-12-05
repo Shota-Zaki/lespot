@@ -1,6 +1,6 @@
 # 準備済みスポットの再確認と本番登録手順（2026-12-05）
 
-対象ファイル: `data/prepared-spots.json`（25件）。本番の正本はUpstash Redisで、このファイルは登録用の準備データです。
+対象ファイル: `data/prepared-spots.json`（25件）。※同日、このファイルは1件1ファイルの `data/spots/` に分割しました（内容は同じ。手順は [ADDING_SPOTS.md](ADDING_SPOTS.md)）。本番の正本はUpstash Redisで、このファイルは登録用の準備データです。
 
 ## 本番の状態（2026-12-05確認）
 

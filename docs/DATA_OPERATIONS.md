@@ -9,6 +9,4 @@
 `public/spots.json`は公開配信から削除済みで、実際のスポットは
 `GET /api/spots`経由でRedisから取得します。
 
-以前のSheets / CSV運用手順はGit履歴に残しています。
-旧`scripts/csv.ts`などは互換・移行時の補助コードであり、
-本番DBの更新経路ではありません。
+以前のSheets / CSV運用手順と、CSVの変換コード（`scripts/csv.ts`など）はGit履歴に残しています（2026-12-05削除）。

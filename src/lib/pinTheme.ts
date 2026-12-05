@@ -52,15 +52,6 @@ export const PIN_THEMES: Record<PinGenre, PinTheme> = {
   },
 };
 
-export const PIN_LEGEND: PinTheme[] = [
-  PIN_THEMES.rest,
-  PIN_THEMES.smoking,
-  PIN_THEMES.toilet,
-  PIN_THEMES.charging,
-  PIN_THEMES.cafe,
-  PIN_THEMES.stale,
-];
-
 export function resolvePinGenre(spot: Spot, today: string): PinGenre {
   return isFresh(spot, today) ? spot.category : 'stale';
 }

@@ -68,7 +68,8 @@ export async function loadStored(
 }
 
 /**
- * 管理画面からの全件更新。expectedRevision が今の revision と一致したときだけ反映する。
+ * 管理画面からの更新。expectedRevision が今の revision と一致したときだけ反映する。
+ * D1の無料枠（書き込み行数）を節約するため、変わったスポットだけを書き換える。
  * 1回の batch（トランザクション）の中で、先頭の UPDATE が成功した場合だけ
  * 後続の削除・追加が動くよう、毎回ちがう write_token で条件を付ける。
  */
@@ -79,22 +80,41 @@ export async function replaceStored(
   now = new Date().toISOString(),
   token: string = crypto.randomUUID(),
 ): Promise<Stored | null> {
-  const current = await loadStored(db, now);
-  if (current.revision !== expectedRevision) return null;
+  const revision = await readRevision(db);
+  if (revision !== expectedRevision) return null;
   const data = parseDataset(datasetSchema.parse(input));
+  const { results: rows } = await db
+    .prepare('SELECT id, position, data FROM spots')
+    .all<{ id: string; position: number; data: string }>();
+  const existing = new Map(rows.map((row) => [row.id, row]));
   const next = expectedRevision + 1;
   const mine = 'WHERE (SELECT write_token FROM dataset_meta WHERE id = 1) = ?';
+  const keep = new Set(data.spots.map((spot) => spot.id));
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
         'UPDATE dataset_meta SET revision = ?, write_token = ?, updated_at = ? WHERE id = 1 AND revision = ?',
       )
       .bind(next, token, now, expectedRevision),
-    db.prepare(`DELETE FROM spots ${mine}`).bind(token),
-    ...data.spots.map((spot, i) =>
-      db.prepare(`${INSERT_SPOT} ${mine}`).bind(...spotValues(spot, i), token),
-    ),
   ];
+  for (const row of rows) {
+    if (!keep.has(row.id))
+      statements.push(
+        db.prepare(`DELETE FROM spots ${mine} AND id = ?`).bind(token, row.id),
+      );
+  }
+  data.spots.forEach((spot, i) => {
+    const before = existing.get(spot.id);
+    if (before && before.position === i && before.data === JSON.stringify(spot))
+      return;
+    statements.push(
+      db
+        .prepare(
+          `${INSERT_SPOT} ${mine} ON CONFLICT(id) DO UPDATE SET position = excluded.position, category = excluded.category, lat = excluded.lat, lon = excluded.lon, data = excluded.data`,
+        )
+        .bind(...spotValues(spot, i), token),
+    );
+  });
   const [update] = await db.batch(statements);
   if (!update || update.meta.changes !== 1) return null;
   return { revision: next, data };

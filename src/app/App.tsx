@@ -39,6 +39,8 @@ import {
   type DockTab,
 } from '../components/dock/WhooBottomDock';
 import { FakeDoorSheet } from '../components/sheets/FakeDoorSheet';
+import { AccountSheet } from '../components/sheets/AccountSheet';
+import { loadAuthState, type AuthState } from '../lib/authClient';
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
@@ -81,6 +83,12 @@ export default function App() {
     loadTelemetryStore(),
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [account, setAccount] = useState<AuthState | null>(null);
+
+  function openAccount(): void {
+    setAccount({ status: 'loading' });
+    void loadAuthState().then(setAccount);
+  }
 
   const geo = useGeolocation((point, meta) => {
     setUserLocation(point);
@@ -382,8 +390,8 @@ export default function App() {
           className={styles.accountButton}
           type="button"
           aria-label="アカウント"
-          title="アカウント（近日公開予定）"
-          onClick={() => openFakeDoor('fake_door_account')}
+          title="アカウント"
+          onClick={openAccount}
         >
           <svg
             width="28"
@@ -773,14 +781,18 @@ export default function App() {
 
               <div className={styles.operatorLinks}>
                 <a href="/admin.html">運営者向け管理</a>
-                {' · '}
-                <a href="/lespot.zip" download="lespot.zip">
-                  最新プロジェクトZIPを保存
-                </a>
               </div>
             </section>
           </div>
         </aside>
+      )}
+
+      {account && (
+        <AccountSheet
+          state={account}
+          onClose={() => setAccount(null)}
+          onSignedOut={openAccount}
+        />
       )}
 
       {fakeDoorModal && (
