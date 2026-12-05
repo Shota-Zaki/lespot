@@ -23,6 +23,7 @@
 
 ## データと運用
 
+- [ADDING_SPOTS.md](ADDING_SPOTS.md)：スポットの追加手順（人・AI共通、`data/spots/`に1件1ファイル）
 - [DATA_OPERATIONS.md](DATA_OPERATIONS.md)：編集・検証・公開の手順
 - [DB_OPERATIONS.md](DB_OPERATIONS.md)：Upstash Redisのバックアップ・管理
 - [DATA_EVIDENCE.md](DATA_EVIDENCE.md)：公開データの根拠・権利・確認状況

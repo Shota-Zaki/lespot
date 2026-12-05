@@ -1,0 +1,18 @@
+{
+  "id": "shirakawa-science-museum-bench",
+  "name": "白川公園・科学館南側のベンチ",
+  "category": "rest",
+  "lat": 35.1644352,
+  "lon": 136.9000397,
+  "address": "名古屋市中区栄二丁目1701（白川公園・科学館南側）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapでベンチとして記録された地点です（2026年12月5日にOSM APIで現存・座標を確認、最終編集 2019-03-18）。白川公園は名古屋市の都市公園一覧（令和8年4月1日現在）に掲載されています。個別ベンチの現在の設置状況、利用制限、空席は未確認です。現地表示を優先してください。",
+  "facilities": ["ベンチ（地図上の記録。現在の状態・空席は未確認）"],
+  "sourceUrl": "https://www.openstreetmap.org/node/6344772944",
+  "sourceLabel": "OpenStreetMap：ベンチ地点（node 6344772944）",
+  "rights": "位置とベンチタグはOpenStreetMap contributorsのnode 6344772944を出典として利用（ODbL、© OpenStreetMap contributors：https://www.openstreetmap.org/copyright）。所在地は名古屋市公式バリアフリー施設検索を参照：https://www.kaigo-wel.city.nagoya.jp/view/wel/barrierfree/424/。公園の一般利用原則：https://www.city.nagoya.jp/kurashi/douro/1015622/1015676/1015689/1015693.html。Googleの写真・口コミ・施設データは転載・保存していません。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false
+}
