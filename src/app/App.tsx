@@ -773,10 +773,6 @@ export default function App() {
 
               <div className={styles.operatorLinks}>
                 <a href="/admin.html">運営者向け管理</a>
-                {' · '}
-                <a href="/lespot.zip" download="lespot.zip">
-                  最新プロジェクトZIPを保存
-                </a>
               </div>
             </section>
           </div>

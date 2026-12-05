@@ -496,12 +496,6 @@ export function formatWalkingDistance(distanceMeters: number): string {
   return `ここから${km}km・徒歩約${minutes}分`;
 }
 
-export function getSeatCapacityBadgeText(spot: Spot): string {
-  return spot.seatCapacity
-    ? `座れる人数：${seatCapacityLabels[spot.seatCapacity]}`
-    : '座れる人数：未確認';
-}
-
 export function getSpotAmenityTags(spot: Spot): string[] {
   const tags: string[] = [];
   if (hasAmenity(spot, 'indoor')) tags.push('屋内');
