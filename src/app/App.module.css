@@ -224,6 +224,46 @@
   overscroll-behavior: contain;
 }
 
+/* 書きかけの投稿の場所（地図の中心）を示す十字。押せない飾り */
+.submitCrosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 3;
+  background:
+    linear-gradient(#5b3fa8, #5b3fa8) center / 3px 100% no-repeat,
+    linear-gradient(#5b3fa8, #5b3fa8) center / 100% 3px no-repeat;
+  filter: drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 2px #ffffff);
+}
+
+/* 十字のすぐ下に置く、投稿シートを開き直すボタン */
+.submitHere {
+  position: fixed;
+  top: calc(50% + 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  min-height: 40px;
+  padding: 7px 14px;
+  border: 1px solid #5b3fa8;
+  border-radius: 999px;
+  background: #5b3fa8;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 750;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(20, 31, 33, 0.26);
+}
+
+/* 共通の button:hover（薄い背景）に負けると、白い文字が読めなくなる */
+.submitHere:hover {
+  background: #4a3290;
+}
+
 .placePanel {
   bottom: 24px;
   left: 16px;

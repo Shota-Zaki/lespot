@@ -88,6 +88,7 @@ const submission: PublicSubmission = {
   cost: 'unknown',
   note: '',
   authorName: 'のだ',
+  publishedBy: 'users',
 };
 
 it('draws user posts as their own kind of pin, apart from operator spots', () => {

@@ -61,6 +61,8 @@ export function SubmissionModeration({ token }: { token: string }) {
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  /** 削除する前に確かめている投稿（押し間違いで消さないため） */
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
 
   async function call(path: string, action?: Action): Promise<unknown> {
     const response = await fetch(`/api/admin/submissions${path}`, {
@@ -101,6 +103,7 @@ export function SubmissionModeration({ token }: { token: string }) {
 
   const act = (id: string, action: Action) =>
     run(async () => {
+      setConfirmingDelete(null);
       await call(`/${id}`, action);
       setSubmissions(parseSubmissions(await call('')));
     });
@@ -114,7 +117,8 @@ export function SubmissionModeration({ token }: { token: string }) {
         <div>
           <h2 id="admin-submissions-title">利用者の投稿</h2>
           <p className={styles.help}>
-            利用者が投稿したスポットです。投稿者を除く3人の確認で自動で公開され、「公開する」を押すと確認を待たずに公開できます。3人から「間違っている」と報告された投稿は自動で非公開になります。出典・確認日は持たないため、画面では「利用者の投稿」と表示します。
+            判断が要る順（非公開 → 確認待ち →
+            公開中）に表示します。利用者が投稿したスポットです。投稿者を除く3人の確認で自動で公開され、「公開する」を押すと確認を待たずに公開できます。3人から「間違っている」と報告された投稿は自動で非公開になります。出典・確認日は持たないため、画面では「利用者の投稿」と表示します。
           </p>
         </div>
         <button type="button" disabled={busy} onClick={() => void load()}>
@@ -179,13 +183,32 @@ export function SubmissionModeration({ token }: { token: string }) {
                     非公開にする
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void act(item.id, 'delete')}
-                >
-                  削除する
-                </button>
+                {confirmingDelete === item.id ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void act(item.id, 'delete')}
+                    >
+                      本当に削除する（元に戻せません）
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirmingDelete(null)}
+                    >
+                      やめる
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirmingDelete(item.id)}
+                  >
+                    削除する
+                  </button>
+                )}
               </div>
             </div>
           ))}

@@ -21,16 +21,59 @@ function isNameLabelExpression(value: unknown): boolean {
 }
 
 /**
+ * フィルターが新しい書き方（式）かどうか。MapLibre 自身の判定と同じ考え方で、
+ * 先頭の演算子と引数の形から決める（文字列に "get" が含まれるか、では決めない。
+ * [">=", ["zoom"], 14] のように get を使わない式もあるため）。
+ */
+function isExpressionFilter(filter: unknown): boolean {
+  if (typeof filter === 'boolean') return true;
+  if (!Array.isArray(filter) || filter.length === 0) return false;
+  const [operator, first, second] = filter as unknown[];
+  switch (operator) {
+    case 'has':
+      return filter.length >= 2 && first !== '$id' && first !== '$type';
+    case 'in':
+      return (
+        filter.length >= 3 &&
+        (typeof first !== 'string' || Array.isArray(second))
+      );
+    case '!in':
+    case '!has':
+    case 'none':
+      return false;
+    case '==':
+    case '!=':
+    case '>':
+    case '>=':
+    case '<':
+    case '<=':
+      return (
+        filter.length !== 3 || Array.isArray(first) || Array.isArray(second)
+      );
+    case 'any':
+    case 'all':
+      // 1つでも古い書き方が入っていれば、全体を古い書き方として扱う
+      return filter.slice(1).every((item) => isExpressionFilter(item));
+    default:
+      return true;
+  }
+}
+
+/**
  * 施設の記号・名前のレイヤーから駐車場を外す（2026-12-05 オーナー決定：地図の上で邪魔になるため）。
  * OpenFreeMap の施設データでは、駐車場は class または subclass が parking。
  */
 function withoutParking(filter: unknown): unknown {
-  const serialized = JSON.stringify(filter ?? null);
-  // 古い書き方（["==", "class", ...]）のフィルターには、同じ古い書き方で足す
-  const legacy =
+  // 配列でも真偽値でもないフィルターは形が分からないので、変えずに返す（駐車場を外さないほうへ倒す）
+  if (
     filter !== undefined &&
-    !serialized.includes('["get"') &&
-    !serialized.includes('["geometry-type"]');
+    !Array.isArray(filter) &&
+    typeof filter !== 'boolean'
+  )
+    return filter;
+  // 古い書き方（["==", "class", ...]）のフィルターには、同じ古い書き方で足す。
+  // 新旧を混ぜると MapLibre がフィルターをエラーにする。
+  const legacy = filter !== undefined && !isExpressionFilter(filter);
   const notParking = legacy
     ? [
         ['!=', 'class', 'parking'],

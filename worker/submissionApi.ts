@@ -1,10 +1,13 @@
 import { ZodError, z } from 'zod';
 import type { Env } from './d1';
 import { authorized, json, readJson, sameOrigin } from './http';
-import { spend } from './limiter';
+import { refund, spend } from './limiter';
 import type { GetUser } from './session';
 import {
   MAX_PENDING_PER_USER,
+  MAX_PENDING_READS_PER_HOUR,
+  MAX_SUBMISSION_DELETES_PER_HOUR,
+  MAX_SUBMISSION_TRIES_PER_HOUR,
   MAX_SUBMISSIONS_PER_HOUR,
   MAX_SUBMISSION_VOTES_PER_HOUR,
   createSubmission,
@@ -60,24 +63,45 @@ async function submissions(
     if (payload === 'too_large')
       return json({ error: 'データが大きすぎます' }, 413);
     const input = submissionInputSchema.parse(payload);
-    if (!spend(`submissions:${user.id}`, 1, MAX_SUBMISSIONS_PER_HOUR, HOUR_MS))
+    // 試した回数（断られた分も数える）と、実際に投稿した件数の両方で止める
+    if (
+      !spend(
+        `submission-tries:${user.id}`,
+        1,
+        MAX_SUBMISSION_TRIES_PER_HOUR,
+        HOUR_MS,
+      ) ||
+      !spend(`submissions:${user.id}`, 1, MAX_SUBMISSIONS_PER_HOUR, HOUR_MS)
+    )
       return tooMany(
         '短い時間に多くのスポットが投稿されました。時間をおいてください',
       );
     const submission = await createSubmission(env.DB, user, input);
-    if (!submission)
+    if (!submission) {
+      // 確認待ちの上限で断ったときは、投稿の枠を使わない（試した回数には数える）
+      refund(`submissions:${user.id}`, 1);
       return json(
         {
           error: `確認待ちの投稿は${MAX_PENDING_PER_USER}件までです。公開されるか、取り消してから投稿してください`,
         },
         409,
       );
+    }
     return json({ submission }, 201);
   }
   if (rest === '/pending') {
     if (method !== 'GET') return notAllowed();
     const user = await getUser(request, env);
     if (!user) return loginRequired();
+    if (
+      !spend(
+        `submission-reads:${user.id}`,
+        1,
+        MAX_PENDING_READS_PER_HOUR,
+        HOUR_MS,
+      )
+    )
+      return tooMany('読み込みの操作が多すぎます。時間をおいてください');
     // json() の応答は Cache-Control: no-store
     return json({ submissions: await listForUser(env.DB, user.id) });
   }
@@ -87,6 +111,15 @@ async function submissions(
     if (method !== 'DELETE') return notAllowed();
     const user = await writer(request, env, getUser);
     if (user instanceof Response) return user;
+    if (
+      !spend(
+        `submission-deletes:${user.id}`,
+        1,
+        MAX_SUBMISSION_DELETES_PER_HOUR,
+        HOUR_MS,
+      )
+    )
+      return tooMany('取り消しの操作が多すぎます。時間をおいてください');
     if (!(await deleteOwnSubmission(env.DB, user.id, id))) return notFound();
     return json({ ok: true });
   }

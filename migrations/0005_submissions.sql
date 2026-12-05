@@ -22,10 +22,10 @@ CREATE TABLE submissions (
   published_at TEXT
 );
 
--- 「公開済みの一覧」「確認待ちの新しい順」を、全件を読まずに取り出すため。
+-- 「公開済みの一覧」「確認待ちの古い順」「管理画面の状態ごとの一覧」を、全件を読まずに取り出すため。
 CREATE INDEX submissions_status_created ON submissions (status, created_at);
--- 「本人の確認待ちの件数」と、アカウント削除のため。
-CREATE INDEX submissions_user ON submissions (user_id);
+-- 「本人の投稿の新しい順」「本人の確認待ちの件数」と、アカウント削除のため。
+CREATE INDEX submissions_user ON submissions (user_id, created_at);
 
 -- 確認（confirm）と「間違っている」の報告（wrong）。
 -- 同じ人は1つの投稿につき1票だけ。後から変えたら上書きする。

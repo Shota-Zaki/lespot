@@ -6,7 +6,10 @@ import type { GetUser } from '../worker/session';
 import { clearLimits } from '../worker/limiter';
 import {
   MAX_PENDING_PER_USER,
+  MAX_PENDING_READS_PER_HOUR,
+  MAX_SUBMISSION_DELETES_PER_HOUR,
   MAX_SUBMISSIONS_PER_HOUR,
+  PENDING_LIST_LIMIT,
   MAX_SUBMISSION_VOTES_PER_HOUR,
   clearSubmissionsCache,
   createSubmission,
@@ -159,6 +162,7 @@ describe('posting a spot', () => {
         cost: 'unknown',
         note: 'テレビ塔の南側',
         authorName: 'u1さん',
+        publishedBy: null,
         status: 'pending',
         createdAt: expect.any(String) as string,
         mine: true,
@@ -219,6 +223,113 @@ describe('posting a spot', () => {
     expect(await count('submissions')).toBe(
       MAX_SUBMISSIONS_PER_HOUR + 1 + MAX_PENDING_PER_USER,
     );
+  });
+
+  it('does not use up the hourly posts when the pending limit turns a post away', async () => {
+    const mine: string[] = [];
+    for (let i = 0; i < MAX_PENDING_PER_USER; i++) {
+      const created = await createSubmission(
+        env.DB,
+        { id: 'u1', name: 'u1さん' },
+        { ...VALID, category: 'rest', cost: 'unknown' },
+      );
+      mine.push(created!.id);
+    }
+    // 上限で断られた回数は、1時間の投稿の件数（5件）に数えない
+    for (let i = 0; i < MAX_SUBMISSIONS_PER_HOUR + 2; i++)
+      expect((await submit('u1')).status).toBe(409);
+    for (const id of mine.slice(0, MAX_SUBMISSIONS_PER_HOUR))
+      await call(`/api/submissions/${id}`, { method: 'DELETE', user: 'u1' });
+    for (let i = 0; i < MAX_SUBMISSIONS_PER_HOUR; i++)
+      expect((await submit('u1')).status).toBe(201);
+    expect((await submit('u1')).status).toBe(429);
+  });
+});
+
+describe('the pending list', () => {
+  /** created_at を1分ずつずらして、他人（u2）の確認待ちを count 件入れる。古い順のIDを返す */
+  async function seedOthers(countOf: number): Promise<string[]> {
+    const ids: string[] = [];
+    for (let i = 0; i < countOf; i++) {
+      const created = await createSubmission(
+        env.DB,
+        { id: `u${(i % 4) + 2}`, name: 'だれか' },
+        { ...VALID, name: `他人の投稿${i}`, category: 'rest', cost: 'unknown' },
+        new Date(Date.UTC(2026, 11, 1, 0, i)),
+      );
+      ids.push(created!.id);
+    }
+    return ids;
+  }
+
+  it('shows the longest-waiting posts of others first, so old ones are not buried', async () => {
+    const ids = await seedOthers(PENDING_LIST_LIMIT + 1);
+    const listed = await pendingFor('u1');
+    expect(listed).toHaveLength(PENDING_LIST_LIMIT);
+    // いちばん古い投稿が先頭。あふれるのは、いちばん新しい1件
+    expect(listed.map((s) => s.id)).toEqual(ids.slice(0, PENDING_LIST_LIMIT));
+    expect(listed.every((s) => !s.mine && s.status === 'pending')).toBe(true);
+    // 51件目も、古いものが公開・取り消しで抜ければ出てくる
+    await call(`/api/admin/submissions/${ids[0]}`, {
+      method: 'POST',
+      admin: true,
+      body: { action: 'publish' },
+    });
+    expect((await pendingFor('u1')).map((s) => s.id)).toContain(
+      ids[PENDING_LIST_LIMIT],
+    );
+  });
+
+  it('always shows the own posts first, in any state, however many others wait', async () => {
+    await seedOthers(PENDING_LIST_LIMIT + 5);
+    const pending = await submit('u1');
+    const shown = await submit('u1');
+    const hidden = await submit('u1');
+    const act = (id: string, action: string) =>
+      call(`/api/admin/submissions/${id}`, {
+        method: 'POST',
+        admin: true,
+        body: { action },
+      });
+    await act(shown.id, 'publish');
+    await act(hidden.id, 'hide');
+
+    const listed = await pendingFor('u1');
+    const mine = listed.filter((s) => s.mine);
+    expect(listed.slice(0, 3).every((s) => s.mine)).toBe(true);
+    expect(
+      Object.fromEntries(mine.map((s) => [s.id, s.status] as const)),
+    ).toEqual({
+      [pending.id]: 'pending',
+      [shown.id]: 'published',
+      [hidden.id]: 'hidden',
+    });
+    expect(listed).toHaveLength(3 + PENDING_LIST_LIMIT);
+    // ほかの人から見ると、確認待ちの1件だけが（古い投稿のあとに）並ぶ
+    const forOthers = await pendingFor('u4');
+    expect(forOthers.some((s) => s.id === shown.id)).toBe(false);
+    expect(forOthers.some((s) => s.id === hidden.id)).toBe(false);
+  });
+
+  it('limits how often the list and cancelling can be used', async () => {
+    for (let i = 0; i < MAX_PENDING_READS_PER_HOUR; i++)
+      expect(
+        (await call('/api/submissions/pending', { user: 'u1' })).status,
+      ).toBe(200);
+    expect(
+      (await call('/api/submissions/pending', { user: 'u1' })).status,
+    ).toBe(429);
+    expect(
+      (await call('/api/submissions/pending', { user: 'u2' })).status,
+    ).toBe(200);
+
+    const none = '00000000-0000-0000-0000-000000000000';
+    const del = (user: string) =>
+      call(`/api/submissions/${none}`, { method: 'DELETE', user });
+    for (let i = 0; i < MAX_SUBMISSION_DELETES_PER_HOUR; i++)
+      expect((await del('u1')).status).toBe(404);
+    expect((await del('u1')).status).toBe(429);
+    expect((await del('u2')).status).toBe(404);
   });
 });
 
@@ -283,6 +394,7 @@ describe('confirming', () => {
           cost: 'unknown',
           note: VALID.note,
           authorName: 'u1さん',
+          publishedBy: 'users',
         },
       ],
     });
@@ -306,6 +418,25 @@ describe('confirming', () => {
     await confirm('u5', id);
     expect(await statusOf(id)).toBe('published');
     expect(await count('submission_votes')).toBe(4);
+  });
+
+  it('keeps a published post published when someone confirms it later', async () => {
+    const { id } = await submit('u1');
+    for (const user of ['u2', 'u3', 'u4']) await confirm(user, id);
+    const later = await confirm('u5', id);
+    expect(await later.json()).toEqual({
+      ok: true,
+      status: 'published',
+      confirms: 4,
+    });
+    const row = await env.DB.prepare(
+      'SELECT published_by FROM submissions WHERE id = ?',
+    )
+      .bind(id)
+      .first<{ published_by: string }>();
+    // 利用者の確認で公開されたまま（公開のしかたも変わらない）
+    expect(row?.published_by).toBe('users');
+    expect(await published()).toHaveLength(1);
   });
 
   it('limits confirms and reports per hour together', async () => {
@@ -350,6 +481,53 @@ describe('reporting', () => {
     await report('u4', id);
     expect(await published()).toHaveLength(0);
     expect(await statusOf(id)).toBe('hidden');
+  });
+});
+
+describe('after the operator steps in', () => {
+  it('starts counting reports again after the operator republishes', async () => {
+    const { id } = await submit('u1');
+    const act = (action: string) =>
+      call(`/api/admin/submissions/${id}`, {
+        method: 'POST',
+        admin: true,
+        body: { action },
+      });
+    await act('publish');
+    for (const user of ['u2', 'u3', 'u4']) await report(user, id);
+    expect(await statusOf(id)).toBe('hidden');
+    // 運営者が公開に戻すと、それまでの報告は消える
+    await act('publish');
+    expect(await count('submission_votes')).toBe(0);
+    expect((await published()).map((s) => s.id)).toEqual([id]);
+    // 同じ人がもう一度報告しても、3人そろうまでは公開のまま
+    await report('u2', id);
+    await report('u3', id);
+    expect(await statusOf(id)).toBe('published');
+    await report('u4', id);
+    expect(await statusOf(id)).toBe('hidden');
+    expect(await published()).toEqual([]);
+  });
+
+  it('says what published a post, without calling it verified', async () => {
+    const byUsers = await submit('u1');
+    for (const user of ['u2', 'u3', 'u4']) await confirm(user, byUsers.id);
+    const byAdmin = await submit('u1');
+    await call(`/api/admin/submissions/${byAdmin.id}`, {
+      method: 'POST',
+      admin: true,
+      body: { action: 'publish' },
+    });
+    const res = await call('/api/submissions');
+    const text = await res.text();
+    const list = (
+      JSON.parse(text) as { submissions: { id: string; publishedBy: string }[] }
+    ).submissions;
+    expect(
+      Object.fromEntries(list.map((s) => [s.id, s.publishedBy] as const)),
+    ).toEqual({ [byUsers.id]: 'users', [byAdmin.id]: 'admin' });
+    expect(text).not.toContain('verified');
+    expect(text).not.toContain('確認済み');
   });
 });
 
@@ -401,6 +579,44 @@ describe('operator', () => {
       (await act('00000000-0000-0000-0000-000000000000', 'publish')).status,
     ).toBe(404);
     expect(await statusOf(id)).toBe('pending');
+  });
+
+  it('lists posts waiting for a decision first, then pending, then published', async () => {
+    const act = (id: string, action: string) =>
+      call(`/api/admin/submissions/${id}`, {
+        method: 'POST',
+        admin: true,
+        body: { action },
+      });
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 0, minute));
+    const make = async (name: string, minute: number) =>
+      (await createSubmission(
+        env.DB,
+        { id: 'u1', name: 'u1さん' },
+        { ...VALID, name, category: 'rest', cost: 'unknown' },
+        at(minute),
+      ))!.id;
+    // 古い非公開が、新しい公開の投稿に押し出されないこと
+    const oldHidden = await make('古い非公開', 0);
+    const newHidden = await make('新しい非公開', 9);
+    const oldPending = await make('古い確認待ち', 1);
+    const newPending = await make('新しい確認待ち', 8);
+    const oldPublished = await make('古い公開', 2);
+    const newPublished = await make('新しい公開', 7);
+    for (const id of [oldHidden, newHidden]) await act(id, 'hide');
+    for (const id of [oldPublished, newPublished]) await act(id, 'publish');
+
+    const res = await call('/api/admin/submissions', { admin: true });
+    const list = ((await res.json()) as { submissions: { id: string }[] })
+      .submissions;
+    expect(list.map((s) => s.id)).toEqual([
+      oldHidden,
+      newHidden,
+      oldPending,
+      newPending,
+      newPublished,
+      oldPublished,
+    ]);
   });
 
   it('publishes with one approval, then hides, republishes and deletes', async () => {

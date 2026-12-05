@@ -82,3 +82,68 @@ it('hides parking from the facility symbol layers and keeps other filters', () =
     'town',
   ]);
 });
+
+it('never mixes the old and new filter syntax when hiding parking', () => {
+  const poi = (id: string, filter: unknown) => ({
+    id,
+    type: 'symbol',
+    source: 'openmaptiles',
+    'source-layer': 'poi',
+    filter,
+  });
+  const styled = googleLikeMapStyle(
+    styleWith([
+      // get も geometry-type も使わない式（以前は古い書き方と取り違えていた）
+      poi('zoom_only', ['all', ['>=', ['zoom'], 14]]),
+      poi('has_name', ['has', 'name']),
+      poi('in_literal', ['in', ['get', 'class'], ['literal', ['a', 'b']]]),
+      poi('always', true),
+      // 古い書き方
+      poi('legacy_in', ['in', 'class', 'shop', 'cafe']),
+      poi('legacy_none', ['none', ['==', 'class', 'bus']]),
+      poi('legacy_inside_all', ['all', ['has', 'name'], ['==', 'rank', 1]]),
+      // 形が分からないものは変えない
+      poi('unknown_shape', 'not-a-filter'),
+    ]),
+  );
+  const modern = [
+    ['!=', ['get', 'class'], 'parking'],
+    ['!=', ['get', 'subclass'], 'parking'],
+  ];
+  const legacy = [
+    ['!=', 'class', 'parking'],
+    ['!=', 'subclass', 'parking'],
+  ];
+  expect(filterOf(styled, 'zoom_only')).toEqual([
+    'all',
+    ['all', ['>=', ['zoom'], 14]],
+    ...modern,
+  ]);
+  expect(filterOf(styled, 'has_name')).toEqual([
+    'all',
+    ['has', 'name'],
+    ...modern,
+  ]);
+  expect(filterOf(styled, 'in_literal')).toEqual([
+    'all',
+    ['in', ['get', 'class'], ['literal', ['a', 'b']]],
+    ...modern,
+  ]);
+  expect(filterOf(styled, 'always')).toEqual(['all', true, ...modern]);
+  expect(filterOf(styled, 'legacy_in')).toEqual([
+    'all',
+    ['in', 'class', 'shop', 'cafe'],
+    ...legacy,
+  ]);
+  expect(filterOf(styled, 'legacy_none')).toEqual([
+    'all',
+    ['none', ['==', 'class', 'bus']],
+    ...legacy,
+  ]);
+  expect(filterOf(styled, 'legacy_inside_all')).toEqual([
+    'all',
+    ['all', ['has', 'name'], ['==', 'rank', 1]],
+    ...legacy,
+  ]);
+  expect(filterOf(styled, 'unknown_shape')).toBe('not-a-filter');
+});

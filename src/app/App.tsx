@@ -41,7 +41,7 @@ import {
 import { FakeDoorSheet } from '../components/sheets/FakeDoorSheet';
 import { AccountSheet } from '../components/sheets/AccountSheet';
 import { SavedSheet } from '../components/sheets/SavedSheet';
-import { SubmitSheet } from '../components/sheets/SubmitSheet';
+import { hasSubmitDraft, SubmitSheet } from '../components/sheets/SubmitSheet';
 import { SubmissionDetail } from '../components/spots/SubmissionDetail';
 import { fetchPublishedSubmissions } from '../lib/submissionApi';
 import type { PublicSubmission } from '../lib/submissionRules';
@@ -102,6 +102,8 @@ export default function App() {
   const [mapCenter, setMapCenter] = useState<Coordinates | null>(null);
   /** 確認待ちの投稿の「地図で見る」で示す場所 */
   const [preview, setPreview] = useState<Coordinates | null>(null);
+  /** 書きかけの投稿を残してシートを閉じている（地図の中心に目印を出す） */
+  const [draftWaiting, setDraftWaiting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -227,12 +229,15 @@ export default function App() {
       )
     : undefined;
 
-  const activePanel =
-    data.status === 'error' && panel === 'closed' ? 'results' : panel;
   const selectedSubmission =
-    activePanel === 'submission'
+    panel === 'submission'
       ? submissions.find((item) => item.id === submissionId)
       : undefined;
+  // 開いていた投稿が一覧から消えた（非公開・取り消し）ときは、閉じたものとして扱う
+  const openPanel: Panel =
+    panel === 'submission' && !selectedSubmission ? 'closed' : panel;
+  const activePanel =
+    data.status === 'error' && openPanel === 'closed' ? 'results' : openPanel;
 
   function showToast(msg: string): void {
     setToastMessage(msg);
@@ -365,6 +370,7 @@ export default function App() {
       return;
     }
     setPreview(null);
+    setDraftWaiting(false);
     setSubmitOpen(true);
     // 投稿にはログインが必要なので、まだ確かめていなければここで確かめる
     if (auth === null) {
@@ -375,6 +381,7 @@ export default function App() {
   function closeSubmit(): void {
     setSubmitOpen(false);
     setActiveDockTab(null);
+    setDraftWaiting(hasSubmitDraft());
   }
   function reloadSubmissions(): void {
     void fetchPublishedSubmissions(true).then(setSubmissions);
@@ -428,7 +435,21 @@ export default function App() {
             />
           </Suspense>
         </MapBoundary>
+        {draftWaiting && mapCenter && (
+          // 書きかけの投稿がどこに投稿されるか（地図の中心）を示す飾り
+          <span className={styles.submitCrosshair} aria-hidden="true" />
+        )}
       </section>
+
+      {draftWaiting && mapCenter && (
+        <button
+          className={styles.submitHere}
+          type="button"
+          onClick={() => handleDockTab('post')}
+        >
+          この場所で投稿する
+        </button>
+      )}
 
       {pendingViewport && (
         <button
@@ -947,7 +968,7 @@ export default function App() {
       {submitOpen && (
         <SubmitSheet
           auth={auth}
-          center={mapCenter ?? origin}
+          center={mapCenter}
           onRequestLogin={() => {
             closeSubmit();
             openAccount();

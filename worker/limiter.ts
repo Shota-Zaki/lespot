@@ -27,6 +27,13 @@ export function spend(
   return true;
 }
 
+/** spend で使った分を戻す（上限などで断り、実際には書き込まなかったとき） */
+export function refund(key: string, amount: number, now = Date.now()): void {
+  const entry = windows.get(key);
+  if (entry && entry.resetAt > now)
+    entry.used = Math.max(0, entry.used - amount);
+}
+
 export function clearLimits(): void {
   windows.clear();
 }

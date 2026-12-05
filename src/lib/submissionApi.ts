@@ -44,6 +44,10 @@ function parsePublic(value: unknown): PublicSubmission | null {
       : 'unknown',
     note: typeof v.note === 'string' ? v.note : '',
     authorName: typeof v.authorName === 'string' ? v.authorName : '利用者',
+    publishedBy:
+      v.publishedBy === 'users' || v.publishedBy === 'admin'
+        ? v.publishedBy
+        : null,
   };
 }
 

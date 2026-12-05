@@ -23,11 +23,19 @@ export const MAX_SUBMISSIONS_PER_HOUR = 5;
 export const MAX_SUBMISSION_VOTES_PER_HOUR = 60;
 /** 仮：1人が同時に持てる確認待ちの投稿の件数 */
 export const MAX_PENDING_PER_USER = 20;
-/** 仮：確認待ちの一覧で返す件数 */
+/** 仮：1時間に投稿を試せる回数（上限で断られた分も数える。D1 の読み込みを止めるため） */
+export const MAX_SUBMISSION_TRIES_PER_HOUR = 30;
+/** 仮：1時間に投稿を取り消せる回数 */
+export const MAX_SUBMISSION_DELETES_PER_HOUR = 60;
+/** 仮：1時間に確認待ちの一覧を読める回数 */
+export const MAX_PENDING_READS_PER_HOUR = 120;
+/** 仮：確認待ちの一覧で返す、ほかの人の投稿の件数（古い順） */
 export const PENDING_LIST_LIMIT = 50;
+/** 仮：確認待ちの一覧で返す、自分の投稿の件数（新しい順。状態を問わない） */
+export const OWN_LIST_LIMIT = 50;
 /** 仮：公開済みの一覧で返す件数（新しい順） */
 export const PUBLISHED_LIST_LIMIT = 500;
-/** 仮：管理画面の一覧で返す件数（新しい順） */
+/** 仮：管理画面の一覧で返す件数（状態ごと） */
 export const ADMIN_LIST_LIMIT = 200;
 
 const trimmed = (max: number, min: number) =>
@@ -52,7 +60,6 @@ export type SubmissionInput = z.infer<typeof submissionInputSchema>;
 
 export interface AdminSubmission extends PublicSubmission {
   status: SubmissionStatus;
-  publishedBy: 'users' | 'admin' | null;
   createdAt: string;
   confirms: number;
   wrongs: number;
@@ -67,9 +74,11 @@ interface Row {
   lon: number;
   cost: PublicSubmission['cost'];
   note: string;
+  published_by: 'users' | 'admin' | null;
 }
 
-const PUBLIC_COLUMNS = 'id, author_name, name, category, lat, lon, cost, note';
+const PUBLIC_COLUMNS =
+  'id, author_name, name, category, lat, lon, cost, note, published_by';
 
 function toPublic(row: Row): PublicSubmission {
   return {
@@ -81,6 +90,7 @@ function toPublic(row: Row): PublicSubmission {
     cost: row.cost,
     note: row.note,
     authorName: row.author_name,
+    publishedBy: row.published_by ?? null,
   };
 }
 
@@ -119,34 +129,54 @@ export async function publishedSubmissionsBody(
 
 // ---- ログイン中の利用者 ----
 
-/** 確認待ちの投稿（新しい順）と、自分の投稿（状態を問わない。取り消せるようにするため） */
+interface ListedRow extends Row {
+  user_id: string;
+  status: SubmissionStatus;
+  created_at: string;
+  confirms: number;
+  my_vote: SubmissionVote | null;
+}
+
+const LISTED_COLUMNS = `s.id, s.user_id, s.author_name, s.name, s.category, s.lat, s.lon, s.cost, s.note,
+              s.published_by, s.status, s.created_at,
+              (SELECT COUNT(*) FROM submission_votes v
+                WHERE v.submission_id = s.id AND v.kind = 'confirm') AS confirms,
+              (SELECT kind FROM submission_votes v
+                WHERE v.submission_id = s.id AND v.user_id = ?) AS my_vote`;
+
+/**
+ * 「確認待ち」の画面に出す投稿。先に自分の投稿（状態を問わない。新しい順）、
+ * 次にほかの人の確認待ち（古い順。長く待っている投稿が埋もれないようにする）。
+ *
+ * 問い合わせを2つに分け、どちらも索引の順に LIMIT の件数だけ読む
+ * （自分の投稿は submissions_user、ほかの人の確認待ちは submissions_status_created）。
+ * 票の数の副問い合わせは、返す行のぶんだけ動く。
+ */
 export async function listForUser(
   db: D1Database,
   userId: string,
 ): Promise<ListedSubmission[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT s.id, s.user_id, s.author_name, s.name, s.category, s.lat, s.lon, s.cost, s.note,
-              s.status, s.created_at,
-              (SELECT COUNT(*) FROM submission_votes v
-                WHERE v.submission_id = s.id AND v.kind = 'confirm') AS confirms,
-              (SELECT kind FROM submission_votes v
-                WHERE v.submission_id = s.id AND v.user_id = ?) AS my_vote
-       FROM submissions s
-       WHERE s.status = 'pending' OR s.user_id = ?
-       ORDER BY s.created_at DESC LIMIT ?`,
-    )
-    .bind(userId, userId, PENDING_LIST_LIMIT)
-    .all<
-      Row & {
-        user_id: string;
-        status: SubmissionStatus;
-        created_at: string;
-        confirms: number;
-        my_vote: SubmissionVote | null;
-      }
-    >();
-  return results.map((row) => ({
+  const [own, others] = await Promise.all([
+    db
+      .prepare(
+        `SELECT ${LISTED_COLUMNS}
+           FROM submissions s
+          WHERE s.user_id = ?
+          ORDER BY s.created_at DESC LIMIT ?`,
+      )
+      .bind(userId, userId, OWN_LIST_LIMIT)
+      .all<ListedRow>(),
+    db
+      .prepare(
+        `SELECT ${LISTED_COLUMNS}
+           FROM submissions s
+          WHERE s.status = 'pending' AND s.user_id <> ?
+          ORDER BY s.created_at ASC LIMIT ?`,
+      )
+      .bind(userId, userId, PENDING_LIST_LIMIT)
+      .all<ListedRow>(),
+  ]);
+  return [...own.results, ...others.results].map((row) => ({
     ...toPublic(row),
     status: row.status,
     createdAt: row.created_at,
@@ -201,6 +231,7 @@ export async function createSubmission(
     cost: input.cost,
     note: input.note,
     authorName,
+    publishedBy: null,
     status: 'pending',
     createdAt,
     mine: true,
@@ -218,7 +249,8 @@ export type VoteResult =
  * 本人の投稿と、非公開の投稿には入れられない。
  *
  * 同時に押されても数え間違えないよう、票を入れる・数える・状態を切り替えるを1つのトランザクションで行う。
- * 切り替えは「数が足りていて、まだ切り替わっていないときだけ」の条件付き UPDATE にしている。
+ * 切り替えは「数が足りていて、まだ切り替わっていないときだけ」の条件付き UPDATE にしている
+ * （SQL の作りで防いでいる。実物の D1 での同時実行は測っていない）。
  */
 export async function voteOnSubmission(
   db: D1Database,
@@ -274,14 +306,15 @@ export async function voteOnSubmission(
     )
     .bind(submissionId, submissionId);
 
-  const [, switched, after] = await db.batch([
+  const [inserted, switched, after] = await db.batch([
     insertVote,
     switchStatus,
     readBack,
   ]);
+  // 票が入らなかった（直前に取り消された・非公開になった）
+  if (inserted?.meta.changes !== 1) return { ok: false, reason: 'not_found' };
   const row = after?.results[0] as
     { status: SubmissionStatus; confirms: number } | undefined;
-  // 票を入れる直前に取り消されていた
   if (!row) return { ok: false, reason: 'not_found' };
   // 公開・非公開に切り替わったときは、公開一覧を作り直す
   if (switched?.meta.changes === 1) clearSubmissionsCache();
@@ -311,38 +344,51 @@ export async function deleteOwnSubmission(
 
 // ---- 運営者 ----
 
-/** すべての投稿（新しい順）と、確認・報告の数 */
+interface AdminRow extends Row {
+  status: SubmissionStatus;
+  created_at: string;
+  confirms: number;
+  wrongs: number;
+}
+
+/**
+ * 運営者に見せる投稿と、確認・報告の数。
+ * 判断が要るものが必ず見えるよう、非公開（判断待ち）→ 確認待ち → 公開中 の順に、状態ごとに読む。
+ * 非公開と確認待ちは古い順（長く待っているものから）、公開中は新しい順。
+ * どれも索引（submissions_status_created）の順に LIMIT の件数だけ読む。
+ */
 export async function listSubmissionsForAdmin(
   db: D1Database,
 ): Promise<AdminSubmission[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT s.id, s.author_name, s.name, s.category, s.lat, s.lon, s.cost, s.note,
-              s.status, s.published_by, s.created_at,
-              (SELECT COUNT(*) FROM submission_votes v
-                WHERE v.submission_id = s.id AND v.kind = 'confirm') AS confirms,
-              (SELECT COUNT(*) FROM submission_votes v
-                WHERE v.submission_id = s.id AND v.kind = 'wrong') AS wrongs
-       FROM submissions s ORDER BY s.created_at DESC LIMIT ?`,
-    )
-    .bind(ADMIN_LIST_LIMIT)
-    .all<
-      Row & {
-        status: SubmissionStatus;
-        published_by: 'users' | 'admin' | null;
-        created_at: string;
-        confirms: number;
-        wrongs: number;
-      }
-    >();
-  return results.map((row) => ({
-    ...toPublic(row),
-    status: row.status,
-    publishedBy: row.published_by ?? null,
-    createdAt: row.created_at,
-    confirms: row.confirms,
-    wrongs: row.wrongs,
-  }));
+  const read = (status: SubmissionStatus, order: 'ASC' | 'DESC') =>
+    db
+      .prepare(
+        `SELECT s.id, s.author_name, s.name, s.category, s.lat, s.lon, s.cost, s.note,
+                s.status, s.published_by, s.created_at,
+                (SELECT COUNT(*) FROM submission_votes v
+                  WHERE v.submission_id = s.id AND v.kind = 'confirm') AS confirms,
+                (SELECT COUNT(*) FROM submission_votes v
+                  WHERE v.submission_id = s.id AND v.kind = 'wrong') AS wrongs
+           FROM submissions s
+          WHERE s.status = ?
+          ORDER BY s.created_at ${order} LIMIT ?`,
+      )
+      .bind(status, ADMIN_LIST_LIMIT)
+      .all<AdminRow>();
+  const groups = await Promise.all([
+    read('hidden', 'ASC'),
+    read('pending', 'ASC'),
+    read('published', 'DESC'),
+  ]);
+  return groups
+    .flatMap((group) => group.results)
+    .map((row) => ({
+      ...toPublic(row),
+      status: row.status,
+      createdAt: row.created_at,
+      confirms: row.confirms,
+      wrongs: row.wrongs,
+    }));
 }
 
 /**

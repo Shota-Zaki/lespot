@@ -55,7 +55,10 @@ export function SubmissionDetail({
   return (
     <div className={styles.body}>
       <p className={styles.warning}>
-        利用者の投稿です。運営者は内容を確認していません。
+        {/* 運営者が承認した投稿でも、出典までは確かめていない。事実に合う文言だけを出す */}
+        {submission.publishedBy === 'admin'
+          ? '利用者の投稿です。運営者が公開を承認しましたが、出典の確認はしていません。'
+          : '利用者の投稿です。運営者は内容を確認していません。'}
       </p>
       <dl className={styles.facts}>
         <div>

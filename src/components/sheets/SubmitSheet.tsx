@@ -53,6 +53,14 @@ const remembered: { tab: Tab; draft: Draft } = {
   draft: EMPTY_DRAFT,
 };
 
+/** 書きかけの投稿があるか（シートを閉じている間、地図の中心に目印を出すために使う） */
+export function hasSubmitDraft(): boolean {
+  return (
+    remembered.draft.name.trim().length > 0 ||
+    remembered.draft.note.trim().length > 0
+  );
+}
+
 /** テスト用：覚えているタブと書きかけを消す */
 export function resetSubmitSheetMemory(): void {
   remembered.tab = 'form';
@@ -82,8 +90,11 @@ export function SubmitSheet({
 }: {
   /** ログイン状態。null は「まだ確かめていない」 */
   auth: AuthState | null;
-  /** いまの地図の中心 */
-  center: Coordinates;
+  /**
+   * いまの地図の中心。地図がまだ中心を伝えていなければ null（投稿できない）。
+   * 現在地（GPS）で代用しない。
+   */
+  center: Coordinates | null;
   onRequestLogin: () => void;
   /** 確認待ちの投稿の場所へ地図を動かす（シートは呼び出し側が閉じる） */
   onShowOnMap: (submission: ListedSubmission) => void;
@@ -98,7 +109,9 @@ export function SubmitSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const inBounds = isInSubmissionBounds(center);
+  const inBounds = center !== null && isInSubmissionBounds(center);
+  /** 取り消す前に確かめている、公開中の自分の投稿 */
+  const [confirmingCancel, setConfirmingCancel] = useState<string | null>(null);
 
   function setTab(next: Tab): void {
     remembered.tab = next;
@@ -145,7 +158,7 @@ export function SubmitSheet({
   function submit(event: FormEvent): void {
     event.preventDefault();
     const name = draft.name.trim();
-    if (!name || !inBounds) return;
+    if (!name || !center || !inBounds) return;
     void act(async () => {
       await postSubmission({
         name,
@@ -202,6 +215,7 @@ export function SubmitSheet({
   }
 
   function cancel(item: ListedSubmission): void {
+    setConfirmingCancel(null);
     void act(async () => {
       try {
         await deleteSubmission(item.id);
@@ -216,6 +230,107 @@ export function SubmitSheet({
   }
 
   const userName = auth?.status === 'signedIn' ? auth.user.name.trim() : '';
+  const items = pending.status === 'ready' ? pending.items : [];
+  const mine = items.filter((item) => item.mine);
+  const others = items.filter((item) => !item.mine);
+
+  function renderItem(item: ListedSubmission) {
+    return (
+      <li key={item.id} className={styles.item}>
+        <strong className={styles.itemName}>{item.name}</strong>
+        <span className={styles.itemMeta}>
+          {categories[item.category]}・料金：
+          {COST_LABELS[item.cost]}・{item.authorName}
+        </span>
+        {item.note && <p className={styles.itemNote}>{item.note}</p>}
+        <span className={styles.itemMeta}>
+          {item.status === 'pending'
+            ? `確認 ${item.confirms}/${CONFIRMS_TO_PUBLISH}`
+            : item.status === 'published'
+              ? '公開中'
+              : '非公開（報告があったため、運営者が確認します）'}
+          {item.myVote === 'confirm' && '・「正しい」に入れました'}
+          {item.myVote === 'wrong' && '・「間違っている」と報告しました'}
+        </span>
+        {confirmingCancel === item.id ? (
+          <>
+            <p className={styles.itemNote}>
+              公開中の投稿です。取り消すと地図から消え、元に戻せません。
+            </p>
+            <div className={styles.itemActions}>
+              <button
+                type="button"
+                className={styles.secondary}
+                disabled={busy}
+                aria-label={`取り消しを確定する（${item.name}）`}
+                onClick={() => cancel(item)}
+              >
+                取り消しを確定する
+              </button>
+              <button
+                type="button"
+                className={styles.secondary}
+                disabled={busy}
+                onClick={() => setConfirmingCancel(null)}
+              >
+                やめる
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className={styles.itemActions}>
+            <button
+              type="button"
+              className={styles.secondary}
+              aria-label={`地図で見る（${item.name}）`}
+              onClick={() => onShowOnMap(item)}
+            >
+              地図で見る
+            </button>
+            {item.mine ? (
+              <button
+                type="button"
+                className={styles.secondary}
+                disabled={busy}
+                aria-label={`取り消す（${item.name}）`}
+                onClick={() =>
+                  // 公開中の投稿は、押し間違いで地図から消えないよう一度確かめる
+                  item.status === 'published'
+                    ? setConfirmingCancel(item.id)
+                    : cancel(item)
+                }
+              >
+                取り消す
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  disabled={busy}
+                  aria-pressed={item.myVote === 'confirm'}
+                  aria-label={`この場所は正しい（${item.name}）`}
+                  onClick={() => vote(item, 'confirm')}
+                >
+                  この場所は正しい
+                </button>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  disabled={busy}
+                  aria-pressed={item.myVote === 'wrong'}
+                  aria-label={`間違っている（${item.name}）`}
+                  onClick={() => vote(item, 'report')}
+                >
+                  間違っている
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  }
 
   return (
     <div
@@ -300,7 +415,15 @@ export function SubmitSheet({
                   <p>
                     地図を動かして場所を合わせてから投稿してください。このシートを閉じても、書きかけの内容は残ります。
                   </p>
-                  {!inBounds && (
+                  <p>
+                    現在地を表示したまま投稿すると、その位置が公開されます。自宅など知られたくない場所では、地図を動かしてから投稿してください。
+                  </p>
+                  {center === null && (
+                    <p className={styles.error}>
+                      地図を読み込めていないため、場所を決められません。地図が表示されてから、もう一度開いてください。
+                    </p>
+                  )}
+                  {center !== null && !inBounds && (
                     <p className={styles.error}>
                       地図の中心が名古屋周辺の範囲の外にあるため、投稿できません。地図を名古屋周辺に動かしてください。
                     </p>
@@ -407,80 +530,25 @@ export function SubmitSheet({
                 {pending.status === 'unavailable' && (
                   <p className={styles.text}>{pending.message}</p>
                 )}
-                {pending.status === 'ready' && pending.items.length === 0 && (
-                  <p className={styles.text}>確認待ちの投稿はありません。</p>
-                )}
-                {pending.status === 'ready' && pending.items.length > 0 && (
-                  <ul className={styles.list}>
-                    {pending.items.map((item) => (
-                      <li key={item.id} className={styles.item}>
-                        <strong className={styles.itemName}>{item.name}</strong>
-                        <span className={styles.itemMeta}>
-                          {categories[item.category]}・料金：
-                          {COST_LABELS[item.cost]}・{item.authorName}
-                        </span>
-                        {item.note && (
-                          <p className={styles.itemNote}>{item.note}</p>
-                        )}
-                        <span className={styles.itemMeta}>
-                          {item.status === 'pending'
-                            ? `確認 ${item.confirms}/${CONFIRMS_TO_PUBLISH}`
-                            : item.status === 'published'
-                              ? '公開中'
-                              : '非公開（報告があったため、運営者が確認します）'}
-                          {item.mine && '・あなたの投稿'}
-                          {item.myVote === 'confirm' &&
-                            '・「正しい」に入れました'}
-                          {item.myVote === 'wrong' &&
-                            '・「間違っている」と報告しました'}
-                        </span>
-                        <div className={styles.itemActions}>
-                          <button
-                            type="button"
-                            className={styles.secondary}
-                            aria-label={`地図で見る（${item.name}）`}
-                            onClick={() => onShowOnMap(item)}
-                          >
-                            地図で見る
-                          </button>
-                          {item.mine ? (
-                            <button
-                              type="button"
-                              className={styles.secondary}
-                              disabled={busy}
-                              aria-label={`取り消す（${item.name}）`}
-                              onClick={() => cancel(item)}
-                            >
-                              取り消す
-                            </button>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                className={styles.secondary}
-                                disabled={busy}
-                                aria-pressed={item.myVote === 'confirm'}
-                                aria-label={`この場所は正しい（${item.name}）`}
-                                onClick={() => vote(item, 'confirm')}
-                              >
-                                この場所は正しい
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.secondary}
-                                disabled={busy}
-                                aria-pressed={item.myVote === 'wrong'}
-                                aria-label={`間違っている（${item.name}）`}
-                                onClick={() => vote(item, 'report')}
-                              >
-                                間違っている
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                {pending.status === 'ready' && (
+                  <>
+                    <h3 className={styles.listTitle}>あなたの投稿</h3>
+                    {mine.length === 0 ? (
+                      <p className={styles.text}>まだ投稿はありません。</p>
+                    ) : (
+                      <ul className={styles.list}>{mine.map(renderItem)}</ul>
+                    )}
+                    <h3 className={styles.listTitle}>
+                      ほかの人の確認待ち（長く待っている順）
+                    </h3>
+                    {others.length === 0 ? (
+                      <p className={styles.text}>
+                        確認待ちの投稿はありません。
+                      </p>
+                    ) : (
+                      <ul className={styles.list}>{others.map(renderItem)}</ul>
+                    )}
+                  </>
                 )}
               </>
             )}

@@ -46,6 +46,11 @@ export interface PublicSubmission {
   cost: SubmissionCost;
   note: string;
   authorName: string;
+  /**
+   * 何で公開されたか。users＝利用者3人の確認、admin＝運営者の承認、null＝まだ公開されていない。
+   * どちらの場合も、出典の確認はしていない。
+   */
+  publishedBy: 'users' | 'admin' | null;
 }
 
 /** ログイン中の利用者に見せる投稿（確認待ちと、自分の投稿） */
