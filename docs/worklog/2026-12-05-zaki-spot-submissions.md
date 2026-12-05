@@ -220,4 +220,12 @@ NOT_RUN：ブラウザでの目視（駐車場の記号が消えていること�
 - 素早くドラッグしたとき、地図の中心が画面に伝わらないことがあった（タイルを止めた headless のPCだけで見た。ゆっくり動かせば伝わる。前からある `moveend` の挙動の可能性）。実機で起きると、目印の場所から動かしたのに「場所：未定」のままになることがある。実機で確かめる。
 - 実物の地図での「地図で見る」後の中心と目印の座標のずれ（`jumpTo` で同じ座標へ動かすため、ほぼ0mのはず。10mは仮）。
 - 実物のD1での、SELECT を含む `db.batch` の結果（node:sqlite の代わりの実装だけで確認）。
-- 本番への反映。
+- 本番への反映（下の節で実施）。
+
+## 公開サイトへの反映（2026-12-06、PR #20のマージ後）
+
+PR #20（`a256b51`）をCI成功後にmainへマージし（`b9bd0e8`）、main と同じ内容で `npm run build && CI=1 npx wrangler deploy` を実行した。Version ID `92edf2d3-a731-445a-8b5b-677e6781e689`。D1のマイグレーションはなし。
+
+確認（`https://lespot.zakkolab.com/`）：`/` 200、配信中のJSが手元のビルドと同じファイル名（`main-CthZVBA_.js`）、`/api/spots` 25件、`/api/submissions` は `{"submissions":[]}` で200、`/api/admin/spots`・`/api/admin/submissions`・`/api/admin/reviews` は認証なしで401、`/api/submissions/pending` は未ログインで401。
+
+NOT_RUN：ブラウザでの目視、ログインした状態の操作、実物のD1での `db.batch`、実機。
