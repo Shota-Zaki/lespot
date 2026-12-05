@@ -196,7 +196,9 @@ it('posts the map center with unknown cost by default and says it is waiting for
   const name = await within(sheet).findByRole('textbox', { name: '名前' });
   expect(within(sheet).getByText('場所：いまの地図の中心')).toBeInTheDocument();
   expect(
-    within(sheet).getByText(/地図を動かして場所を合わせてから投稿してください/),
+    within(sheet).getByText(
+      /シートを閉じて地図を動かし、「投稿の続きを書く」から開き直してください/,
+    ),
   ).toBeInTheDocument();
   expect(
     within(sheet).getByText(/アカウントの表示名「ざき」で公開されます/),
@@ -302,11 +304,21 @@ it('asks once more before posting a place that is about the same as the current 
   ).toHaveAttribute('role', 'status');
   expect(api.posted).toEqual([]);
   expect(within(sheet).getByRole('button', { name: 'やめる' })).toHaveFocus();
+  // 確認の文は「やめる」の説明としても読み上げる
+  expect(
+    within(sheet).getByRole('button', { name: 'やめる' }),
+  ).toHaveAccessibleDescription(
+    'この場所は現在地とほぼ同じです。現在地が公開されます。投稿しますか？',
+  );
   await userEvent.click(within(sheet).getByRole('button', { name: 'やめる' }));
   expect(api.posted).toEqual([]);
   expect(
     within(sheet).queryByText(/現在地が公開されます。投稿しますか/),
   ).not.toBeInTheDocument();
+  // 「やめる」が消えても、フォーカスは確認を開いた元のボタンへ戻る
+  expect(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  ).toHaveFocus();
 
   await userEvent.click(
     within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
@@ -339,6 +351,281 @@ it('does not let a post go out before the map has reported its center', async ()
   expect(
     within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
   ).toBeDisabled();
+  expect(api.posted).toEqual([]);
+});
+
+it('does not post at the place of another post shown with "地図で見る"', async () => {
+  const api = stubApi({
+    signedIn: true,
+    items: [item({ id: 'sub-1', lat: 35.18, lon: 136.92 })],
+  });
+  render(<App />);
+  let sheet = await openSubmitSheet();
+  await userEvent.type(
+    await within(sheet).findByRole('textbox', { name: '名前' }),
+    '目印のあとで投稿',
+  );
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '確認待ち' }),
+  );
+  await userEvent.click(
+    await within(sheet).findByRole('button', {
+      name: '地図で見る（架空テスト用の投稿ベンチ）',
+    }),
+  );
+  // 本物の地図と同じく、目印の場所へ動いたことを伝える
+  act(() => mapMock.report?.({ lat: 35.18, lon: 136.92 }));
+  // 目印を出している間は、十字と「投稿の続きを書く」を出さない
+  expect(
+    screen.queryByRole('button', { name: '投稿の続きを書く' }),
+  ).not.toBeInTheDocument();
+
+  // そのまま下の「投稿」から開き直しても、ほかの人の投稿の場所では送れない
+  await userEvent.click(screen.getByRole('button', { name: '投稿' }));
+  sheet = screen.getByRole('dialog', { name: 'スポットを投稿' });
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '投稿する' }),
+  );
+  expect(
+    within(sheet).getByText(
+      /確認待ちの投稿の目印の場所では投稿できません。シートを閉じて地図を動かしてから開き直してください/,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(sheet).queryByText(/地図を読み込めていないため/),
+  ).not.toBeInTheDocument();
+  expect(within(sheet).getByText('場所：未定')).toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  ).toBeDisabled();
+
+  // 地図を動かさずに閉じ、書きかけから開き直しても、まだ送れない
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'スポットの投稿を閉じる' }),
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: '投稿の続きを書く' }),
+  );
+  sheet = screen.getByRole('dialog', { name: 'スポットを投稿' });
+  expect(
+    within(sheet).getByText(/確認待ちの投稿の目印の場所では投稿できません/),
+  ).toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  ).toBeDisabled();
+
+  // 閉じて地図を動かし、開き直せば、動かした先の中心で送れる
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'スポットの投稿を閉じる' }),
+  );
+  act(() => mapMock.report?.({ lat: 35.16, lon: 136.9 }));
+  await userEvent.click(
+    screen.getByRole('button', { name: '投稿の続きを書く' }),
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: 'この場所を投稿する' }),
+  );
+  await screen.findByText(/確認待ちに入りました/);
+  expect(api.posted).toEqual([
+    expect.objectContaining({
+      name: '目印のあとで投稿',
+      lat: 35.16,
+      lon: 136.9,
+    }),
+  ]);
+});
+
+it('does not post at the marker place after closing without a draft and without moving the map', async () => {
+  const api = stubApi({
+    signedIn: true,
+    items: [item({ id: 'sub-1', lat: 35.18, lon: 136.92 })],
+  });
+  render(<App />);
+  let sheet = await openSubmitSheet();
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '確認待ち' }),
+  );
+  await userEvent.click(
+    await within(sheet).findByRole('button', {
+      name: '地図で見る（架空テスト用の投稿ベンチ）',
+    }),
+  );
+  // 地図は目印の場所へ動く（実際は数値の誤差でわずかにずれることがある）
+  act(() => mapMock.report?.({ lat: 35.18001, lon: 136.92001 }));
+  // 1回目に開く（ここで目印は消える）。書きかけは無いまま閉じる
+  await userEvent.click(screen.getByRole('button', { name: '投稿' }));
+  sheet = screen.getByRole('dialog', { name: 'スポットを投稿' });
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'スポットの投稿を閉じる' }),
+  );
+  // 書きかけが無いので十字も「投稿の続きを書く」も出ない
+  expect(
+    screen.queryByRole('button', { name: '投稿の続きを書く' }),
+  ).not.toBeInTheDocument();
+
+  // 地図を動かさずに、もう一度「投稿」から開いても送れない
+  await userEvent.click(screen.getByRole('button', { name: '投稿' }));
+  sheet = screen.getByRole('dialog', { name: 'スポットを投稿' });
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '投稿する' }),
+  );
+  await userEvent.type(
+    within(sheet).getByRole('textbox', { name: '名前' }),
+    '目印の場所{Enter}',
+  );
+  expect(
+    within(sheet).getByText(/確認待ちの投稿の目印の場所では投稿できません/),
+  ).toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  ).toBeDisabled();
+  expect(api.posted).toEqual([]);
+});
+
+it('refuses only within about 10 m of the marker place', async () => {
+  const api = stubApi({
+    signedIn: true,
+    items: [item({ id: 'sub-1', lat: 35.18, lon: 136.92 })],
+  });
+  render(<App />);
+  let sheet = await openSubmitSheet();
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '確認待ち' }),
+  );
+  await userEvent.click(
+    await within(sheet).findByRole('button', {
+      name: '地図で見る（架空テスト用の投稿ベンチ）',
+    }),
+  );
+  act(() => mapMock.report?.({ lat: 35.18, lon: 136.92 }));
+  // 約5m だけ動かしても、まだ目印の場所とみなす（緯度0.000045度≒5m）
+  act(() => mapMock.report?.({ lat: 35.180045, lon: 136.92 }));
+  await userEvent.click(screen.getByRole('button', { name: '投稿' }));
+  sheet = screen.getByRole('dialog', { name: 'スポットを投稿' });
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '投稿する' }),
+  );
+  await userEvent.type(
+    within(sheet).getByRole('textbox', { name: '名前' }),
+    '少しだけ動かした{Enter}',
+  );
+  expect(
+    within(sheet).getByText(/確認待ちの投稿の目印の場所では投稿できません/),
+  ).toBeInTheDocument();
+  expect(api.posted).toEqual([]);
+
+  // 約20m 動かせば送れる（緯度0.00018度≒20m）
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'スポットの投稿を閉じる' }),
+  );
+  act(() => mapMock.report?.({ lat: 35.18018, lon: 136.92 }));
+  await userEvent.click(
+    screen.getByRole('button', { name: '投稿の続きを書く' }),
+  );
+  sheet = screen.getByRole('dialog', { name: 'スポットを投稿' });
+  expect(within(sheet).getByText('場所：いまの地図の中心')).toBeInTheDocument();
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  );
+  await screen.findByText(/確認待ちに入りました/);
+  expect(api.posted).toEqual([
+    expect.objectContaining({ lat: 35.18018, lon: 136.92 }),
+  ]);
+});
+
+it('keeps refusing the marker place while only using the sheet', async () => {
+  const api = stubApi({
+    signedIn: true,
+    items: [item({ id: 'sub-1', lat: 35.18, lon: 136.92 })],
+  });
+  render(<App />);
+  let sheet = await openSubmitSheet();
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '確認待ち' }),
+  );
+  await userEvent.click(
+    await within(sheet).findByRole('button', {
+      name: '地図で見る（架空テスト用の投稿ベンチ）',
+    }),
+  );
+  act(() => mapMock.report?.({ lat: 35.18, lon: 136.92 }));
+  await userEvent.click(screen.getByRole('button', { name: '投稿' }));
+  sheet = screen.getByRole('dialog', { name: 'スポットを投稿' });
+  // 案内が出たあと、地図を動かさずにシートの中だけで操作する
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '投稿する' }),
+  );
+  const name = within(sheet).getByRole('textbox', { name: '名前' });
+  await userEvent.type(name, 'シートの中だけで送る');
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '確認待ち' }),
+  );
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '投稿する' }),
+  );
+  expect(
+    within(sheet).getByText(/確認待ちの投稿の目印の場所では投稿できません/),
+  ).toBeInTheDocument();
+  // ボタンは押せず、名前の欄で Enter を押しても送らない
+  expect(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  ).toBeDisabled();
+  await userEvent.type(
+    within(sheet).getByRole('textbox', { name: '名前' }),
+    '{Enter}',
+  );
+  // シートを開いている間に地図の中心が伝わっても、開いたときの場所（なし）のまま
+  act(() => mapMock.report?.({ lat: 35.16, lon: 136.9 }));
+  await userEvent.type(
+    within(sheet).getByRole('textbox', { name: '名前' }),
+    '{Enter}',
+  );
+  expect(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  ).toBeDisabled();
+  expect(api.posted).toEqual([]);
+  expect(api.calls).not.toContain('POST /api/submissions');
+});
+
+it('drops the current-location question when switching tabs', async () => {
+  const here = { lat: 35.16552, lon: 136.90121 };
+  vi.stubGlobal('navigator', {
+    geolocation: {
+      getCurrentPosition: (success: PositionCallback) =>
+        success({
+          coords: { latitude: here.lat, longitude: here.lon, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      watchPosition: () => 1,
+      clearWatch: () => undefined,
+    },
+  });
+  const api = stubApi({ signedIn: true });
+  render(<App />);
+  const sheet = await openSubmitSheet();
+  await userEvent.type(
+    await within(sheet).findByRole('textbox', { name: '名前' }),
+    '現在地の近く',
+  );
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  );
+  expect(
+    within(sheet).getByRole('button', { name: '現在地のまま投稿する' }),
+  ).toBeInTheDocument();
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '確認待ち' }),
+  );
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '投稿する' }),
+  );
+  // 戻ったときは確認を出し直さない（もう一度「この場所を投稿する」から確かめる）
+  expect(
+    within(sheet).queryByRole('button', { name: '現在地のまま投稿する' }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  ).toBeEnabled();
   expect(api.posted).toEqual([]);
 });
 
@@ -502,9 +789,19 @@ it('asks once more before cancelling an own post that is already public', async 
     within(sheet).getByText(/取り消すと地図から消え、元に戻せません/),
   ).toHaveAttribute('role', 'status');
   expect(within(sheet).getByRole('button', { name: 'やめる' })).toHaveFocus();
+  expect(
+    within(sheet).getByRole('button', { name: 'やめる' }),
+  ).toHaveAccessibleDescription(
+    '公開中の投稿です。取り消すと地図から消え、元に戻せません。',
+  );
   expect(api.calls).not.toContain('DELETE /api/submissions/sub-9');
   await userEvent.click(within(sheet).getByRole('button', { name: 'やめる' }));
   expect(api.calls).not.toContain('DELETE /api/submissions/sub-9');
+  expect(
+    within(sheet).getByRole('button', {
+      name: '取り消す（公開中の自分の投稿）',
+    }),
+  ).toHaveFocus();
 
   await userEvent.click(
     within(sheet).getByRole('button', {
@@ -707,9 +1004,15 @@ it('lets the operator publish, hide and delete posts', async () => {
     within(section).getByText('この投稿を削除します。元に戻せません。'),
   ).toHaveAttribute('role', 'status');
   expect(within(section).getByRole('button', { name: 'やめる' })).toHaveFocus();
+  expect(
+    within(section).getByRole('button', { name: 'やめる' }),
+  ).toHaveAccessibleDescription('この投稿を削除します。元に戻せません。');
   await userEvent.click(
     within(section).getByRole('button', { name: 'やめる' }),
   );
+  expect(
+    within(section).getByRole('button', { name: '削除する' }),
+  ).toHaveFocus();
   await userEvent.click(
     within(section).getByRole('button', { name: '削除する' }),
   );
@@ -722,4 +1025,66 @@ it('lets the operator publish, hide and delete posts', async () => {
   expect(calls).toContain(
     'POST /api/admin/submissions/sub-1 {"action":"publish"}',
   );
+});
+
+it('returns the focus to the delete button of the same post after "やめる"', async () => {
+  const rows = [
+    { ...item({ id: 'sub-1', name: '一つ目の投稿' }), confirms: 0, wrongs: 0 },
+    { ...item({ id: 'sub-2', name: '二つ目の投稿' }), confirms: 0, wrongs: 0 },
+  ];
+  const calls: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${input}`);
+      if (input === '/api/admin/spots')
+        return Response.json({
+          revision: 1,
+          data: { schemaVersion: 1, spots },
+        });
+      if (input === '/api/admin/submissions')
+        return Response.json({ submissions: rows });
+      return new Response('not found', { status: 404 });
+    }),
+  );
+  render(<Admin />);
+  await userEvent.type(screen.getByLabelText('管理キー'), 'key');
+  await userEvent.click(screen.getByRole('button', { name: 'ログイン' }));
+  const section = (
+    await screen.findByRole('heading', { name: '利用者の投稿' })
+  ).closest('section')!;
+  await userEvent.click(
+    within(section).getByRole('button', { name: '読み込む' }),
+  );
+  await within(section).findByText('二つ目の投稿');
+  const deletes = () =>
+    within(section).getAllByRole('button', { name: '削除する' });
+  expect(deletes()).toHaveLength(2);
+  await userEvent.click(deletes()[1]!);
+  expect(deletes()).toHaveLength(1);
+  const cancel = within(section).getByRole('button', { name: 'やめる' });
+  expect(cancel).toHaveFocus();
+  expect(cancel).toHaveAccessibleDescription(
+    'この投稿を削除します。元に戻せません。',
+  );
+  await userEvent.click(cancel);
+  // 二つ目の投稿の「削除する」へ戻る（一つ目ではない）
+  expect(deletes()[1]).toHaveFocus();
+  expect(deletes()[0]).not.toHaveFocus();
+
+  // キーボードでも同じ（Enter で確認を開き、Enter で「やめる」）
+  await userEvent.keyboard('{Enter}');
+  expect(within(section).getByRole('button', { name: 'やめる' })).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  expect(deletes()[1]).toHaveFocus();
+
+  // 読み込み直しても、残っている戻り先がフォーカスを奪わない
+  await userEvent.click(
+    within(section).getByRole('button', { name: '読み込み直す' }),
+  );
+  await within(section).findByText('二つ目の投稿');
+  expect(
+    within(section).getByRole('button', { name: '読み込み直す' }),
+  ).toHaveFocus();
+  expect(calls.some((call) => call.startsWith('POST'))).toBe(false);
 });

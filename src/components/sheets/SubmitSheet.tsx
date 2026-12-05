@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AuthState } from '../../lib/authClient';
 import { categories } from '../../lib/config';
+import { useReturnFocus } from '../../hooks/useReturnFocus';
+import { focusOnMount } from '../../lib/focusOnMount';
 import {
   deleteSubmission,
   fetchPendingSubmissions,
@@ -67,11 +69,6 @@ export function resetSubmitSheetMemory(): void {
   remembered.draft = EMPTY_DRAFT;
 }
 
-/** 2段階の確認を出したとき、実行しないほう（「やめる」）へフォーカスを移す。押し間違いで実行させない */
-function focusOnMount(element: HTMLButtonElement | null): void {
-  element?.focus();
-}
-
 type Pending =
   | { status: 'loading' }
   | { status: 'unavailable'; message: string }
@@ -89,6 +86,7 @@ export function SubmitSheet({
   auth,
   center,
   centerIsCurrentLocation,
+  openedOnPreview,
   onRequestLogin,
   onShowOnMap,
   onPublishedChange,
@@ -103,6 +101,11 @@ export function SubmitSheet({
   center: Coordinates | null;
   /** center が、いま取得している現在地とほぼ同じか（送信の前にもう一度確かめる） */
   centerIsCurrentLocation: boolean;
+  /**
+   * 確認待ちの投稿の「地図で見る」の目印を出したまま開いた（center は null）。
+   * 地図の中心はほかの人の投稿の場所で、十字も見ていないため、そこでは投稿させない。
+   */
+  openedOnPreview: boolean;
   onRequestLogin: () => void;
   /** 確認待ちの投稿の場所へ地図を動かす（シートは呼び出し側が閉じる） */
   onShowOnMap: (submission: ListedSubmission) => void;
@@ -122,12 +125,20 @@ export function SubmitSheet({
   const [confirmingCancel, setConfirmingCancel] = useState<string | null>(null);
   /** 現在地とほぼ同じ場所を投稿してよいか、確かめている */
   const [confirmingLocation, setConfirmingLocation] = useState(false);
+  /**
+   * 「やめる」の後にフォーカスを戻すボタン
+   * （'location'＝この場所を投稿する、`cancel:<id>`＝その投稿の取り消す）
+   */
+  const { setReturnFocusTo, returnFocusRef } = useReturnFocus();
 
   function setTab(next: Tab): void {
     remembered.tab = next;
     setTabState(next);
     setError(null);
     setNotice(null);
+    setConfirmingLocation(false);
+    setConfirmingCancel(null);
+    setReturnFocusTo(null);
   }
 
   function setDraft(next: Draft): void {
@@ -169,8 +180,10 @@ export function SubmitSheet({
     event.preventDefault();
     if (!draft.name.trim() || !center || !inBounds) return;
     // 現在地とほぼ同じ場所は、公開してよいかをもう一度確かめてから送る
-    if (centerIsCurrentLocation) setConfirmingLocation(true);
-    else send();
+    if (centerIsCurrentLocation) {
+      setReturnFocusTo(null);
+      setConfirmingLocation(true);
+    } else send();
   }
 
   function send(): void {
@@ -272,7 +285,11 @@ export function SubmitSheet({
         </span>
         {confirmingCancel === item.id ? (
           <>
-            <p role="status" className={styles.itemNote}>
+            <p
+              id={`cancel-note-${item.id}`}
+              role="status"
+              className={styles.itemNote}
+            >
               公開中の投稿です。取り消すと地図から消え、元に戻せません。
             </p>
             <div className={styles.itemActions}>
@@ -290,7 +307,11 @@ export function SubmitSheet({
                 className={styles.secondary}
                 disabled={busy}
                 ref={focusOnMount}
-                onClick={() => setConfirmingCancel(null)}
+                aria-describedby={`cancel-note-${item.id}`}
+                onClick={() => {
+                  setConfirmingCancel(null);
+                  setReturnFocusTo(`cancel:${item.id}`);
+                }}
               >
                 やめる
               </button>
@@ -312,12 +333,14 @@ export function SubmitSheet({
                 className={styles.secondary}
                 disabled={busy}
                 aria-label={`取り消す（${item.name}）`}
-                onClick={() =>
+                ref={returnFocusRef(`cancel:${item.id}`)}
+                onClick={() => {
                   // 公開中の投稿は、押し間違いで地図から消えないよう一度確かめる
-                  item.status === 'published'
-                    ? setConfirmingCancel(item.id)
-                    : cancel(item)
-                }
+                  if (item.status === 'published') {
+                    setReturnFocusTo(null);
+                    setConfirmingCancel(item.id);
+                  } else cancel(item);
+                }}
               >
                 取り消す
               </button>
@@ -430,14 +453,22 @@ export function SubmitSheet({
             {tab === 'form' && (
               <form className={styles.form} onSubmit={submit}>
                 <div className={styles.place}>
-                  <strong>場所：いまの地図の中心</strong>
+                  {/* 送る場所が決まっていない（地図の中心が伝わっていない、目印の場所のまま）ときは未定 */}
+                  <strong>
+                    {center === null ? '場所：未定' : '場所：いまの地図の中心'}
+                  </strong>
                   <p>
-                    地図を動かして場所を合わせてから投稿してください。このシートを閉じても、書きかけの内容は残ります。
+                    場所を変えるときは、シートを閉じて地図を動かし、「投稿の続きを書く」から開き直してください。このシートを閉じても、書きかけの内容は残ります。
                   </p>
                   <p>
                     現在地を表示したまま投稿すると、その位置が公開されます。自宅など知られたくない場所では、地図を動かしてから投稿してください。
                   </p>
-                  {center === null && (
+                  {center === null && openedOnPreview && (
+                    <p className={styles.error}>
+                      確認待ちの投稿の目印の場所では投稿できません。シートを閉じて地図を動かしてから開き直してください。
+                    </p>
+                  )}
+                  {center === null && !openedOnPreview && (
                     <p className={styles.error}>
                       地図を読み込めていないため、場所を決められません。地図が表示されてから、もう一度開いてください。
                     </p>
@@ -526,7 +557,11 @@ export function SubmitSheet({
                 </p>
                 {confirmingLocation ? (
                   <>
-                    <p role="status" className={styles.error}>
+                    <p
+                      id="submit-location-note"
+                      role="status"
+                      className={styles.error}
+                    >
                       この場所は現在地とほぼ同じです。現在地が公開されます。投稿しますか？
                     </p>
                     <div className={styles.itemActions}>
@@ -542,7 +577,11 @@ export function SubmitSheet({
                         type="button"
                         className={styles.secondary}
                         ref={focusOnMount}
-                        onClick={() => setConfirmingLocation(false)}
+                        aria-describedby="submit-location-note"
+                        onClick={() => {
+                          setConfirmingLocation(false);
+                          setReturnFocusTo('location');
+                        }}
                       >
                         やめる
                       </button>
@@ -552,6 +591,7 @@ export function SubmitSheet({
                   <button
                     type="submit"
                     className={styles.primary}
+                    ref={returnFocusRef('location')}
                     disabled={
                       busy || !inBounds || draft.name.trim().length === 0
                     }

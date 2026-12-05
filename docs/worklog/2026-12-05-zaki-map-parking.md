@@ -21,5 +21,5 @@
 
 ## 残り作業
 
-- 公開サイト（`lespot.zakkolab.com`）へは未反映。反映には再デプロイが必要（オーナーの承認後）。
-- 再デプロイ後に、ブラウザと実機で目視する。
+- 公開サイト（`lespot.zakkolab.com`）へは2026-12-05に反映済み（PR #19のマージ後、Version ID `4b52ddce-d2db-4135-8912-99cb86abc673`。記録は `docs/worklog/2026-12-05-zaki-spot-submissions.md` の末尾）。
+- ブラウザと実機で目視する（NOT_RUN）。

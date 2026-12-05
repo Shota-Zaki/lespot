@@ -149,54 +149,55 @@ const LISTED_COLUMNS = `s.id, s.user_id, s.author_name, s.name, s.category, s.la
  * 次にほかの人の確認待ち（古い順。長く待っている投稿が埋もれないようにする）。
  * 自分の公開中の投稿が多くても、取り消したい確認待ちが埋もれないよう、自分の投稿は2つに分けて読む。
  *
- * 問い合わせは3つ。どれも索引で探し、LIMIT の件数だけ読む
- * （自分の投稿は submissions_user、ほかの人の確認待ちは submissions_status_created）。
- * 自分の確認待ち・非公開だけは2つの状態をまとめて並べ替える（確認待ちは20件まで）。
- * 票の数の副問い合わせは、返す行のぶんだけ動く。
+ * 問い合わせは4つ。どれも索引の順に読むだけで並べ替えをせず、LIMIT の件数だけ読む
+ * （自分の投稿は状態ごとに submissions_user、ほかの人の確認待ちは submissions_status_created）。
+ * 自分の確認待ちと非公開は別々に読み、ここで新しい順に混ぜて OWN_LIST_LIMIT 件にする
+ * （状態を IN でまとめると、本人のその状態の行を全部読んで並べ替えるため）。
+ * 4つは1回の batch で送り、同じ時点の結果にする（読む間に状態が変わって、同じ投稿が
+ * 2回返ることがない。D1 との往復も1回）。票の数の副問い合わせは、返す行のぶんだけ動く。
  */
 export async function listForUser(
   db: D1Database,
   userId: string,
 ): Promise<ListedSubmission[]> {
-  const [waiting, shown, others] = await Promise.all([
+  const own = (status: SubmissionStatus) =>
     db
       .prepare(
         `SELECT ${LISTED_COLUMNS}
            FROM submissions s
-          WHERE s.user_id = ? AND s.status IN ('pending', 'hidden')
+          WHERE s.user_id = ? AND s.status = ?
           ORDER BY s.created_at DESC LIMIT ?`,
       )
-      .bind(userId, userId, OWN_LIST_LIMIT)
-      .all<ListedRow>(),
-    db
-      .prepare(
-        `SELECT ${LISTED_COLUMNS}
-           FROM submissions s
-          WHERE s.user_id = ? AND s.status = 'published'
-          ORDER BY s.created_at DESC LIMIT ?`,
-      )
-      .bind(userId, userId, OWN_LIST_LIMIT)
-      .all<ListedRow>(),
-    db
-      .prepare(
-        `SELECT ${LISTED_COLUMNS}
+      .bind(userId, userId, status, OWN_LIST_LIMIT);
+  const [pending = [], hidden = [], shown = [], others = []] = (
+    await db.batch([
+      own('pending'),
+      own('hidden'),
+      own('published'),
+      db
+        .prepare(
+          `SELECT ${LISTED_COLUMNS}
            FROM submissions s
           WHERE s.status = 'pending' AND s.user_id <> ?
           ORDER BY s.created_at ASC LIMIT ?`,
-      )
-      .bind(userId, userId, PENDING_LIST_LIMIT)
-      .all<ListedRow>(),
-  ]);
-  return [...waiting.results, ...shown.results, ...others.results].map(
-    (row) => ({
-      ...toPublic(row),
-      status: row.status,
-      createdAt: row.created_at,
-      mine: row.user_id === userId,
-      myVote: row.my_vote ?? null,
-      confirms: row.confirms,
-    }),
-  );
+        )
+        .bind(userId, userId, PENDING_LIST_LIMIT),
+    ])
+  ).map((result) => result.results as ListedRow[]);
+  // created_at は ISO 8601 の文字列なので、文字列の比較で新しい順に並ぶ
+  const waiting = [...pending, ...hidden]
+    .sort((a, b) =>
+      a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0,
+    )
+    .slice(0, OWN_LIST_LIMIT);
+  return [...waiting, ...shown, ...others].map((row) => ({
+    ...toPublic(row),
+    status: row.status,
+    createdAt: row.created_at,
+    mine: row.user_id === userId,
+    myVote: row.my_vote ?? null,
+    confirms: row.confirms,
+  }));
 }
 
 /** 投稿を確認待ちとして保存する。確認待ちが上限に達していれば null */
