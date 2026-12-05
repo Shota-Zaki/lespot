@@ -21,16 +21,17 @@ test('filters, spot selection, map and accessibility', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '検索条件を開く' }).click();
   await page
-    .getByRole('combobox', { name: '料金', exact: true })
-    .selectOption('free');
+    .getByRole('combobox', { name: 'カテゴリ', exact: true })
+    .selectOption('cafe');
+  await page.getByRole('button', { name: /この条件で探す/ }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
   await page.getByRole('button', { name: '地図で見る' }).click();
   await expect(
-    page.getByRole('heading', { name: '検証専用スポット1' }),
+    page.getByRole('heading', { name: '検証専用スポット2' }),
   ).toBeVisible();
   await page.getByRole('button', { name: '一覧で詳細を見る' }).click();
   await expect(
-    page.getByRole('button', { name: '検証専用スポット1', exact: true }),
+    page.getByRole('button', { name: '検証専用スポット2', exact: true }),
   ).toBeFocused();
   await page.getByRole('button', { name: '結果一覧を閉じる' }).click();
   await expect(page.getByRole('article')).toHaveCount(0);

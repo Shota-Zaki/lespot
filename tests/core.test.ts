@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { distanceMeters, searchSpots, formatDistance } from '../src/lib/search';
+import {
+  distanceMeters,
+  searchSpots,
+  formatDistance,
+  calcWalkingMinutes,
+  formatWalkingDistance,
+} from '../src/lib/search';
 import { parseDataset } from '../src/lib/validation';
 import { mapLinks } from '../src/lib/mapLinks';
 import { defaultFilters, areas } from '../src/lib/config';
@@ -54,15 +60,51 @@ describe('distance and filters', () => {
       ).map((r) => r.spot.id),
     ).toEqual(['a', 'b']);
   });
-  it('combines query/category/cost/radius without unknown as free', () => {
-    expect(
-      searchSpots(spots, spot, { ...defaultFilters, cost: 'free' }, today),
-    ).toHaveLength(1);
+  it('combines query/category/amenities/seatingType/radius and searches accessNote', () => {
     expect(
       searchSpots(
         spots,
         spot,
-        { ...defaultFilters, category: 'cafe', query: 'カフェ', cost: 'paid' },
+        { ...defaultFilters, category: 'park', seatingType: 'bench' },
+        today,
+      ),
+    ).toHaveLength(2);
+    expect(
+      searchSpots(
+        spots,
+        spot,
+        { ...defaultFilters, category: 'cafe', query: 'カフェ' },
+        today,
+      ),
+    ).toHaveLength(1);
+    expect(
+      searchSpots(
+        [
+          {
+            ...spot,
+            id: 'spot-with-amenities',
+            accessNote: '栄駅2番出口すぐ',
+            amenities: {
+              indoor: true,
+              toilet: true,
+              power: true,
+              desk: false,
+              seatingTypes: ['sofa', 'chair'],
+              vendingMachine: true,
+            },
+          },
+          spot,
+        ],
+        spot,
+        {
+          ...defaultFilters,
+          query: '2番出口',
+          indoor: true,
+          toilet: true,
+          power: true,
+          vendingMachine: true,
+          seatingType: 'sofa',
+        },
         today,
       ),
     ).toHaveLength(1);
@@ -84,24 +126,59 @@ describe('distance and filters', () => {
       ),
     ).toHaveLength(0);
   });
-  it('stale facts do not match free filter', () => {
-    expect(
-      searchSpots(
-        [{ ...spot, validUntil: '2026-10-20' }],
-        spot,
-        { ...defaultFilters, cost: 'free' },
-        today,
-      ),
-    ).toHaveLength(0);
+  it('matches facilities fallback when amenities are not explicitly set', () => {
+    const res = searchSpots(
+      [{ ...spot, facilities: ['屋根付きベンチ', 'トイレ'] }],
+      spot,
+      { ...defaultFilters, indoor: true, toilet: true },
+      today,
+    );
+    expect(res).toHaveLength(1);
   });
-  it('formats straight distances', () => {
+  it('formats straight distances and walking distances (80m = 1 min)', () => {
     expect(formatDistance(0)).toBe('10m未満');
     expect(formatDistance(996)).toBe('約1.0km');
+    expect(calcWalkingMinutes(0)).toBe(1);
+    expect(calcWalkingMinutes(80)).toBe(1);
+    expect(calcWalkingMinutes(210)).toBe(3);
+    expect(calcWalkingMinutes(1200)).toBe(15);
+    expect(formatWalkingDistance(210)).toBe('ここから210m・徒歩約3分');
+    expect(formatWalkingDistance(1200)).toBe('ここから1.2km・徒歩約15分');
   });
 });
 describe('publication boundary', () => {
-  it('accepts valid schema', () =>
-    expect(parseDataset(dataset(), today).spots).toHaveLength(1));
+  it('accepts valid schema including extended optional fields', () => {
+    expect(parseDataset(dataset(), today).spots).toHaveLength(1);
+    expect(
+      parseDataset(
+        dataset({
+          accessNote: '栄駅サカエチカ直結',
+          seatScale: 'many',
+          seatDetail: '約9席（ベンチ3台）',
+          amenities: {
+            indoor: true,
+            toilet: true,
+            power: false,
+            desk: true,
+            seatingTypes: ['bench', 'chair'],
+            vendingMachine: true,
+          },
+          photos: [
+            {
+              url: '/photos/sakae-bench.jpg',
+              caption: 'ベンチ外観',
+              role: 'spot',
+            },
+            {
+              url: 'https://example.com/photos/landmark.jpg',
+              role: 'landmark',
+            },
+          ],
+        }),
+        today,
+      ).spots,
+    ).toHaveLength(1);
+  });
   it.each([
     { fixture: true },
     { lat: 136.9, lon: 35.1 },
@@ -109,6 +186,11 @@ describe('publication boundary', () => {
     { cost: 'yes' },
     { sourceUrl: 'javascript:alert(1)' },
     { sourceUrl: 'https://user:pass@example.com' },
+    { photos: [{ url: 'javascript:alert(1)' }] },
+    { photos: [{ url: '/photos/../secret.jpg' }] },
+    { photos: [{ url: 'http://example.com/photo.jpg' }] },
+    { seatScale: 'huge' },
+    { amenities: { seatingTypes: ['bed'] } },
     { published: false },
     { verifiedAt: '2099-01-01' },
     { verifiedAt: '2026-02-30' },

@@ -9,8 +9,13 @@ export function SpotActions({ spot }: { spot: Spot }) {
   return (
     <div className={styles.actions} aria-label={`${spot.name}の外部リンク`}>
       {walking && (
-        <a href={walking.href} target="_blank" rel="noopener noreferrer">
-          {walking.label}
+        <a
+          className={styles.walkingPrimary}
+          href={walking.href}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Googleマップで徒歩ルート
           <span className="srOnly">（新しいタブ）</span>
         </a>
       )}

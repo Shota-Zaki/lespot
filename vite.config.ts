@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  server: { host: '0.0.0.0', port: 4173, allowedHosts: ['terminal.local'] },
+  server: { host: '0.0.0.0', port: 3000, allowedHosts: true },
   build: {
     rollupOptions: {
       input: { main: 'index.html', admin: 'admin.html' },

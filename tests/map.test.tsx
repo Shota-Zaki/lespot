@@ -13,6 +13,7 @@ const mapState = vi.hoisted(() => ({
 
 vi.mock('maplibre-gl', () => ({
   setWorkerUrl: vi.fn(),
+  AttributionControl: class {},
   Map: class {
     listeners = new globalThis.Map<string, Set<() => void>>();
     container: HTMLElement;
@@ -21,6 +22,10 @@ vi.mock('maplibre-gl', () => ({
       mapState.options = options;
       mapState.map = this;
       this.container = (options as { container: HTMLElement }).container;
+    }
+
+    addControl() {
+      return this;
     }
 
     on(event: string, callback: () => void) {
@@ -48,6 +53,14 @@ vi.mock('maplibre-gl', () => ({
       };
     }
 
+    zoomLevel = 14;
+    dragPan = { disable: vi.fn(), enable: vi.fn() };
+    getZoom() {
+      return this.zoomLevel;
+    }
+    setZoom = vi.fn((z: number) => {
+      this.zoomLevel = z;
+    });
     jumpTo() {}
     panTo() {}
     zoomIn = vi.fn();
@@ -125,7 +138,56 @@ it('names markers and supports click, keyboard, and selected state', async () =>
   expect(marker).toHaveAttribute('aria-pressed', 'true');
 });
 
-it('loads OpenFreeMap with zoom controls and a road-only style transform', () => {
+it('assigns genre data attributes to pins for free, paid, and cafe spots', () => {
+  mapState.options = null;
+  mapState.map = null;
+  mapState.markers = [];
+  const future = '2099-12-31';
+  const results = [
+    {
+      spot: {
+        ...spot,
+        id: 's-free',
+        cost: 'free' as const,
+        validUntil: future,
+      },
+      distance: 10,
+    },
+    {
+      spot: {
+        ...spot,
+        id: 's-paid',
+        cost: 'paid' as const,
+        validUntil: future,
+      },
+      distance: 20,
+    },
+    {
+      spot: {
+        ...spot,
+        id: 's-cafe',
+        category: 'cafe' as const,
+        cost: 'paid' as const,
+        validUntil: future,
+      },
+      distance: 30,
+    },
+  ];
+  render(
+    <MapView
+      results={results}
+      origin={spot}
+      selected={null}
+      onSelect={vi.fn()}
+    />,
+  );
+  const buttons = screen.getAllByRole('button', { name: /を選択/ });
+  expect(buttons[0]).toHaveAttribute('data-pin-genre', 'free');
+  expect(buttons[1]).toHaveAttribute('data-pin-genre', 'paid');
+  expect(buttons[2]).toHaveAttribute('data-pin-genre', 'cafe');
+});
+
+it('loads OpenFreeMap bright style with Google Maps-like colors, terrain layers, and Japanese labels', () => {
   mapState.options = null;
   mapState.map = null;
   mapState.markers = [];
@@ -140,53 +202,97 @@ it('loads OpenFreeMap with zoom controls and a road-only style transform', () =>
       next: StyleSpecification,
     ) => StyleSpecification;
   };
-  expect(options.style).toBe('https://tiles.openfreemap.org/styles/positron');
-  const filtered = options.transformStyle(undefined, {
+  expect(options.style).toBe('https://tiles.openfreemap.org/styles/bright');
+  const styled = options.transformStyle(undefined, {
     version: 8,
     sources: {
       openmaptiles: {
         type: 'vector',
         url: 'https://tiles.openfreemap.org/planet',
       },
-      unused: { type: 'vector', url: 'https://example.com/tiles' },
     },
-    glyphs: 'https://example.com/fonts/{fontstack}/{range}.pbf',
-    sprite: 'https://example.com/sprite',
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sprite: 'https://tiles.openfreemap.org/sprites/ofm_f384/ofm',
     layers: [
-      { id: 'background', type: 'background' },
       {
-        id: 'highway_minor',
+        id: 'background',
+        type: 'background',
+        paint: { 'background-color': '#f8f4f0' },
+      },
+      {
+        id: 'park',
+        type: 'fill',
+        source: 'openmaptiles',
+        'source-layer': 'park',
+        paint: { 'fill-color': '#d8e8c8' },
+      },
+      {
+        id: 'water',
+        type: 'fill',
+        source: 'openmaptiles',
+        'source-layer': 'water',
+        paint: { 'fill-color': '#AECFE2' },
+      },
+      {
+        id: 'highway-minor',
         type: 'line',
         source: 'openmaptiles',
         'source-layer': 'transportation',
+        paint: { 'line-color': '#eee' },
       },
       {
-        id: 'place_label',
+        id: 'label_town',
         type: 'symbol',
         source: 'openmaptiles',
         'source-layer': 'place',
-      },
-      {
-        id: 'building',
-        type: 'fill',
-        source: 'openmaptiles',
-        'source-layer': 'building',
+        layout: {
+          'text-field': ['get', 'name'],
+        },
       },
     ],
   } as StyleSpecification);
 
-  expect(filtered.layers.map(({ id }) => id)).toEqual([
+  expect(styled.layers.map(({ id }) => id)).toEqual([
     'background',
-    'highway_minor',
+    'park',
+    'terrain-relief',
+    'landcover-rock',
+    'landcover-wetland',
+    'water',
+    'highway-minor',
+    'label_town',
+    'mountain-peak-label',
   ]);
-  expect(Object.keys(filtered.sources)).toEqual(['openmaptiles']);
-  expect(filtered.glyphs).toBeUndefined();
-  expect(filtered.sprite).toBeUndefined();
-  expect(filtered.sources.openmaptiles).toHaveProperty('attribution');
+  expect(styled.sources).toHaveProperty('ne2_shaded');
+  expect(styled.glyphs).toBe(
+    'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  );
+  expect(styled.sprite).toBe(
+    'https://tiles.openfreemap.org/sprites/ofm_f384/ofm',
+  );
+  const labelLayer = styled.layers.find(({ id }) => id === 'label_town');
+  expect(labelLayer?.layout).toHaveProperty('text-field', [
+    'coalesce',
+    ['get', 'name:ja'],
+    ['get', 'name:nonlatin'],
+    ['get', 'name'],
+  ]);
+  expect(styled.sources.openmaptiles).toHaveProperty('attribution');
   expect(
-    screen.getByRole('button', { name: '地図を拡大' }),
-  ).toBeInTheDocument();
+    screen.queryByRole('button', { name: '地図を拡大' }),
+  ).not.toBeInTheDocument();
   expect(
-    screen.getByRole('button', { name: '地図を縮小' }),
-  ).toBeInTheDocument();
+    screen.queryByRole('button', { name: '地図を縮小' }),
+  ).not.toBeInTheDocument();
+  const slider = screen.getByRole('slider', { name: /地図の拡大縮小スライド/ });
+  expect(slider).toBeInTheDocument();
+  fireEvent.keyDown(slider, { key: 'ArrowUp' });
+  const mapInstance = mapState.map as {
+    setZoom: ReturnType<typeof vi.fn>;
+    zoomLevel: number;
+  };
+  expect(mapInstance.setZoom).toHaveBeenCalled();
+  expect(mapInstance.zoomLevel).toBeGreaterThan(14);
+  fireEvent.keyDown(slider, { key: 'ArrowDown' });
+  expect(mapInstance.zoomLevel).toBeCloseTo(14, 1);
 });

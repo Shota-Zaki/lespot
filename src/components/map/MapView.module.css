@@ -7,59 +7,162 @@
 .map {
   position: absolute;
   inset: 0;
-  background: #f2f3f0;
+  background: #f1f3f4;
   z-index: 0;
 }
 
 .pin {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
   border-radius: 50%;
   border: 3px solid white;
-  background: #08796f;
+  background: #5f6368;
   box-shadow: 0 2px 7px #0004;
   color: white;
   text-align: center;
-  font: 700 15px/38px sans-serif;
+  font: 700 14px/30px sans-serif;
 }
 
-.active {
-  background: #1764bb;
-  outline: 3px solid #1764bb40;
+.pin[data-pin-genre='free'] {
+  background: #08796f;
+}
+
+.pin[data-pin-genre='free']:hover {
+  background: #066159;
+}
+
+.pin[data-pin-genre='paid'] {
+  background: #1a73e8;
+}
+
+.pin[data-pin-genre='paid']:hover {
+  background: #1557b0;
+}
+
+.pin[data-pin-genre='cafe'] {
+  background: #b45309;
+}
+
+.pin[data-pin-genre='cafe']:hover {
+  background: #92400e;
+}
+
+.pin[data-pin-genre='park'] {
+  background: #2e7d32;
+}
+
+.pin[data-pin-genre='park']:hover {
+  background: #1b5e20;
+}
+
+.pin[data-pin-genre='public'] {
+  background: #4f5d95;
+}
+
+.pin[data-pin-genre='public']:hover {
+  background: #3b4776;
+}
+
+.pin[data-pin-genre='other'] {
+  background: #5f6368;
+}
+
+.active,
+.pin.active:hover {
+  background: #d93025;
+  outline: 3px solid #d9302540;
+  z-index: 10;
+}
+
+/* 現在地マーカー（interactive: false / pointer-events: none で近くのピン操作を一切邪魔しない） */
+.userLocationRoot {
+  --accuracy-size: 64px;
+  position: relative;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+
+.userAccuracyCircle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--accuracy-size);
+  height: var(--accuracy-size);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(26, 115, 232, 0.14);
+  border: 1.5px solid rgba(26, 115, 232, 0.36);
+  pointer-events: none;
+  transition:
+    width 220ms ease-out,
+    height 220ms ease-out;
+}
+
+.userPulseRing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(26, 115, 232, 0.35);
+  pointer-events: none;
+  animation: userPulse 2.2s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+}
+
+.userDot {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1a73e8;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+
+@keyframes userPulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.95);
+    opacity: 0.85;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(2.4);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.4);
+    opacity: 0;
+  }
 }
 
 .warning {
   position: absolute;
-  top: 16px;
+  top: 84px;
   left: 16px;
   right: 16px;
   z-index: 900;
   padding: 12px;
   margin: 0;
-  border-radius: 8px;
+  border-radius: 14px;
   color: #785018;
   background: #fff7e6;
   border: 1px solid #e7c890;
   font-size: 0.8rem;
 }
 
-.caption {
-  position: absolute;
-  bottom: 25px;
-  right: 12px;
-  z-index: 400;
-  padding: 5px 9px;
-  margin: 0;
-  border-radius: 4px;
-  color: #4b5354;
-  background: #fffffff0;
-  font-size: 0.7rem;
-  pointer-events: none;
-}
-
 @media (max-width: 799px) {
-  .caption {
-    display: none;
+  .map :global(.maplibregl-ctrl-bottom-left) {
+    bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px));
+    left: 4px;
   }
 }
 

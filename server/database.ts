@@ -11,22 +11,64 @@ const SCRIPT =
 
 export type Stored = { revision: number; data: Dataset };
 
+const memoryStore = new Map<string, string>();
+let warnedMemoryFallback = false;
+
 function credentials(readOnly: boolean) {
   const url = process.env.KV_REST_API_URL;
   const token = readOnly
     ? (process.env.KV_REST_API_READ_ONLY_TOKEN ?? process.env.KV_REST_API_TOKEN)
     : process.env.KV_REST_API_TOKEN;
   if (!url || !token || !url.startsWith('https://')) {
-    throw new Error('Redis接続設定がありません');
+    return null;
   }
   return { url, token };
+}
+
+function memoryCommand<T>(args: (string | number)[]): T {
+  if (!warnedMemoryFallback) {
+    warnedMemoryFallback = true;
+    console.warn(
+      '[AI Studio] KV_REST_API_URL not set — using in-memory store seeded from bootstrap-spots.json',
+    );
+  }
+  const op = String(args[0] ?? '').toUpperCase();
+  if (op === 'GET') {
+    const key = String(args[1] ?? '');
+    return (memoryStore.get(key) ?? null) as T;
+  }
+  if (op === 'SET') {
+    const key = String(args[1] ?? '');
+    const value = String(args[2] ?? '');
+    const flag = String(args[3] ?? '').toUpperCase();
+    if (flag === 'NX' && memoryStore.has(key)) {
+      return null as T;
+    }
+    memoryStore.set(key, value);
+    return 'OK' as T;
+  }
+  if (op === 'EVAL') {
+    const key = String(args[3] ?? '');
+    const expected = String(args[4] ?? '');
+    const nextValue = String(args[5] ?? '');
+    if (memoryStore.get(key) === expected) {
+      memoryStore.set(key, nextValue);
+      return 1 as T;
+    }
+    return 0 as T;
+  }
+  throw new Error(`Unsupported memory Redis command: ${op}`);
 }
 
 async function command<T>(
   args: (string | number)[],
   readOnly = false,
 ): Promise<T> {
-  const { url, token } = credentials(readOnly);
+  const creds = credentials(readOnly);
+  if (!creds) {
+    return memoryCommand<T>(args);
+  }
+  const { url, token } = creds;
   const response = await fetch(url, {
     method: 'POST',
     headers: {

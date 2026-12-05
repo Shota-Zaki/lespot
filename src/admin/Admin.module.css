@@ -1,5 +1,6 @@
 .page {
   min-height: 100dvh;
+  padding-bottom: 40px;
   background: #f5f7f7;
   color: #20282b;
 }
@@ -17,7 +18,7 @@
 }
 .login {
   max-width: 470px;
-  margin: min(10vh, 70px) auto;
+  margin: min(8vh, 52px) auto 28px;
   padding: 28px;
   background: #fff;
   border: 1px solid #e2e7e8;
@@ -67,7 +68,7 @@
 }
 .columns {
   display: grid;
-  grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.45fr);
   gap: 22px;
   margin: 0 clamp(16px, 3vw, 36px);
 }
@@ -99,6 +100,10 @@
   color: #68777c;
   overflow-wrap: anywhere;
 }
+.spotRowMeta {
+  color: #08796f !important;
+  font-weight: 700;
+}
 .spotRow > div:last-child {
   display: flex;
   gap: 6px;
@@ -129,10 +134,139 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 13px;
 }
+.fieldset {
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid #d6e2e0;
+  border-radius: 10px;
+  background: #f9fbfb;
+}
+.fieldset legend {
+  padding: 0 6px;
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: #08796f;
+}
+.checkboxGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 4px;
+}
+.checkboxLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem !important;
+  font-weight: 650;
+  color: #20282b;
+  cursor: pointer;
+}
+.checkboxLabel input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #08796f;
+}
+.seatingCheckSection {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #d6e2e0;
+}
+.subLegend {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #516165;
+  margin-bottom: 4px;
+}
+.photoRows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.photoRow {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #dce6e4;
+  display: grid;
+  gap: 8px;
+}
+.photoRowTop {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.photoRoleLabel {
+  width: 130px;
+  flex: none;
+}
+.photoUrlLabel {
+  flex: 1;
+  min-width: 180px;
+}
+.removePhotoBtn {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #e0c5c5;
+  background: #fff6f6;
+  color: #8f3535;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.addPhotoBtn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px dashed #08796f;
+  background: #eef8f6;
+  color: #08796f;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
 .help {
   margin: 0;
   color: #647278;
   font-size: 0.76rem;
+}
+.telemetrySection {
+  margin: 24px clamp(16px, 3vw, 36px) 0;
+  padding: 20px 22px;
+  background: #ffffff;
+  border: 1px solid #e2e7e8;
+  border-radius: 10px;
+}
+.telemetryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.telemetryCard {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f7fbfa;
+  border: 1px solid #dce8e5;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.telemetryLabel {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #344447;
+}
+.telemetryCount {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #08796f;
+}
+.telemetryMeta {
+  font-size: 0.69rem;
+  color: #667579;
 }
 .status {
   max-width: 900px;

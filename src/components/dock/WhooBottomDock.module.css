@@ -1,0 +1,249 @@
+.centerDock {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(36, 51, 50, 0.08);
+  box-shadow:
+    0 6px 22px rgba(36, 51, 50, 0.16),
+    0 2px 6px rgba(36, 51, 50, 0.08);
+}
+
+.dockButton {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 84px;
+  height: 58px;
+  min-height: 58px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: #344447;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dockButton:hover {
+  background: #eaf4f2;
+  color: #08796f;
+}
+
+.dockButton:active {
+  transform: scale(0.96);
+}
+
+.dockButton:focus-visible {
+  outline: 2.5px solid #08796f;
+  outline-offset: 2px;
+}
+
+.active,
+.dockButton.active:hover {
+  background: #08796f;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(8, 121, 111, 0.28);
+}
+
+.iconWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chatUnreadDot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #08796f;
+  border: 2px solid #ffffff;
+}
+
+.active .chatUnreadDot {
+  background: #ffffff;
+  border-color: #08796f;
+}
+
+.countDot {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #08796f;
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 17px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border: 1.5px solid #ffffff;
+}
+
+.active .countDot {
+  background: #ffffff;
+  color: #08796f;
+  border-color: #08796f;
+}
+
+.label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.locateDock {
+  position: absolute;
+  right: 16px;
+  bottom: max(19px, calc(env(safe-area-inset-bottom) + 5px));
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.locateButton {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  min-height: 58px;
+  padding: 0;
+  border: 1px solid rgba(36, 51, 50, 0.08);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #344447;
+  box-shadow:
+    0 6px 22px rgba(36, 51, 50, 0.16),
+    0 2px 6px rgba(36, 51, 50, 0.08);
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.locateButton:hover {
+  background: #eaf4f2;
+  color: #08796f;
+  transform: translateY(-1px);
+}
+
+.locateButton:active {
+  transform: scale(0.95);
+}
+
+.locateButton:focus-visible {
+  outline: 2.5px solid #08796f;
+  outline-offset: 2px;
+}
+
+.locateActive,
+.locateButton.locateActive:hover {
+  background: #e5f3f1;
+  color: #08796f;
+  border-color: rgba(8, 121, 111, 0.28);
+}
+
+.locatePending {
+  color: #08796f;
+}
+
+.spinnerIcon {
+  animation: locateSpin 0.85s linear infinite;
+}
+
+@keyframes locateSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.geoMessage {
+  pointer-events: auto;
+  max-width: min(270px, 72vw);
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #6e593b;
+  font-size: 0.76rem;
+  font-weight: 500;
+  box-shadow: 0 4px 16px rgba(36, 51, 50, 0.16);
+}
+
+@media (max-width: 799px) {
+  .centerDock {
+    left: 12px;
+    transform: none;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: calc(100% - 90px);
+    gap: 4px;
+    padding: 5px;
+    border-radius: 18px;
+  }
+
+  .dockButton {
+    flex: 1;
+    min-width: 0;
+    height: 58px;
+    min-height: 58px;
+    padding: 6px 6px;
+    border-radius: 14px;
+  }
+
+  .locateDock {
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .locateButton {
+    width: 68px;
+    height: 68px;
+    min-height: 68px;
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 440px) {
+  .centerDock {
+    width: calc(100% - 86px);
+  }
+
+  .locateButton {
+    width: 58px;
+    height: 68px;
+    min-height: 68px;
+    border-radius: 18px;
+  }
+}

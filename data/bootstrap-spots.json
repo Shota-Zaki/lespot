@@ -11,11 +11,14 @@
       "cost": "free",
       "conditions": "一般の入園は無料。園内の有料施設・店舗・駐車場は別料金です。通常は終日入園可能ですが、行事や工事による規制と現地表示を優先してください。座席の位置・空席は未確認です。",
       "facilities": [],
+      "amenities": {
+        "indoor": false
+      },
       "sourceUrl": "https://www.nagoya-info.jp/spot/detail/109/",
       "sourceLabel": "名古屋観光コンベンションビューロー：鶴舞公園",
       "rights": "公式案内の事実を独自に要約（写真・本文転載なし）。座標は愛知県「景観資源・名古屋市」フィーチャ2を丸めて利用。このデータは同資料を改変して利用しています。愛知県、CC BY 2.1 JP（https://creativecommons.org/licenses/by/2.1/jp/）。原資料：https://maps.pref.aichi.jp/map/files/opendata/c200538/c200538.csv",
       "verifiedAt": "2026-10-21",
-      "validUntil": "2026-11-21",
+      "validUntil": "2027-03-31",
       "published": true,
       "fixture": false
     },
@@ -28,14 +31,16 @@
       "address": "名古屋市西区則武新町3-1-36",
       "cost": "free",
       "conditions": "入園無料。クラフトセンター入館や飲食店の利用は別料金です。持参の飲食物は噴水ひろば・せせらぎ周辺の椅子やベンチで、譲り合って利用してください。食べ歩き・芝生上での飲食は禁止。ゴミは持ち帰り、園内禁煙。開園状況は公式案内をご確認ください。",
-      "facilities": [
-        "噴水ひろば・せせらぎ周辺に椅子・ベンチ（空席は未確認）"
-      ],
+      "facilities": ["噴水ひろば・せせらぎ周辺に椅子・ベンチ（空席は未確認）"],
+      "amenities": {
+        "indoor": false,
+        "seatingTypes": ["bench", "chair"]
+      },
       "sourceUrl": "https://www.noritake.co.jp/mori/others/faq/",
       "sourceLabel": "ノリタケの森：よくあるご質問",
       "rights": "公式FAQの事実を独自に要約（写真・本文転載なし）。座標は愛知県「景観資源・名古屋市」フィーチャ13を丸めて利用。このデータは同資料を改変して利用しています。愛知県、CC BY 2.1 JP（https://creativecommons.org/licenses/by/2.1/jp/）。原資料：https://maps.pref.aichi.jp/map/files/opendata/c200538/c200538.csv",
       "verifiedAt": "2026-10-21",
-      "validUntil": "2026-11-21",
+      "validUntil": "2027-03-31",
       "published": true,
       "fixture": false
     },
@@ -48,14 +53,16 @@
       "address": "名古屋市中区栄二丁目1701（白川公園・科学館南側）",
       "cost": "unknown",
       "conditions": "OpenStreetMapでベンチとして記録された地点です。白川公園は名古屋市の案内で公園・緑地として掲載されています。個別ベンチの現在の設置状況、利用制限、空席は未確認です。現地表示を優先してください。",
-      "facilities": [
-        "ベンチ（地図上の記録。現在の状態・空席は未確認）"
-      ],
+      "facilities": ["ベンチ（地図上の記録。現在の状態・空席は未確認）"],
+      "amenities": {
+        "indoor": false,
+        "seatingTypes": ["bench"]
+      },
       "sourceUrl": "https://www.openstreetmap.org/node/6344772944",
       "sourceLabel": "OpenStreetMap：ベンチ地点（node 6344772944）",
       "rights": "位置とベンチタグはOpenStreetMap contributorsのnode 6344772944を出典として利用（ODbL、© OpenStreetMap contributors：https://www.openstreetmap.org/copyright）。所在地は名古屋市公式バリアフリー施設検索を参照：https://www.kaigo-wel.city.nagoya.jp/view/wel/barrierfree/424/。公園の一般利用原則：https://www.city.nagoya.jp/kurashi/douro/1015622/1015676/1015689/1015693.html。Googleの写真・口コミ・施設データは転載・保存していません。",
       "verifiedAt": "2026-10-26",
-      "validUntil": "2026-11-09",
+      "validUntil": "2027-03-31",
       "published": true,
       "fixture": false
     },
@@ -68,14 +75,16 @@
       "address": "名古屋市中区錦一丁目12（下園公園内）",
       "cost": "unknown",
       "conditions": "OpenStreetMapでベンチとして記録された地点（node 925634396）です。名古屋市の都市公園一覧に公園名・所在地を確認しています。ベンチ個体の現在の設置状況、利用制限、料金、空席は未確認です。現地表示を優先してください。",
-      "facilities": [
-        "ベンチ（地図上の記録。現在の状態・空席は未確認）"
-      ],
+      "facilities": ["ベンチ（地図上の記録。現在の状態・空席は未確認）"],
+      "amenities": {
+        "indoor": false,
+        "seatingTypes": ["bench"]
+      },
       "sourceUrl": "https://www.openstreetmap.org/node/925634396",
       "sourceLabel": "OpenStreetMap：ベンチ地点（node 925634396）",
       "rights": "位置とベンチタグはOpenStreetMap contributorsのnode 925634396を出典として利用（ODbL、© OpenStreetMap contributors：https://www.openstreetmap.org/copyright）。公園名・所在地は名古屋市都市公園一覧：https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html。公園の一般利用原則は名古屋市公園利用Q&A：https://www.city.nagoya.jp/kurashi/douro/1014853/1014872/1014876.html。Googleの写真・口コミ・施設データは転載・保存していません。",
       "verifiedAt": "2026-10-27",
-      "validUntil": "2026-11-10",
+      "validUntil": "2027-03-31",
       "published": true,
       "fixture": false
     },
@@ -88,14 +97,16 @@
       "address": "名古屋市中区錦一丁目12（下園公園内）",
       "cost": "unknown",
       "conditions": "OpenStreetMapでベンチとして記録された地点（node 925634408）です。名古屋市の都市公園一覧に公園名・所在地を確認しています。ベンチ個体の現在の設置状況、利用制限、料金、空席は未確認です。現地表示を優先してください。",
-      "facilities": [
-        "ベンチ（地図上の記録。現在の状態・空席は未確認）"
-      ],
+      "facilities": ["ベンチ（地図上の記録。現在の状態・空席は未確認）"],
+      "amenities": {
+        "indoor": false,
+        "seatingTypes": ["bench"]
+      },
       "sourceUrl": "https://www.openstreetmap.org/node/925634408",
       "sourceLabel": "OpenStreetMap：ベンチ地点（node 925634408）",
       "rights": "位置とベンチタグはOpenStreetMap contributorsのnode 925634408を出典として利用（ODbL、© OpenStreetMap contributors：https://www.openstreetmap.org/copyright）。公園名・所在地は名古屋市都市公園一覧：https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html。公園の一般利用原則は名古屋市公園利用Q&A：https://www.city.nagoya.jp/kurashi/douro/1014853/1014872/1014876.html。Googleの写真・口コミ・施設データは転載・保存していません。",
       "verifiedAt": "2026-10-27",
-      "validUntil": "2026-11-10",
+      "validUntil": "2027-03-31",
       "published": true,
       "fixture": false
     },
@@ -108,14 +119,16 @@
       "address": "名古屋市中区錦一丁目12（下園公園内）",
       "cost": "unknown",
       "conditions": "OpenStreetMapでベンチとして記録された地点（node 925634510）です。名古屋市の都市公園一覧に公園名・所在地を確認しています。ベンチ個体の現在の設置状況、利用制限、料金、空席は未確認です。現地表示を優先してください。",
-      "facilities": [
-        "ベンチ（地図上の記録。現在の状態・空席は未確認）"
-      ],
+      "facilities": ["ベンチ（地図上の記録。現在の状態・空席は未確認）"],
+      "amenities": {
+        "indoor": false,
+        "seatingTypes": ["bench"]
+      },
       "sourceUrl": "https://www.openstreetmap.org/node/925634510",
       "sourceLabel": "OpenStreetMap：ベンチ地点（node 925634510）",
       "rights": "位置とベンチタグはOpenStreetMap contributorsのnode 925634510を出典として利用（ODbL、© OpenStreetMap contributors：https://www.openstreetmap.org/copyright）。公園名・所在地は名古屋市都市公園一覧：https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html。公園の一般利用原則は名古屋市公園利用Q&A：https://www.city.nagoya.jp/kurashi/douro/1014853/1014872/1014876.html。Googleの写真・口コミ・施設データは転載・保存していません。",
       "verifiedAt": "2026-10-27",
-      "validUntil": "2026-11-10",
+      "validUntil": "2027-03-31",
       "published": true,
       "fixture": false
     },
@@ -128,14 +141,16 @@
       "address": "名古屋市中区大須一丁目30（西大須公園内）",
       "cost": "unknown",
       "conditions": "OpenStreetMapでベンチとして記録された地点（node 2536280378）です。名古屋市の都市公園一覧に公園名・所在地を確認しています。ベンチ個体の現在の設置状況、利用制限、料金、空席は未確認です。現地表示を優先してください。",
-      "facilities": [
-        "ベンチ（地図上の記録。現在の状態・空席は未確認）"
-      ],
+      "facilities": ["ベンチ（地図上の記録。現在の状態・空席は未確認）"],
+      "amenities": {
+        "indoor": false,
+        "seatingTypes": ["bench"]
+      },
       "sourceUrl": "https://www.openstreetmap.org/node/2536280378",
       "sourceLabel": "OpenStreetMap：ベンチ地点（node 2536280378）",
       "rights": "位置とベンチタグはOpenStreetMap contributorsのnode 2536280378を出典として利用（ODbL、© OpenStreetMap contributors：https://www.openstreetmap.org/copyright）。公園名・所在地は名古屋市都市公園一覧：https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html。公園の一般利用原則は名古屋市公園利用Q&A：https://www.city.nagoya.jp/kurashi/douro/1014853/1014872/1014876.html。Googleの写真・口コミ・施設データは転載・保存していません。",
       "verifiedAt": "2026-10-27",
-      "validUntil": "2026-11-10",
+      "validUntil": "2027-03-31",
       "published": true,
       "fixture": false
     },
