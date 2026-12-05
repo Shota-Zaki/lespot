@@ -56,6 +56,6 @@ unset LESPOT_ADMIN_TOKEN
 
 ### 登録後の確認
 
-- `https://lespot-lac.vercel.app/api/spots` が25件以上になっていること。
+- `https://lespot.zakkolab.com/api/spots` が25件以上になっていること（2026-12-05のCloudflare公開で25件を確認済み。旧サイト `https://lespot-lac.vercel.app/` は2件のまま）。
 - 地図で名駅・伏見・栄・大須・鶴舞周辺にベンチのピンが出ること。
 - 次回の再確認期限は 2027-01-04。

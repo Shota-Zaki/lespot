@@ -5,6 +5,12 @@
   "name": "lespot",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // 公開URL（2026-12-05 オーナー決定）。zakkolab.com のDNSはCloudflareにあるので、
+  // デプロイ時にCloudflareがDNSレコードと証明書を用意する。
+  "routes": [{ "pattern": "lespot.zakkolab.com", "custom_domain": true }],
+  // 公開URLを1つにするため、workers.dev とプレビュー用のURLは出さない。
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist/",
     "binding": "ASSETS",

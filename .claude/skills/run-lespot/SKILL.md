@@ -77,8 +77,8 @@ node .claude/skills/run-lespot/driver.mjs --url=http://127.0.0.1:3001 detail
 ## テスト
 
 ```bash
-npm run check     # typecheck・lint・prettier・vitest（69件）・build。約20秒。PR前に必須
-# E2E（既存のずれで現状 6/9 失敗。下の注意を参照）
+npm run check     # typecheck・lint・prettier・vitest・build。約20秒。PR前に必須
+# E2E（2026-12-05に現行UIへ合わせた。21件）
 E2E_BASE_URL=http://127.0.0.1:3001 E2E_CHROMIUM_PATH=/opt/pw-browsers/chromium \
   npx playwright test --trace off --reporter=line
 ```
@@ -111,10 +111,9 @@ pkill -f "tsx server.ts"
 - 一覧の件数バッジ（24）はAPIの件数（25）と一致しない。初期の検索半径が3km（`src/lib/config.ts`）で、栄から約6kmの新瑞橋駅が外れるため。管理画面は全25件。
 - リポジトリの `@playwright/test` 1.64.1 用ブラウザはコンテナに無い。driver と E2E は
   `/opt/pw-browsers/chromium` を指定して動かす（`npx playwright install` はしない）。
-- `npm run test:e2e` を引数なしで実行すると、`playwright.config.ts` の webServer が
-  `vite preview`（ポート3000で起動）を待ち、URL 4173 と合わずに止まる。`E2E_BASE_URL` で起動済みサーバーを指す。
-- E2E は現状 6/9 が失敗（axeのアクセシビリティ違反、`published.spec.ts` のタイムアウト）。新UIと
-  テストがずれている既存の問題で、環境のせいではない。
+- `npm run test:e2e` を引数なしで実行すると、`playwright.config.ts` の webServer がビルド済みの `dist/` を
+  `vite preview`（ポート4173）で配信する。先に `npm run build` が必要。起動済みのサーバーを使うなら `E2E_BASE_URL` を指定する。
+- E2E は `/api/spots` などの応答を差し替えて動かす（`vite preview` にはAPIが無い）。ログイン後の操作はE2Eに無く、単体テスト（`tests/user-features.test.tsx`）で確かめている。
 - driver.mjs は `npm run check` の ESLint／Prettier の対象。編集したら `npx prettier --write .claude/skills/run-lespot/` を実行する
   （先頭の `/* global process, Buffer, console */` は ESLint の no-undef 対策なので消さない）。
 

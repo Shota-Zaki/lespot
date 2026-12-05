@@ -16,9 +16,10 @@ describe('published dataset', () => {
       expect(spot.sourceUrl).toMatch(/^https:\/\//);
       expect(spot.rights.length).toBeGreaterThan(0);
       // Snapshot check: every record was within its recheck window when it was
-      // staged (2026-11-14). Short validUntil windows are intentional; expired
-      // records are shown with a stale warning in the UI, not hidden.
-      expect(isFresh(spot, '2026-11-14')).toBe(true);
+      // staged (2026-12-05, same content as data/spots/). Short validUntil windows
+      // are intentional; expired records are shown with a stale warning in the UI,
+      // not hidden.
+      expect(isFresh(spot, '2026-12-05')).toBe(true);
     }
   });
 
@@ -27,7 +28,7 @@ describe('published dataset', () => {
       data.spots,
       areas[0],
       defaultFilters,
-      '2026-11-28',
+      '2026-12-05',
     );
     expect(result.map(({ spot }) => spot.id)).toEqual([
       'osm-bench-5291422940',
@@ -49,8 +50,8 @@ describe('published dataset', () => {
       'osm-bench-6398525641',
       'tsuruma-park',
       'osm-bench-10031292808',
-      'osm-bench-3029248602',
       'nagoya-subway-station-support-bench',
+      'osm-bench-3029248602',
       'meijo-koen-station-support-bench',
       'noritake-garden',
       'osm-bench-12898367449',
@@ -60,7 +61,7 @@ describe('published dataset', () => {
       data.spots,
       areas[0],
       { ...defaultFilters, seatingType: 'chair' },
-      '2026-11-28',
+      '2026-12-05',
     );
     expect(chairSpots.map(({ spot }) => spot.id)).toEqual(['noritake-garden']);
   });

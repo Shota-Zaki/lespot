@@ -85,6 +85,10 @@
   border: 1.5px solid #ffffff;
 }
 
+.countDot::after {
+  content: attr(data-count);
+}
+
 .active .countDot {
   background: #ffffff;
   color: #08796f;
