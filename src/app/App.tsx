@@ -40,7 +40,13 @@ import {
 } from '../components/dock/WhooBottomDock';
 import { FakeDoorSheet } from '../components/sheets/FakeDoorSheet';
 import { AccountSheet } from '../components/sheets/AccountSheet';
-import { loadAuthState, type AuthState } from '../lib/authClient';
+import { SavedSheet } from '../components/sheets/SavedSheet';
+import { useFavorites } from '../hooks/useFavorites';
+import {
+  hasSignInHint,
+  loadAuthState,
+  type AuthState,
+} from '../lib/authClient';
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
@@ -50,11 +56,6 @@ interface FakeDoorModalState {
   eventId: TelemetryEventId;
   targetName?: string;
 }
-
-const DOCK_TAB_TO_TELEMETRY: Record<DockTab, TelemetryEventId> = {
-  post: 'fake_door_dock_post',
-  saved: 'fake_door_dock_saved',
-};
 
 export default function App() {
   const data = useSpots();
@@ -82,11 +83,29 @@ export default function App() {
     loadTelemetryStore(),
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [account, setAccount] = useState<AuthState | null>(null);
+  // ログイン状態。null は「まだ確かめていない」。
+  // ログインしたことがある端末だけ起動時に確かめ、それ以外はアカウント画面を開いたときに確かめる。
+  const [auth, setAuth] = useState<AuthState | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const signedIn = auth?.status === 'signedIn';
+  const favorites = useFavorites(signedIn);
+
+  useEffect(() => {
+    if (!hasSignInHint()) return;
+    let cancelled = false;
+    void loadAuthState().then((state) => {
+      if (!cancelled) setAuth(state);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function openAccount(): void {
-    setAccount({ status: 'loading' });
-    void loadAuthState().then(setAccount);
+    setAccountOpen(true);
+    setAuth({ status: 'loading' });
+    void loadAuthState().then(setAuth);
   }
 
   const geo = useGeolocation((point, meta) => {
@@ -301,9 +320,23 @@ export default function App() {
       closeFakeDoor();
       return;
     }
+    if (tab === 'saved') {
+      closeFakeDoor();
+      setActiveDockTab('saved');
+      setSavedOpen(true);
+      return;
+    }
     setActiveDockTab(tab);
-    const eventId = DOCK_TAB_TO_TELEMETRY[tab];
-    openFakeDoor(eventId);
+    openFakeDoor('fake_door_dock_post');
+  }
+  function closeSaved(): void {
+    setSavedOpen(false);
+    setActiveDockTab(null);
+  }
+  function toggleFavorite(spotId: string): void {
+    void favorites.toggle(spotId).then((error) => {
+      if (error) showToast(error);
+    });
   }
   function handleLocateReturn(): void {
     if (userLocation) {
@@ -454,7 +487,7 @@ export default function App() {
       <WhooBottomDock
         activeTab={activeDockTab}
         onSelectTab={handleDockTab}
-        savedCount={0}
+        savedCount={favorites.ids.length}
         onLocate={handleLocateReturn}
         geoPending={geo.pending}
         geoActive={hasUserLocation}
@@ -601,11 +634,10 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() =>
-                openFakeDoor('fake_door_place_save', selectedResult.spot.name)
-              }
+              aria-pressed={favorites.has(selectedResult.spot.id)}
+              onClick={() => toggleFavorite(selectedResult.spot.id)}
             >
-              保存
+              {favorites.has(selectedResult.spot.id) ? '保存済み' : '保存'}
             </button>
             <button type="button" onClick={openSelectedInList}>
               一覧で詳細を見る
@@ -635,6 +667,8 @@ export default function App() {
                 today={today}
                 onOpenFakeDoor={openFakeDoor}
                 onLineAction={handleLineAction}
+                signedIn={signedIn}
+                onRequestLogin={openAccount}
               />
             </div>
           )}
@@ -778,6 +812,8 @@ export default function App() {
               </details>
 
               <div className={styles.operatorLinks}>
+                <a href="/terms.html">利用規約</a>
+                <a href="/privacy.html">プライバシーポリシー</a>
                 <a href="/admin.html">運営者向け管理</a>
               </div>
             </section>
@@ -785,11 +821,26 @@ export default function App() {
         </aside>
       )}
 
-      {account && (
+      {accountOpen && auth && (
         <AccountSheet
-          state={account}
-          onClose={() => setAccount(null)}
+          state={auth}
+          onClose={() => setAccountOpen(false)}
           onSignedOut={openAccount}
+        />
+      )}
+
+      {savedOpen && (
+        <SavedSheet
+          spots={data.spots}
+          savedIds={favorites.ids}
+          signedIn={signedIn}
+          onSelect={(spotId) => {
+            const spot = data.spots.find((item) => item.id === spotId);
+            closeSaved();
+            if (spot) chooseSuggestion(spot);
+          }}
+          onRemove={toggleFavorite}
+          onClose={closeSaved}
         />
       )}
 

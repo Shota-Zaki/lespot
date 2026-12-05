@@ -16,6 +16,27 @@ export type AuthState =
 
 const NO_PROVIDERS: AuthProviders = { google: false, line: false };
 
+// ログインしたことがある端末だけ、起動時にログイン状態を確かめる。
+// ログインしていない人の閲覧では /api/auth を呼ばず、D1 の読み込みを増やさない。
+const HINT_KEY = 'lespot.signedInHint';
+
+export function hasSignInHint(): boolean {
+  try {
+    return window.localStorage.getItem(HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setSignInHint(on: boolean): void {
+  try {
+    if (on) window.localStorage.setItem(HINT_KEY, '1');
+    else window.localStorage.removeItem(HINT_KEY);
+  } catch {
+    // 保存できない端末では、アカウント画面を開いたときだけ確かめる
+  }
+}
+
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, {
     credentials: 'same-origin',
@@ -32,6 +53,14 @@ function parseProviders(value: unknown): AuthProviders {
 }
 
 export async function loadAuthState(): Promise<AuthState> {
+  const state = await readAuthState();
+  // 通信の失敗（unavailable）では目印を残し、次回の起動でもう一度確かめる
+  if (state.status === 'signedIn') setSignInHint(true);
+  else if (state.status === 'signedOut') setSignInHint(false);
+  return state;
+}
+
+async function readAuthState(): Promise<AuthState> {
   try {
     const providers = parseProviders(await getJson('/api/auth-providers'));
     if (!providers.google && !providers.line) return { status: 'unavailable' };
@@ -69,6 +98,8 @@ export async function startSignIn(provider: AuthProvider): Promise<void> {
   const url = new URL(body.url);
   if (url.protocol !== 'https:')
     throw new Error('ログインを開始できませんでした');
+  // ログインから戻ってきたときに、ログイン状態を確かめられるようにする
+  setSignInHint(true);
   window.location.assign(url.toString());
 }
 

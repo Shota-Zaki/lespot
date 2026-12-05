@@ -10,6 +10,7 @@ import {
 import type { TelemetryEventId } from '../../lib/telemetry';
 import { isFresh } from '../../lib/validation';
 import { KeyBadges } from './KeyBadges';
+import { ReviewSection } from './ReviewSection';
 import { SpotActions } from './SpotActions';
 import { SpotPhotoGallery } from './SpotPhotoGallery';
 import styles from './SpotCard.module.css';
@@ -26,6 +27,8 @@ export function SpotCard({
   nearest = false,
   onOpenFakeDoor,
   onLineAction,
+  signedIn = false,
+  onRequestLogin,
 }: {
   result: SearchResult;
   index: number;
@@ -39,6 +42,9 @@ export function SpotCard({
   nearest?: boolean;
   onOpenFakeDoor?: (eventId: TelemetryEventId, spotName: string) => void;
   onLineAction?: () => void;
+  /** 口コミを書けるか（ログイン中か） */
+  signedIn?: boolean;
+  onRequestLogin?: () => void;
 }) {
   const { spot, fromUser } = result;
   const fresh = isFresh(spot, today);
@@ -183,7 +189,7 @@ export function SpotCard({
             <SpotActions spot={spot} />
           </div>
 
-          {/* スポット詳細画面内のフェイクドア（需要計測付き近日公開枠） */}
+          {/* スポット詳細の評価（近日公開の仮ボタン）と口コミ */}
           {isDetail && (
             <div className={styles.fakeDoorSection}>
               <div className={styles.fakeDoorCard}>
@@ -211,38 +217,12 @@ export function SpotCard({
                 </div>
               </div>
 
-              <div className={styles.fakeDoorCard}>
-                <div className={styles.fakeDoorHeader}>
-                  <div>
-                    <span className={styles.fakeDoorTitle}>
-                      口コミ・最新メモ
-                    </span>
-                    <p className={styles.fakeDoorSub}>
-                      座り心地や混雑・目印のひとことメモ
-                    </p>
-                  </div>
-                  <div className={styles.fakeDoorBtnGroup}>
-                    <button
-                      type="button"
-                      className={styles.fakeDoorBtnSecondary}
-                      onClick={() =>
-                        onOpenFakeDoor?.('fake_door_review', spot.name)
-                      }
-                    >
-                      口コミを見る
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.fakeDoorBtn}
-                      onClick={() =>
-                        onOpenFakeDoor?.('fake_door_review', spot.name)
-                      }
-                    >
-                      口コミを書く
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <ReviewSection
+                key={spot.id}
+                spotId={spot.id}
+                signedIn={signedIn}
+                onRequestLogin={() => onRequestLogin?.()}
+              />
             </div>
           )}
 

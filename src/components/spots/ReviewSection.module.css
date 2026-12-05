@@ -1,0 +1,152 @@
+.section {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fbfa;
+  border: 1px solid #dfeae8;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.title {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: #20282b;
+}
+
+.sub,
+.note {
+  margin: 2px 0 0;
+  font-size: 0.71rem;
+  color: #627074;
+}
+
+.note {
+  margin-top: 8px;
+}
+
+.primary {
+  min-height: 33px;
+  padding: 5px 11px;
+  border: 1px solid #08796f;
+  border-radius: 9px;
+  background: #e5f3f1;
+  color: #08796f;
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.primary:hover {
+  background: #d2ebe7;
+}
+
+.primary:disabled {
+  opacity: 0.55;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e6eeec;
+}
+
+.body {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: #20282b;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.69rem;
+  color: #627074;
+}
+
+.link {
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: #4a5a5e;
+  font-size: 0.69rem;
+  text-decoration: underline;
+}
+
+.link:disabled {
+  opacity: 0.55;
+}
+
+.loginRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.form {
+  margin-top: 10px;
+}
+
+.label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #20282b;
+}
+
+.textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cfdcd9;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #20282b;
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.formFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.counter {
+  font-size: 0.69rem;
+  color: #627074;
+}
+
+.error {
+  margin: 8px 0 0;
+  color: #b3261e;
+  font-size: 0.76rem;
+}
