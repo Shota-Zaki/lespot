@@ -1,39 +1,51 @@
 # Gemini・AI共同作業ガイド
 
-このファイルはGemini CLIなどの協働AI向けの入口です。共通ルールの正本は[AGENTS.md](AGENTS.md)です。両者の内容が食い違う場合はAGENTS.mdを優先してください。
+このファイルはGemini CLIなどの協働AI向けの入口です。共通ルールの正本は[AGENTS.md](AGENTS.md)、共同開発の手順の正本は[CONTRIBUTING.md](CONTRIBUTING.md)です。下の読み込み指定で両方を読みます。内容が食い違う場合はAGENTS.mdとCONTRIBUTING.mdを優先してください。
+
+@./AGENTS.md
+@./CONTRIBUTING.md
+
+## Geminiが必ず守ること
+
+- GeminiはrikNoda2525の作業を担当する。**作業ブランチは`noda`だけ**を使い、新しいブランチを作らない。`suzaki`や`main`にはpushしない。
+- 作業を始める前に必ず次を実行し、最新のmainを取り込んでから編集する。
+
+  ```sh
+  git fetch origin
+  git switch noda
+  git merge origin/main
+  ```
+
+- **GitHub画面の「Add files via upload」を使わない・使うよう勧めない。** 利用者にファイルを渡すときも「アップロードして置き換えて」と案内しない。変更はgitのCommitとして`noda`へpushし、`noda`→`main`のPull Requestを作る。
+- ファイルを丸ごと書き直さない。最新のファイルを読み、必要な部分だけ変更する。チャット履歴や手元に残る古いファイルを正としない。
+- 他の人の変更・データ（特に`data/`のスポット）を削除しない。削除が必要なら理由をPRに書き、`allow-removal`ラベルが必要と利用者に伝える。
+- コンフリクトが出たら両方の変更を残す。判断できなければ止めて利用者に聞く。
+- 1つのPRは1つの目的にする。整形だけの変更や別機能を混ぜない。
 
 ## 作業を始める順番
 
-1. `AGENTS.md`でRepository・Branch・データ保護・公開ルールを確認する。
-2. `AI_WORK_STATE.md`、`NEXT_WORK.md`、`TASKS.md`で最新の進捗と未完了事項を読む。
+1. `AGENTS.md`と`CONTRIBUTING.md`でブランチ・PR・データ保護・公開ルールを確認する。
+2. `AI_WORK_STATE.md`、`NEXT_WORK.md`、`TASKS.md`、`docs/worklog/`で最新の進捗と未完了事項を読む。
 3. UI・操作の正本である`design.md`と[docs一覧](docs/README.md)を確認し、担当範囲の設計書・コード・テストを読む。
-4. 最新のmain SHAと作業中の差分を確認してから、担当Work Unitの変更範囲を決める。
-
-## 協働の進め方
-
-- 同時に作業するAI同士で変更対象ファイルを分け、同じファイルの同時編集を避ける。
-- 作業が独立している場合は`gemini/<topic>`のような専用ブランチに変更をまとめ、Pull Requestでレビューする。mainへforce pushしない。
-- Work Unitを小さく保ち、コード・テスト・必要な設計書を同じ変更として提出する。無関係な整形や大規模な再構成を混ぜない。
-- 競合やmainの更新があれば最新状態を取得してから解決する。先行変更を黙って上書きしない。
+4. `origin/suzaki`と開いているPRが同じファイルを触っていないか確認してから、変更範囲を決める。
 
 ## LeSpot固有の注意
 
-- 本番施設データの唯一の正本はUpstash Redis。bootstrap JSONは空DBの初期投入専用で、既存DBへ自動反映されない。
+- 要件の正本は`docs/REQUIREMENTS.md`。本番施設データの正本は現行DB（Cloudflare D1への移行完了まではUpstash Redis）。bootstrap JSONは空DBの初期投入専用で、既存DBへ自動反映されない。
 - 公開施設データは出典、位置、利用条件、権利を確認し、未確認の料金・設備・営業時間・空席は断定しない。写真や口コミを収集・転載しない。
 - MapLibre GL JS＋OpenFreeMapを使用し、道路レイヤーだけを残す。APIキー・アカウント・課金は不要。地図APIや費用条件を変える場合は公式条件を再確認する。
 - GPSは利用者が明示的に許可した時だけ取得し、永続保存しない。秘密情報をチャット、URL、Repositoryに書かない。
-- 本番公開やRedis変更は、ユーザーが明確に依頼した範囲だけで行う。現在の設計・操作の正本は`design.md`と[docs一覧](docs/README.md)。
+- 本番公開やDB変更は、利用者が明確に依頼した範囲だけで行う。
 
 ## 検証と引継ぎ
 
-Node.js 24を使用し、通常は次を実行する。
+Node.js 24を使用し、PRの前に次を実行する。
 
 ```sh
 npm ci
 npm run check
-npm run test:e2e
 ```
 
-変更範囲と実行環境に応じて`npm run release:check`も実施する。未実施のテストは未実施と記録する。
+変更範囲に応じて`npm run test:e2e`や`npm run release:check`も実施する。未実施のテストは未実施（NOT_RUN）と記録する。
 
-作業後は`TASKS.md`、`NEXT_WORK.md`、`AI_WORK_STATE.md`に完了・未完了・次のWork Unit・検証結果を反映する。最終報告にはCommit/PRとテスト結果を含める。
+作業後は`docs/worklog/`に作業記録を新規ファイルで追加し、PR本文に変更内容とテスト結果を書く。

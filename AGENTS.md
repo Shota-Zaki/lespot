@@ -1,6 +1,6 @@
 # LeSpot Agent Rules
 
-対象：Shota-Zaki/lespot / main（2026-12-05時点で suzaking/lespot から移転済み）。既存のmain直接Commit運用を維持。他Repositoryのwork運用を持ち込まない。
+対象：Shota-Zaki/lespot（2026-12-05時点で suzaking/lespot から移転済み）。複数の人とAIで共同開発している。mainへの直接Commit・pushは禁止し、変更は人ごとの固定ブランチからPull Requestで入れる（下の「共同開発ルール」と[CONTRIBUTING.md](CONTRIBUTING.md)）。他Repositoryのwork運用を持ち込まない。
 
 ## 正本・開始手順
 
@@ -22,16 +22,27 @@ AGENTS → AI_WORK_STATE → NEXT_WORK → TASKSと対象設計を読む。開�
 - `npm run check` と本番ビルド対象のE2Eを実行。環境制約はBLOCKED/NOT_RUNとして記録し、成功と書かない。
 - 依存は安定版・互換性・ライセンスを確認しexact固定。秘密情報やimportsのCSVをCommitしない。
 
-## GitHub・引継ぎ
+## 共同開発ルール（2026-12-05、全員・全AI必須）
 
-読み取りはGitHub、書き込みは書き込み可能なGitHubプラグインを優先。head SHA確認 → tree/commit → expected_sha付きforce=falseのref更新 → 再取得検証。競合は取得し直して解消する。複数AIが同時作業する間は同一ファイルを並行編集しない。独立作業は`gemini/<topic>`など専用ブランチとPull Requestを使い、force pushしない。
+手順の正本は[CONTRIBUTING.md](CONTRIBUTING.md)。AIは作業前に必ず読み、次を守る。
+
+- 作業ブランチは人ごとに固定：ざき（Claude）は`suzaki`、rikNoda2525（Gemini）は`noda`。新しいブランチを毎回作らない。他人のブランチにpushしない。
+- 作業開始前とPR作成前に`git fetch origin`→自分のブランチで`git merge origin/main`。rebase・force push・履歴の書き換えをしない。
+- mainへ直接Commit・pushしない。自分のブランチ→mainのPull Requestだけで入れる。マージはオーナーが行う。
+- GitHub画面の「Add files via upload」や、古いコピーでのファイル丸ごと置き換えをしない。必ずgitで取得した最新ファイルを部分編集する。
+- 1PR1目的。無関係な整形・大量リネーム・別機能を混ぜない。
+- ファイル削除や`data/`のスポット件数減少は、PRに理由を書き`allow-removal`ラベルを付ける（CIが確認する）。
+- コンフリクト時は相手の変更を黙って消さない。どちらを残すか判断できなければ止めて人に聞く。
+- 相手のブランチやPRが触っているファイルを同時に編集しない（CONTRIBUTING.mdの「ぶつかりやすいファイル」）。
+- 作業記録はPRごとに`docs/worklog/`へ新規ファイルで残す。`TASKS.md`・`NEXT_WORK.md`・`AI_WORK_STATE.md`は自分の担当行・節だけ変更し、他人の記述を消さない。
+- PR前に`npm ci`と`npm run check`を実行し、結果をPRに書く。未実施はNOT_RUNと書く。
 
 公開、Repository公開化、Paid化、新サービス接続を無断で行わない。可逆な実装・テスト・文書更新は継続する。
 
 2026-10-24：ユーザーがVercelでの公開を指定（Vercel Hobby）。
 2026-12-05：広告掲載のため、Vercel Hobby（個人・非商用のみ）から Cloudflare の無料プランへ移行する方針に変更。公開意向を再質問しない。有料変更・不要な全Repositoryアクセスは追加しない。
 
-TASKS、NEXT_WORK、AI_WORK_STATEに検証済み範囲と未完了を残し、`/continue suzaking/lespot` で復元可能にする。
+検証済み範囲と未完了は`docs/worklog/`の作業記録と担当分のTASKS、NEXT_WORK、AI_WORK_STATEに残し、`/continue Shota-Zaki/lespot` で復元可能にする。
 
 ## UI設計の正本（2026-10-24更新）
 

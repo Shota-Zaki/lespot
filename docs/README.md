@@ -8,6 +8,9 @@
 - [NEXT_WORK.md](../NEXT_WORK.md)：次に行う作業と保留事項
 - [TASKS.md](../TASKS.md)：完了・未完了タスク
 - [AGENTS.md](../AGENTS.md)：Repository共通ルール
+- [CONTRIBUTING.md](../CONTRIBUTING.md)：共同開発の手順（ブランチ・PR・禁止事項）
+- [GITHUB_SETTINGS.md](GITHUB_SETTINGS.md)：オーナーが行うGitHub保護設定
+- [worklog/](worklog/README.md)：PRごとの作業記録
 - [GEMINI.md](../GEMINI.md)：GeminiなどのAI共同作業ガイド
 
 ## プロダクトとアーキテクチャ
