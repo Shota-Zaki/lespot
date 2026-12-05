@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { categories, costs } from '../../lib/config';
 import {
-  CROWD_LABELS,
-  type CrowdLevel,
   type SpotCategory,
   type SpotCost,
   type UserSpotPost,
@@ -22,15 +20,13 @@ export function PostSpotSheet({
     areaLabel: string;
     category: SpotCategory;
     cost: SpotCost;
-    crowd: CrowdLevel;
     memo: string;
   }) => string | null;
   onDeletePost: (id: string) => void;
 }) {
   const [spotName, setSpotName] = useState('');
-  const [category, setCategory] = useState<SpotCategory>('park');
+  const [category, setCategory] = useState<SpotCategory>('rest');
   const [cost, setCost] = useState<SpotCost>('unknown');
-  const [crowd, setCrowd] = useState<CrowdLevel>('quiet');
   const [memo, setMemo] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +37,6 @@ export function PostSpotSheet({
       areaLabel: areaName,
       category,
       cost,
-      crowd,
       memo,
     });
     if (err) {
@@ -104,20 +99,6 @@ export function PostSpotSheet({
         </div>
 
         <label>
-          いまの雰囲気
-          <select
-            value={crowd}
-            onChange={(e) => setCrowd(e.target.value as CrowdLevel)}
-          >
-            {Object.entries(CROWD_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
           ひとことメモ（必須）
           <textarea
             placeholder="例：日陰になっていて風通しが良く、座って一息つけました。"
@@ -154,9 +135,9 @@ export function PostSpotSheet({
                 <div>
                   <div className={styles.itemTitle}>{post.spotName}</div>
                   <div className={styles.itemMeta}>
-                    {categories[post.category]} · {costs[post.cost]} ·{' '}
-                    {CROWD_LABELS[post.crowd]} · {post.areaLabel} ·{' '}
-                    {post.createdAt}
+                    {/* 旧カテゴリで端末に保存された投稿は「ベンチ・休憩スペース」として表示する */}
+                    {categories[post.category] ?? categories.rest} ·{' '}
+                    {costs[post.cost]} · {post.areaLabel} · {post.createdAt}
                   </div>
                 </div>
                 <button

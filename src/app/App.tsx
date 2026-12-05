@@ -161,8 +161,8 @@ export default function App() {
     (filters.acLevels?.length ?? 0) > 0 ||
     (filters.wifiLevels?.length ?? 0) > 0 ||
     (filters.powerLevels?.length ?? 0) > 0 ||
-    (filters.seatScales?.length ?? 0) > 0 ||
-    (filters.crowdLevels?.length ?? 0) > 0 ||
+    (filters.seatCapacities?.length ?? 0) > 0 ||
+    (filters.smokingAreas?.length ?? 0) > 0 ||
     (filters.stayDurations?.length ?? 0) > 0;
   const walking = selectedResult
     ? mapLinks(selectedResult.spot).find((link) =>

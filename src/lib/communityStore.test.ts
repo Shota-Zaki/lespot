@@ -53,9 +53,8 @@ test('createUserSpotPost validates required spotName and memo', () => {
   const noName = createUserSpotPost({
     spotName: ' ',
     areaLabel: '栄',
-    category: 'park',
+    category: 'rest',
     cost: 'unknown',
-    crowd: 'quiet',
     memo: '静か',
   });
   assert.equal(noName.ok, false);
@@ -63,9 +62,8 @@ test('createUserSpotPost validates required spotName and memo', () => {
   const noMemo = createUserSpotPost({
     spotName: 'テストベンチ',
     areaLabel: '栄',
-    category: 'park',
+    category: 'rest',
     cost: 'unknown',
-    crowd: 'quiet',
     memo: '',
   });
   assert.equal(noMemo.ok, false);
@@ -73,9 +71,8 @@ test('createUserSpotPost validates required spotName and memo', () => {
   const valid = createUserSpotPost({
     spotName: '久屋大通北ベンチ',
     areaLabel: '栄',
-    category: 'park',
+    category: 'rest',
     cost: 'free',
-    crowd: 'quiet',
     memo: '日陰で座りやすいです',
     now: new Date(2026, 10, 24, 9, 30),
   });

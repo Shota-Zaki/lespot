@@ -3,7 +3,7 @@ import type { Spot } from '../src/lib/validation';
 export const spot = {
   id: 'fixture-a',
   name: '架空テスト用の休憩場所A',
-  category: 'park',
+  category: 'rest',
   lat: 35.1709,
   lon: 136.9084,
   address: 'テスト用の場所',
@@ -28,7 +28,7 @@ export const spots: Spot[] = [
     cost: 'paid',
     lat: 35.172,
     accessNote: '栄駅サカエチカ徒歩2分',
-    seatScale: 'normal',
+    seatCapacity: '6-10',
     seatDetail: '約8席（テーブル4卓）',
   },
   {
