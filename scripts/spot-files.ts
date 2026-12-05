@@ -18,6 +18,30 @@ export const SPOTS_DIR = 'data/spots';
 /** これより近い同じカテゴリのスポットは、二重登録の疑いとして知らせる */
 const DUPLICATE_METERS = 10;
 
+/** 確認期限は確認日からこの日数まで（今の運用は30日。docs/ADDING_SPOTS.md） */
+const MAX_VALID_DAYS = 31;
+
+/** 手順書の例をそのまま写したときに残る文字 */
+const PLACEHOLDER = /〇〇|○○|example/i;
+
+/** Google の地図・検索は出典にできない（AGENTS.md） */
+function isGoogleSource(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return (
+      /(^|\.)google\.[a-z.]+$/.test(host) ||
+      /(^|\.)goo\.gl$/.test(host) ||
+      /(^|\.)googleusercontent\.com$/.test(host)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
 export interface SpotFilesResult {
   spots: Spot[];
   /** 直さないと登録できない問題。「ファイル名: 内容」の形 */
@@ -62,6 +86,30 @@ export function readSpotFiles(
       errors.push(
         `${file}: verifiedAt（確認日）が未来の日付です: ${spot.verifiedAt}`,
       );
+    if (spot.fixture)
+      errors.push(
+        `${file}: fixture は false にしてください（テスト用・架空のスポットは登録できません）`,
+      );
+    if (!spot.published)
+      errors.push(
+        `${file}: published は true にしてください（載せないスポットはファイルを作りません）`,
+      );
+    if (daysBetween(spot.verifiedAt, spot.validUntil) > MAX_VALID_DAYS)
+      errors.push(
+        `${file}: validUntil（確認期限）は verifiedAt（確認日）の30日後までにしてください: ${spot.verifiedAt} → ${spot.validUntil}`,
+      );
+    if (isGoogleSource(spot.sourceUrl))
+      errors.push(
+        `${file}: sourceUrl にGoogleのページは使えません。公式サイト・自治体の公開データ・OpenStreetMapなどを出典にしてください`,
+      );
+    if (
+      PLACEHOLDER.test(spot.name) ||
+      PLACEHOLDER.test(spot.address) ||
+      PLACEHOLDER.test(spot.sourceUrl)
+    )
+      errors.push(
+        `${file}: 手順書の例の文字（〇〇、example）が残っています。実際の名前・住所・出典に直してください`,
+      );
     if (spot.validUntil < today)
       warnings.push(
         `${file}: 確認期限（validUntil ${spot.validUntil}）が切れています。再確認が必要です`,
@@ -80,6 +128,18 @@ export function readSpotFiles(
           `${a.id}.json と ${b.id}.json: 同じカテゴリで約${meters.toFixed(1)}mしか離れていません。同じ場所の二重登録でないか確認してください`,
         );
     }
+  }
+
+  const bySource = new Map<string, string>();
+  for (const spot of spots) {
+    // OpenStreetMap の同じ地点を別のIDで二重に登録していないか
+    if (!spot.sourceUrl.startsWith('https://www.openstreetmap.org/')) continue;
+    const first = bySource.get(spot.sourceUrl);
+    if (first)
+      errors.push(
+        `${spot.id}.json: ${first}.json と同じOpenStreetMapの地点（${spot.sourceUrl}）です。二重登録になっています`,
+      );
+    else bySource.set(spot.sourceUrl, spot.id);
   }
 
   const whole = datasetSchema.safeParse({ schemaVersion: 1, spots });
