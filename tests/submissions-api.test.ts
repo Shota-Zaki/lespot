@@ -10,6 +10,7 @@ import {
   MAX_SUBMISSION_DELETES_PER_HOUR,
   MAX_SUBMISSION_TRIES_PER_HOUR,
   MAX_SUBMISSIONS_PER_HOUR,
+  OWN_LIST_LIMIT,
   PENDING_LIST_LIMIT,
   MAX_SUBMISSION_VOTES_PER_HOUR,
   clearSubmissionsCache,
@@ -329,6 +330,132 @@ describe('the pending list', () => {
     const forOthers = await pendingFor('u4');
     expect(forOthers.some((s) => s.id === shown.id)).toBe(false);
     expect(forOthers.some((s) => s.id === hidden.id)).toBe(false);
+  });
+
+  it('mixes the own pending and hidden posts newest first, before the own public ones', async () => {
+    /** u1 の投稿を、分 minute の日時で入れて status にする */
+    async function own(minute: number, status: string): Promise<string> {
+      const created = await createSubmission(
+        env.DB,
+        { id: 'u1', name: 'u1さん' },
+        { ...VALID, category: 'rest', cost: 'unknown' },
+        new Date(Date.UTC(2026, 11, 1, 0, minute)),
+      );
+      await env.DB.prepare('UPDATE submissions SET status = ? WHERE id = ?')
+        .bind(status, created!.id)
+        .run();
+      return created!.id;
+    }
+    const hiddenOld = await own(0, 'hidden');
+    const pendingOld = await own(1, 'pending');
+    const hiddenNew = await own(2, 'hidden');
+    const pendingNew = await own(3, 'pending');
+    // 公開中は、確認待ち・非公開より新しくても後に並ぶ
+    const shownNewest = await own(4, 'published');
+
+    expect((await pendingFor('u1')).map((s) => s.id)).toEqual([
+      pendingNew,
+      hiddenNew,
+      pendingOld,
+      hiddenOld,
+      shownNewest,
+    ]);
+  });
+
+  it('returns at most OWN_LIST_LIMIT own pending and hidden posts, newest first', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < OWN_LIST_LIMIT + 2; i++) {
+      const created = await createSubmission(
+        env.DB,
+        { id: 'u1', name: 'u1さん' },
+        { ...VALID, category: 'rest', cost: 'unknown' },
+        new Date(Date.UTC(2026, 11, 1, 0, i)),
+      );
+      // 確認待ちの上限に当たらないよう、最後の2件以外は非公開にする
+      if (i < OWN_LIST_LIMIT)
+        await env.DB.prepare(
+          "UPDATE submissions SET status = 'hidden' WHERE id = ?",
+        )
+          .bind(created!.id)
+          .run();
+      ids.push(created!.id);
+    }
+    const listed = await pendingFor('u1');
+    expect(listed.map((s) => s.id)).toEqual(
+      ids.reverse().slice(0, OWN_LIST_LIMIT),
+    );
+    expect(listed.slice(0, 2).every((s) => s.status === 'pending')).toBe(true);
+  });
+
+  it('caps each own group at OWN_LIST_LIMIT without repeating a post across states', async () => {
+    // 確認待ち・非公開・公開中を、時刻が入り混じるように入れる
+    // （確認待ちは上限の20件、確認待ち＋非公開と公開中はそれぞれ50件を超える）
+    const byStatus: Record<string, string[]> = {
+      pending: [],
+      hidden: [],
+      published: [],
+    };
+    const order: { id: string; status: string; minute: number }[] = [];
+    const plan: string[] = [];
+    let pendingPlanned = 0;
+    for (let i = 0; i < 125; i++) {
+      if (i % 5 === 0 && pendingPlanned < MAX_PENDING_PER_USER) {
+        pendingPlanned++;
+        plan.push('pending');
+      } else plan.push(i % 2 === 0 ? 'published' : 'hidden');
+    }
+    // 確認待ちの上限に当たらないよう、確認待ちは最後に入れる（日時は minute で決まる）
+    const entries = [...plan.entries()].sort(
+      ([, a], [, b]) => Number(a === 'pending') - Number(b === 'pending'),
+    );
+    for (const [minute, status] of entries) {
+      const created = await createSubmission(
+        env.DB,
+        { id: 'u1', name: 'u1さん' },
+        { ...VALID, category: 'rest', cost: 'unknown' },
+        new Date(Date.UTC(2026, 11, 1, 0, minute)),
+      );
+      expect(created).not.toBeNull();
+      if (status !== 'pending')
+        await env.DB.prepare('UPDATE submissions SET status = ? WHERE id = ?')
+          .bind(status, created!.id)
+          .run();
+      byStatus[status]!.push(created!.id);
+      order.push({ id: created!.id, status, minute });
+    }
+    expect(byStatus.pending!.length).toBeLessThanOrEqual(MAX_PENDING_PER_USER);
+    expect(byStatus.pending!.length + byStatus.hidden!.length).toBeGreaterThan(
+      OWN_LIST_LIMIT,
+    );
+    expect(byStatus.published!.length).toBeGreaterThan(OWN_LIST_LIMIT);
+    // ほかの人の確認待ちも1件ある
+    await createSubmission(
+      env.DB,
+      { id: 'u2', name: 'u2さん' },
+      { ...VALID, category: 'rest', cost: 'unknown' },
+      new Date(Date.UTC(2026, 11, 2)),
+    );
+
+    const listed = await pendingFor('u1');
+    const ids = listed.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const newest = (statuses: string[]) =>
+      order
+        .filter((o) => statuses.includes(o.status))
+        .sort((a, b) => b.minute - a.minute)
+        .slice(0, OWN_LIST_LIMIT)
+        .map((o) => o.id);
+    expect(ids.slice(0, OWN_LIST_LIMIT)).toEqual(newest(['pending', 'hidden']));
+    expect(ids.slice(OWN_LIST_LIMIT, OWN_LIST_LIMIT * 2)).toEqual(
+      newest(['published']),
+    );
+    expect(listed.slice(OWN_LIST_LIMIT * 2)).toEqual([
+      expect.objectContaining({ mine: false, status: 'pending' }),
+    ]);
+    expect(listed).toHaveLength(OWN_LIST_LIMIT * 2 + 1);
+    // 状態は DB と同じ（状態ごとの問い合わせで取り違えない）
+    for (const s of listed.filter((s) => s.mine))
+      expect(byStatus[s.status]).toContain(s.id);
   });
 
   it('limits how often the list and cancelling can be used', async () => {

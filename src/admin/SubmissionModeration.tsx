@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { categories } from '../lib/config';
+import { useReturnFocus } from '../hooks/useReturnFocus';
+import { focusOnMount } from '../lib/focusOnMount';
 import styles from './Admin.module.css';
 
 // 運営者向け：利用者が投稿したスポットの確認（I-32）。
@@ -55,11 +57,6 @@ function parseSubmissions(payload: unknown): AdminSubmission[] {
   );
 }
 
-/** 削除の確認を出したとき、実行しないほう（「やめる」）へフォーカスを移す */
-function focusOnMount(element: HTMLButtonElement | null): void {
-  element?.focus();
-}
-
 export function SubmissionModeration({ token }: { token: string }) {
   const [submissions, setSubmissions] = useState<AdminSubmission[] | null>(
     null,
@@ -68,6 +65,8 @@ export function SubmissionModeration({ token }: { token: string }) {
   const [message, setMessage] = useState('');
   /** 削除する前に確かめている投稿（押し間違いで消さないため） */
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  /** 「やめる」の後にフォーカスを戻す「削除する」（キーは投稿のID） */
+  const { setReturnFocusTo, returnFocusRef } = useReturnFocus();
 
   async function call(path: string, action?: Action): Promise<unknown> {
     const response = await fetch(`/api/admin/submissions${path}`, {
@@ -190,7 +189,7 @@ export function SubmissionModeration({ token }: { token: string }) {
                 )}
                 {confirmingDelete === item.id ? (
                   <>
-                    <span role="status">
+                    <span id={`delete-note-${item.id}`} role="status">
                       この投稿を削除します。元に戻せません。
                     </span>
                     <button
@@ -204,7 +203,11 @@ export function SubmissionModeration({ token }: { token: string }) {
                       type="button"
                       disabled={busy}
                       ref={focusOnMount}
-                      onClick={() => setConfirmingDelete(null)}
+                      aria-describedby={`delete-note-${item.id}`}
+                      onClick={() => {
+                        setConfirmingDelete(null);
+                        setReturnFocusTo(item.id);
+                      }}
                     >
                       やめる
                     </button>
@@ -213,7 +216,11 @@ export function SubmissionModeration({ token }: { token: string }) {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => setConfirmingDelete(item.id)}
+                    ref={returnFocusRef(item.id)}
+                    onClick={() => {
+                      setReturnFocusTo(null);
+                      setConfirmingDelete(item.id);
+                    }}
                   >
                     削除する
                   </button>

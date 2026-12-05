@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   areas,
   categories,
@@ -56,6 +56,11 @@ import styles from './App.module.css';
 const MapView = lazy(() => import('../components/map/MapView'));
 /** 仮：投稿の場所が現在地からこの距離以内なら、公開してよいかをもう一度確かめる */
 const NEAR_CURRENT_LOCATION_METERS = 30;
+/**
+ * 仮：投稿シートを開くときの地図の中心が、「地図で見る」で目印を出した投稿の場所から
+ * この距離以内なら、その中心では投稿させない（ほかの人の投稿の場所で送らないため）
+ */
+const NEAR_PREVIEWED_METERS = 10;
 type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
 
 interface FakeDoorModalState {
@@ -109,6 +114,13 @@ export default function App() {
    * （起動時の現在地の取得で地図が現在地へ動くなど）、送る場所は変えない。
    */
   const [submitCenter, setSubmitCenter] = useState<Coordinates | null>(null);
+  /**
+   * 最後に「地図で見る」で目印を出した投稿の座標。目印（preview）を消した後も覚えておき、
+   * 地図の中心がここから動いていなければ投稿させない。メモリだけに持つ（URL・ストレージに書かない）。
+   */
+  const previewedAt = useRef<Coordinates | null>(null);
+  /** 投稿シートを開いたとき、地図の中心が目印の場所のままだった（submitCenter は null） */
+  const [submitOnPreview, setSubmitOnPreview] = useState(false);
   /** 書きかけの投稿を残してシートを閉じている（地図の中心に目印を出す） */
   const [draftWaiting, setDraftWaiting] = useState(false);
 
@@ -378,7 +390,14 @@ export default function App() {
     }
     setPreview(null);
     setDraftWaiting(false);
-    setSubmitCenter(mapCenter);
+    // 目印を消した後でも、地図を動かしていなければ、ほかの人の投稿の場所では送らせない
+    const onPreviewed = Boolean(
+      mapCenter &&
+      previewedAt.current &&
+      distanceMeters(mapCenter, previewedAt.current) <= NEAR_PREVIEWED_METERS,
+    );
+    setSubmitOnPreview(onPreviewed);
+    setSubmitCenter(onPreviewed ? null : mapCenter);
     setSubmitOpen(true);
     // 投稿にはログインが必要なので、まだ確かめていなければここで確かめる
     if (auth === null) {
@@ -984,6 +1003,7 @@ export default function App() {
             distanceMeters(userLocation, submitCenter) <=
               NEAR_CURRENT_LOCATION_METERS,
           )}
+          openedOnPreview={submitOnPreview}
           onRequestLogin={() => {
             closeSubmit();
             openAccount();
@@ -991,9 +1011,10 @@ export default function App() {
           onShowOnMap={(item) => {
             closeSubmit();
             closePanel();
-            setPreview({ lat: item.lat, lon: item.lon });
+            previewedAt.current = { lat: item.lat, lon: item.lon };
+            setPreview(previewedAt.current);
             showToast(
-              `「${item.name}」の場所に目印を出しました。確かめたら「投稿」からもう一度開いてください`,
+              '目印を出しました。投稿するときは、地図を動かしてから「投稿」を開いてください',
             );
           }}
           onPublishedChange={reloadSubmissions}
