@@ -12,7 +12,12 @@ import type { Coordinates } from '../../lib/validation';
 import type { SearchResult } from '../../lib/search';
 import type { MapViewport } from '../../lib/mapViewport';
 import type { LocatedPoint } from '../../hooks/useGeolocation';
-import { PIN_THEMES, resolvePinGenre } from '../../lib/pinTheme';
+import {
+  PIN_THEMES,
+  choosePinLabelSide,
+  resolvePinGenre,
+  type PinLabelPositionInput,
+} from '../../lib/pinTheme';
 import { googleLikeMapStyle } from '../../lib/roadMapStyle';
 import {
   clampZoom,
@@ -23,6 +28,56 @@ import { SlideZoomControl } from './SlideZoomControl';
 import styles from './MapView.module.css';
 
 setWorkerUrl(workerUrl);
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function estimateSpotLabelWidthPx(name: string): number {
+  let units = 0;
+  for (const ch of name) {
+    units += ch.charCodeAt(0) <= 0x7f ? 0.58 : 1;
+  }
+  return Math.min(220, Math.max(44, Math.ceil(units * 13.5 + 8)));
+}
+
+function createTeardropPinIcon(): HTMLSpanElement {
+  const iconWrap = document.createElement('span');
+  iconWrap.className = styles.pinIcon!;
+  iconWrap.setAttribute('aria-hidden', 'true');
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 36 42');
+  svg.setAttribute('width', '34');
+  svg.setAttribute('height', '40');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add(styles.pinSvg!);
+
+  // 白いぷっくりした外枠ティアドロップ（下端は丸みのある先端）
+  const outerPath = document.createElementNS(SVG_NS, 'path');
+  outerPath.setAttribute(
+    'd',
+    'M18 1.5C9.4 1.5 2.5 8.4 2.5 17c0 6.8 4.5 12.8 10.6 18.6 1.4 1.3 2.5 2.7 3.2 3.4a2.4 2.4 0 0 0 3.4 0c.7-.7 1.8-2.1 3.2-3.4C29 29.8 33.5 23.8 33.5 17 33.5 8.4 26.6 1.5 18 1.5Z',
+  );
+  outerPath.classList.add(styles.pinOuter!);
+
+  // 赤い内側サークル
+  const innerRing = document.createElementNS(SVG_NS, 'circle');
+  innerRing.setAttribute('cx', '18');
+  innerRing.setAttribute('cy', '17');
+  innerRing.setAttribute('r', '11.4');
+  innerRing.classList.add(styles.pinInnerRing!);
+
+  // 中央の白い丸ドット
+  const centerDot = document.createElementNS(SVG_NS, 'circle');
+  centerDot.setAttribute('cx', '18');
+  centerDot.setAttribute('cy', '17');
+  centerDot.setAttribute('r', '4.7');
+  centerDot.classList.add(styles.pinCenterDot!);
+
+  svg.append(outerPath, innerRing, centerDot);
+  iconWrap.appendChild(svg);
+  return iconWrap;
+}
 
 function accuracyMetersToDiameterPx(
   accuracyMeters: number,
@@ -72,6 +127,46 @@ export default function MapView({
     onViewportRef.current = onViewportChange;
   }, [onSelect, onViewportChange]);
 
+  const updatePinLabelSides = useCallback(() => {
+    const m = map.current;
+    const host = container.current;
+    if (!m || !host || markers.current.size === 0) return;
+
+    const viewportWidth =
+      host.clientWidth ||
+      (typeof window !== 'undefined' ? window.innerWidth : 1024);
+
+    const hasProject =
+      typeof (m as { project?: unknown }).project === 'function';
+    const inputs: PinLabelPositionInput[] = [];
+
+    for (const [id, marker] of markers.current) {
+      const el = marker.getElement();
+      const labelEl = el.querySelector<HTMLElement>('[data-pin-label]');
+      const measuredWidth =
+        labelEl && labelEl.offsetWidth > 0
+          ? labelEl.offsetWidth
+          : Number(el.dataset.estimatedLabelWidth ?? 96);
+
+      let x = viewportWidth / 2;
+      let y = 0;
+      if (hasProject) {
+        const lngLat = marker.getLngLat();
+        const pt = m.project([lngLat.lng, lngLat.lat]);
+        x = pt.x;
+        y = pt.y;
+      }
+      inputs.push({ id, x, y, labelWidth: measuredWidth });
+    }
+
+    for (const input of inputs) {
+      const marker = markers.current.get(input.id);
+      if (!marker) continue;
+      const side = choosePinLabelSide(input, inputs, viewportWidth);
+      marker.getElement().dataset.labelSide = side;
+    }
+  }, []);
+
   const updateAccuracyCircleSize = useCallback(() => {
     const m = map.current;
     const loc = userLocationRef.current;
@@ -108,7 +203,8 @@ export default function MapView({
       Math.round(m.getZoom() * 100) / 100,
     );
     updateAccuracyCircleSize();
-  }, [updateAccuracyCircleSize]);
+    updatePinLabelSides();
+  }, [updateAccuracyCircleSize, updatePinLabelSides]);
 
   useEffect(() => {
     if (!container.current) return;
@@ -155,6 +251,7 @@ export default function MapView({
     };
     const moved = () => {
       syncZoomAttr();
+      updatePinLabelSides();
       if (!userMovePending) return;
       userMovePending = false;
       emitViewport();
@@ -163,12 +260,12 @@ export default function MapView({
     const mapLoaded = () => {
       setTileError(false);
       syncZoomAttr();
+      updatePinLabelSides();
     };
-    const mapError = () => setTileError(true);
-    const mapLoaded = () => setTileError(false);
     m.on('dragstart', markUserMove);
     m.on('zoomstart', markUserMove);
     m.on('zoom', syncZoomAttr);
+    m.on('move', updatePinLabelSides);
     m.on('moveend', moved);
     m.on('error', mapError);
     m.on('load', mapLoaded);
@@ -260,15 +357,18 @@ export default function MapView({
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerCancel);
+    window.addEventListener('resize', updatePinLabelSides);
 
     return () => {
       host.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerCancel);
+      window.removeEventListener('resize', updatePinLabelSides);
       m.off('dragstart', markUserMove);
       m.off('zoomstart', markUserMove);
       m.off('zoom', syncZoomAttr);
+      m.off('move', updatePinLabelSides);
       m.off('moveend', moved);
       m.off('error', mapError);
       m.off('load', mapLoaded);
@@ -279,7 +379,7 @@ export default function MapView({
       m.remove();
       map.current = null;
     };
-  }, [emitViewport, syncZoomAttr]);
+  }, [emitViewport, syncZoomAttr, updatePinLabelSides]);
 
   // 初回取得時・現在地へ戻るボタン押下時・地域切替時のみカメラを移動（watchPosition更新では勝手に移動しない）
   useEffect(() => {
@@ -343,23 +443,35 @@ export default function MapView({
     markers.current.forEach((marker) => marker.remove());
     markers.current.clear();
     const today = new Date().toISOString().slice(0, 10);
-    results.forEach(({ spot }, i) => {
+    results.forEach(({ spot }) => {
       const genre = resolvePinGenre(spot, today);
       const element = document.createElement('button');
       element.type = 'button';
       element.classList.add(styles.pin!);
       element.dataset.pinGenre = genre;
-      element.textContent = String(i + 1);
+      element.dataset.labelSide = 'right';
+      element.dataset.estimatedLabelWidth = String(
+        estimateSpotLabelWidthPx(spot.name),
+      );
       element.title = `${spot.name}（${PIN_THEMES[genre].label}）`;
-      element.setAttribute('aria-label', `${i + 1} ${spot.name}を選択`);
+      element.setAttribute('aria-label', `${spot.name}を選択`);
       element.setAttribute('aria-pressed', 'false');
+
+      const iconEl = createTeardropPinIcon();
+      const labelEl = document.createElement('span');
+      labelEl.className = styles.pinLabel!;
+      labelEl.dataset.pinLabel = 'true';
+      labelEl.textContent = spot.name;
+
+      element.append(iconEl, labelEl);
       element.addEventListener('click', () => onSelectRef.current(spot.id));
       const marker = new Marker({ element, anchor: 'center' })
         .setLngLat([spot.lon, spot.lat])
         .addTo(m);
       markers.current.set(spot.id, marker);
     });
-  }, [results]);
+    updatePinLabelSides();
+  }, [results, updatePinLabelSides]);
 
   useEffect(() => {
     for (const [id, marker] of markers.current) {

@@ -1,40 +1,5 @@
 # 作業状態 — 2026-10-24
 
-## 2026-11-14 OSM個別ベンチ15件追加／bootstrap 25件
-
-- `suzaking/lespot` / `main` で名古屋市中心部の個別ベンチ15件を初期登録候補へ追加。データ元Mobility Sim Labの都市別OSM PBF（2025-06-30更新、2026-11-14取得）、`amenity=bench`ノード164件から位置間隔・重複・アクセス制限タグを基準に選別。出典/ODbL/ノード一覧は`docs/DATA_EVIDENCE.md`。ユーザー指定の「スポットを増やす」を優先したWork Unit。
-- 変更後の`data/bootstrap-spots.json`は25件（旧7件＋公式駅ベンチ3件＋OSM個別15件）。ID/必須キー/住所形式/座標範囲/期限/出典URLの静的検証済み。値はすべて`cost=unknown`、15件の現況・利用可否は未検証、地図元が約17か月前のため2026年の事実とは断定しない。
-- 現在の本番Upstash Redisは今回変更していない。2026-11-14時点の公開APIは2件。OSM15件、駅ベンチ3件、旧ベンチ5件の本番反映は管理者のバックアップ・出典再検証・差分照合/明示的操作待ち。
-- GitHub API経由で`data/bootstrap-spots.json`、`docs/DATA_EVIDENCE.md`、`TASKS.md`、`NEXT_WORK.md`、`AI_WORK_STATE.md`を更新。Vercelデプロイ、Redis書込み、依存、課金は変更なし。npm run check/Playwrightは実行していない（NOT_RUN）。
-- 次：2026年現況確認を満たしたノードから運営者がRedis本番へ追加。別途最新OSM読取サービスを用い名古屋の道路沿いベンチを増やす。
-
-## 2026-11-14 スポット拡充（公式駅ベンチ3地点）
-
-- 最新ユーザー指示に従い、`suzaking/lespot` / `main` で新スポットデータ登録を開始。名古屋市交通局公式ページの一次情報に基づく親子ベンチ3件を登録（駅改札外）。個別位置の座標は不明なので駅代表座標の概略ピンとして正直に表示。既存7件を維持しbootstrap計10件。
-- 本番APIを直接検証：2026-11-14時点で2件（鶴舞公園・ノリタケの森）。Redisへは認証なしで書き込まず、bootstrap更新だけで本番反映したとは記録しない。
-- Overpass 3系統はタイムアウト/502/504、Geofabrik中部PBF約520MBの取得・処理は一時サンドボックスの制限時間を超過。座標を確証できない候補は登録しない。GitHubの新規点3件は一次情報で設置駅を確認、駅座標は別参照元で取得。
-- 変更：`data/bootstrap-spots.json`、`docs/DATA_EVIDENCE.md`、`TASKS.md`、`NEXT_WORK.md`、`AI_WORK_STATE.md`。デプロイ、追加サービス接続、Redis書込み、依存変更なし。JSONのID一意性/必須フィールド/座標/期限をコードで静的検査。npm check/E2EはNOT_RUN。
-- 次の作業：街路沿いの正確なOSMベンチ座標をさらに取得しI-17を継続。本番反映はI-14の差分検証と管理者のバックアップ/認証操作後にのみ行う。既存期限切れ5件はI-15で再検証。
-
-## 最新作業状態 — 2026-11-14（改善バックログ登録）
-
-- 対象：`suzaking/lespot` / `main`。登録前Git HEAD：`130cf500811b5319fd8df6867bc2b02d179d417c`。開発・データ・共同作業ルールを`AGENTS.md`と`GEMINI.md`で確認し、TASKS/NEXT_WORK/AI_WORK_STATE・コード・データを読み取った。
-- 既存タスクI-01〜I-13とGitHub Issues（既存0件）の重複を避け、改善バックログI-14〜I-23（P0=2/P1=6/P2=2）を`TASKS.md`に追加。既存タスクI-11（実機）とI-12（Redis公開反映）は未完了のまま継続。
-- 追加理由：bootstrap 7件のうちベンチ5件は2026-11-14時点で確認期限切れ、元の2件は2026-11-21期限。公開Redisへの段階的反映と出典再確認が未完了。公開APIの現時点の実データ件数・実タイル描画はこのWork Unitで検証できていない。
-- 次：I-15の出典再検証を最優先、並行してI-14の読み取り専用差分。反映前にバックアップと管理者操作が必要。I-11の端末/現地QAは別途実施。
-- 作業範囲：`TASKS.md`、`NEXT_WORK.md`、`AI_WORK_STATE.md`の文書のみ。本番データ、デプロイ、コード、依存、設定は変更しない。GitHub API操作のためローカル`npm run check`/Playwright E2EはNOT_RUN（文書のみ変更）。
-- 反映確認：新CommitとHEAD、3ファイルをGitHubから再取得して照合する。次回`/continue suzaking/lespot`時は本節・`NEXT_WORK.md`・`TASKS.md`から復元する。
-
-## 最新作業状態 — 2026-11-14
-
-- 対象：`suzaking/lespot` / `main`。開始時のremote HEADは`1a7b055b000fcf35c05ddf1eb488914df5e3b53e`。
-- 次のWork Unitだった最新UIのブラウザ検証を実施し、発見した問題を修正。公開スポット数の固定期待値、操作を遮る重なったoverlay、検索入力のARIA role、選択フィルターのコントラスト、一覧ボタンの名前を更新。
-- `.prettierrc.json`に`endOfLine: auto`を追加。Windows CRLF checkoutでの`npm run format:check`不一致を解消。
-- `npm run check`成功：TypeScript、ESLint、Prettier、Vitest 45件、bootstrapデータ7件、本番build。Playwright E2Eは9件成功（desktop、390px mobile、320px narrow）。テスト対象状態のaxe違反0件、横はみ出しなし。desktop/narrow screenshotを目視確認。
-- E2EはVite preview上で公開APIをfixtureに置換し、OpenFreeMapタイル通信を遮断して実行。ライブAPI/タイル・実機・実GPS・読み上げは未確認。MapView遅延チャンク1,072.93 kB（gzip 292.10 kB）の既存警告は継続。
-- `npm ci`で264 package導入、9 moderate advisoryを表示。依存更新は未実施。production deployment、Redis変更、追加サービス/課金は未実施。
-- 次作業：実iOS/Androidでタイル描画、GPS、タッチ、読み上げを確認。引継ぎは`NEXT_WORK.md`。
-
 対象：Shota-Zaki/lespot / main。2026-10-24ユーザーがVercel公開を指定。Vercel Hobbyの静的公開を進める。公開の意向は確認済み。有料変更は未承認。
 
 ## 完了
