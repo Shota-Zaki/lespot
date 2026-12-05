@@ -149,43 +149,6 @@ describe('Cloudflare Worker API (D1)', () => {
     expect(await replaceStored(env.DB, 1, data, undefined, 'b')).toBeNull();
   });
 
-  it('writes only the spots that changed (D1 free-tier row writes)', async () => {
-    const current = (await (
-      await request('/api/admin/spots', {
-        headers: { authorization: `Bearer ${TOKEN}` },
-      })
-    ).json()) as {
-      revision: number;
-      data: { schemaVersion: 1; spots: { id: string; name: string }[] };
-    };
-    const real = env.DB;
-    const batches: number[] = [];
-    env.DB = {
-      prepare: (sql) => real.prepare(sql),
-      batch: (statements) => {
-        batches.push(statements.length);
-        return real.batch(statements);
-      },
-    };
-
-    // 変更なし：何も書かず、revision も進めない
-    const same = await replaceStored(env.DB, 1, current.data);
-    expect(same?.revision).toBe(1);
-    expect(batches).toEqual([]);
-
-    // 1件の内容変更＋末尾の1件削除：meta更新 + UPSERT 1 + DELETE 1 の3文だけ
-    const spots = current.data.spots.slice(0, -1);
-    spots[0] = { ...spots[0]!, name: '名前を変えたスポット' };
-    const saved = await replaceStored(env.DB, 1, { ...current.data, spots });
-    expect(saved?.revision).toBe(2);
-    expect(batches).toEqual([3]);
-    const pub = (await (await request('/api/spots')).json()) as {
-      spots: { id: string; name: string }[];
-    };
-    expect(pub.spots.map((s) => s.id)).toEqual(spots.map((s) => s.id));
-    expect(pub.spots[0]!.name).toBe('名前を変えたスポット');
-  });
-
   it('passes non-API paths to static assets and 404s unknown APIs', async () => {
     expect(await (await request('/')).text()).toBe('asset');
     expect((await request('/api/unknown')).status).toBe(404);

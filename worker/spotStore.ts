@@ -50,12 +50,10 @@ async function readRevision(db: D1Database): Promise<number | null> {
   return row ? row.revision : null;
 }
 
-type Row = { id: string; position: number; data: string };
-
-async function loadRows(
+export async function loadStored(
   db: D1Database,
-  now: string,
-): Promise<{ revision: number; rows: Row[] }> {
+  now = new Date().toISOString(),
+): Promise<Stored> {
   let revision = await readRevision(db);
   if (revision === null) {
     await seed(db, now);
@@ -63,30 +61,16 @@ async function loadRows(
   }
   if (revision === null) throw new Error('DBの初期化に失敗しました');
   const { results } = await db
-    .prepare('SELECT id, position, data FROM spots ORDER BY position')
-    .all<Row>();
-  return { revision, rows: results };
-}
-
-function toStored(revision: number, rows: Row[]): Stored {
-  const spots: unknown[] = rows.map((row) => JSON.parse(row.data));
+    .prepare('SELECT data FROM spots ORDER BY position')
+    .all<{ data: string }>();
+  const spots: unknown[] = results.map((row) => JSON.parse(row.data));
   return { revision, data: parseDataset({ schemaVersion: 1, spots }) };
 }
 
-export async function loadStored(
-  db: D1Database,
-  now = new Date().toISOString(),
-): Promise<Stored> {
-  const { revision, rows } = await loadRows(db, now);
-  return toStored(revision, rows);
-}
-
 /**
- * 管理画面・登録スクリプトからの全件更新。expectedRevision が今の revision と一致したときだけ反映する。
- * D1 無料枠の書き込み行数を抑えるため、今のDBと比べて変わったスポットだけを書く
- * （追加・内容や並び順の変更は UPSERT、無くなったものは DELETE）。変更が無ければ何も書かない。
+ * 管理画面からの全件更新。expectedRevision が今の revision と一致したときだけ反映する。
  * 1回の batch（トランザクション）の中で、先頭の UPDATE が成功した場合だけ
- * 後続の書き込みが動くよう、毎回ちがう write_token で条件を付ける。
+ * 後続の削除・追加が動くよう、毎回ちがう write_token で条件を付ける。
  */
 export async function replaceStored(
   db: D1Database,
@@ -95,41 +79,23 @@ export async function replaceStored(
   now = new Date().toISOString(),
   token: string = crypto.randomUUID(),
 ): Promise<Stored | null> {
-  const current = await loadRows(db, now);
+  const current = await loadStored(db, now);
   if (current.revision !== expectedRevision) return null;
   const data = parseDataset(datasetSchema.parse(input));
-  const mine = 'WHERE (SELECT write_token FROM dataset_meta WHERE id = 1) = ?';
-
-  const before = new Map(current.rows.map((row) => [row.id, row]));
-  const writes: D1PreparedStatement[] = [];
-  data.spots.forEach((spot, position) => {
-    const old = before.get(spot.id);
-    before.delete(spot.id);
-    if (old && old.position === position && old.data === JSON.stringify(spot))
-      return;
-    writes.push(
-      db
-        .prepare(
-          `${INSERT_SPOT} ${mine} ON CONFLICT(id) DO UPDATE SET position = excluded.position, category = excluded.category, lat = excluded.lat, lon = excluded.lon, data = excluded.data`,
-        )
-        .bind(...spotValues(spot, position), token),
-    );
-  });
-  for (const id of before.keys())
-    writes.push(
-      db.prepare(`DELETE FROM spots ${mine} AND id = ?`).bind(token, id),
-    );
-  if (writes.length === 0) return { revision: expectedRevision, data };
-
   const next = expectedRevision + 1;
-  const [update] = await db.batch([
+  const mine = 'WHERE (SELECT write_token FROM dataset_meta WHERE id = 1) = ?';
+  const statements: D1PreparedStatement[] = [
     db
       .prepare(
         'UPDATE dataset_meta SET revision = ?, write_token = ?, updated_at = ? WHERE id = 1 AND revision = ?',
       )
       .bind(next, token, now, expectedRevision),
-    ...writes,
-  ]);
+    db.prepare(`DELETE FROM spots ${mine}`).bind(token),
+    ...data.spots.map((spot, i) =>
+      db.prepare(`${INSERT_SPOT} ${mine}`).bind(...spotValues(spot, i), token),
+    ),
+  ];
+  const [update] = await db.batch(statements);
   if (!update || update.meta.changes !== 1) return null;
   return { revision: next, data };
 }
