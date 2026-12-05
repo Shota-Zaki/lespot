@@ -31,7 +31,7 @@ export const MAX_SUBMISSION_DELETES_PER_HOUR = 60;
 export const MAX_PENDING_READS_PER_HOUR = 120;
 /** 仮：確認待ちの一覧で返す、ほかの人の投稿の件数（古い順） */
 export const PENDING_LIST_LIMIT = 50;
-/** 仮：確認待ちの一覧で返す、自分の投稿の件数（新しい順。状態を問わない） */
+/** 仮：確認待ちの一覧で返す、自分の投稿の件数（確認待ち・非公開と、公開中のそれぞれ。新しい順） */
 export const OWN_LIST_LIMIT = 50;
 /** 仮：公開済みの一覧で返す件数（新しい順） */
 export const PUBLISHED_LIST_LIMIT = 500;
@@ -145,23 +145,34 @@ const LISTED_COLUMNS = `s.id, s.user_id, s.author_name, s.name, s.category, s.la
                 WHERE v.submission_id = s.id AND v.user_id = ?) AS my_vote`;
 
 /**
- * 「確認待ち」の画面に出す投稿。先に自分の投稿（状態を問わない。新しい順）、
+ * 「確認待ち」の画面に出す投稿。先に自分の投稿（確認待ち・非公開 → 公開中。それぞれ新しい順）、
  * 次にほかの人の確認待ち（古い順。長く待っている投稿が埋もれないようにする）。
+ * 自分の公開中の投稿が多くても、取り消したい確認待ちが埋もれないよう、自分の投稿は2つに分けて読む。
  *
- * 問い合わせを2つに分け、どちらも索引の順に LIMIT の件数だけ読む
+ * 問い合わせは3つ。どれも索引で探し、LIMIT の件数だけ読む
  * （自分の投稿は submissions_user、ほかの人の確認待ちは submissions_status_created）。
+ * 自分の確認待ち・非公開だけは2つの状態をまとめて並べ替える（確認待ちは20件まで）。
  * 票の数の副問い合わせは、返す行のぶんだけ動く。
  */
 export async function listForUser(
   db: D1Database,
   userId: string,
 ): Promise<ListedSubmission[]> {
-  const [own, others] = await Promise.all([
+  const [waiting, shown, others] = await Promise.all([
     db
       .prepare(
         `SELECT ${LISTED_COLUMNS}
            FROM submissions s
-          WHERE s.user_id = ?
+          WHERE s.user_id = ? AND s.status IN ('pending', 'hidden')
+          ORDER BY s.created_at DESC LIMIT ?`,
+      )
+      .bind(userId, userId, OWN_LIST_LIMIT)
+      .all<ListedRow>(),
+    db
+      .prepare(
+        `SELECT ${LISTED_COLUMNS}
+           FROM submissions s
+          WHERE s.user_id = ? AND s.status = 'published'
           ORDER BY s.created_at DESC LIMIT ?`,
       )
       .bind(userId, userId, OWN_LIST_LIMIT)
@@ -176,14 +187,16 @@ export async function listForUser(
       .bind(userId, userId, PENDING_LIST_LIMIT)
       .all<ListedRow>(),
   ]);
-  return [...own.results, ...others.results].map((row) => ({
-    ...toPublic(row),
-    status: row.status,
-    createdAt: row.created_at,
-    mine: row.user_id === userId,
-    myVote: row.my_vote ?? null,
-    confirms: row.confirms,
-  }));
+  return [...waiting.results, ...shown.results, ...others.results].map(
+    (row) => ({
+      ...toPublic(row),
+      status: row.status,
+      createdAt: row.created_at,
+      mine: row.user_id === userId,
+      myVote: row.my_vote ?? null,
+      confirms: row.confirms,
+    }),
+  );
 }
 
 /** 投稿を確認待ちとして保存する。確認待ちが上限に達していれば null */

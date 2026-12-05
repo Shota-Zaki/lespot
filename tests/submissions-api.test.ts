@@ -8,6 +8,7 @@ import {
   MAX_PENDING_PER_USER,
   MAX_PENDING_READS_PER_HOUR,
   MAX_SUBMISSION_DELETES_PER_HOUR,
+  MAX_SUBMISSION_TRIES_PER_HOUR,
   MAX_SUBMISSIONS_PER_HOUR,
   PENDING_LIST_LIMIT,
   MAX_SUBMISSION_VOTES_PER_HOUR,
@@ -246,6 +247,23 @@ describe('posting a spot', () => {
   });
 });
 
+describe('trying to post over and over', () => {
+  it('stops reading the database after too many tries, even when none was saved', async () => {
+    for (let i = 0; i < MAX_PENDING_PER_USER; i++)
+      await createSubmission(
+        env.DB,
+        { id: 'u1', name: 'u1さん' },
+        { ...VALID, category: 'rest', cost: 'unknown' },
+      );
+    // 確認待ちの上限で断られ続ける（投稿の枠は使わない）が、試した回数は数える
+    for (let i = 0; i < MAX_SUBMISSION_TRIES_PER_HOUR; i++)
+      expect((await submit('u1')).status).toBe(409);
+    expect((await submit('u1')).status).toBe(429);
+    expect((await submit('u2')).status).toBe(201);
+    expect(await count('submissions')).toBe(MAX_PENDING_PER_USER + 1);
+  });
+});
+
 describe('the pending list', () => {
   /** created_at を1分ずつずらして、他人（u2）の確認待ちを count 件入れる。古い順のIDを返す */
   async function seedOthers(countOf: number): Promise<string[]> {
@@ -297,6 +315,8 @@ describe('the pending list', () => {
     const listed = await pendingFor('u1');
     const mine = listed.filter((s) => s.mine);
     expect(listed.slice(0, 3).every((s) => s.mine)).toBe(true);
+    // 自分の投稿は、確認待ち・非公開が先、公開中が後（取り消したい確認待ちを埋もれさせない）
+    expect(listed[2]!.id).toBe(shown.id);
     expect(
       Object.fromEntries(mine.map((s) => [s.id, s.status] as const)),
     ).toEqual({

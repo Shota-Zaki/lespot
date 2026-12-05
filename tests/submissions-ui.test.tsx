@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import App from '../src/app/App';
@@ -12,6 +12,8 @@ vi.mock('../src/data/spotRepository', () => ({ loadSpots: vi.fn() }));
 /** 地図が伝える中心。null のときは何も伝えない（地図を読み込めていない状態） */
 const mapMock = vi.hoisted(() => ({
   center: null as { lat: number; lon: number } | null,
+  /** あとから地図が動いたことを伝える（App が渡した onCenterChange） */
+  report: null as ((center: { lat: number; lon: number }) => void) | null,
 }));
 
 // 地図の代わりに、公開済みの投稿のピンと同じ名前のボタンだけを出す。
@@ -27,6 +29,7 @@ vi.mock('../src/components/map/MapView', () => ({
     onCenterChange?: (center: { lat: number; lon: number }) => void;
   }) {
     useEffect(() => {
+      mapMock.report = onCenterChange ?? null;
       if (mapMock.center) onCenterChange?.(mapMock.center);
     }, [onCenterChange]);
     return (
@@ -159,6 +162,7 @@ beforeEach(() => {
   resetSubmitSheetMemory();
   // 地図の中心は、検索の起点（栄 35.1709, 136.9084）とは違う値にしておく
   mapMock.center = { lat: 35.1655, lon: 136.9012 };
+  mapMock.report = null;
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
 });
 
@@ -233,6 +237,92 @@ it('posts the map center with unknown cost by default and says it is waiting for
   expect(name).toHaveValue('');
 });
 
+it('sends the center from when the sheet was opened, even if the map moves behind it', async () => {
+  const api = stubApi({ signedIn: true });
+  render(<App />);
+  const sheet = await openSubmitSheet();
+  await userEvent.type(
+    await within(sheet).findByRole('textbox', { name: '名前' }),
+    '開いたときの場所',
+  );
+  // シートを開いている間に、地図が別の場所（現在地など）へ動く
+  act(() => mapMock.report?.({ lat: 35.2, lon: 136.95 }));
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  );
+  await within(sheet).findByText(/確認待ちに入りました/);
+  expect(api.posted).toEqual([
+    expect.objectContaining({ lat: 35.1655, lon: 136.9012 }),
+  ]);
+
+  // 閉じて開き直すと、新しい中心になる
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'スポットの投稿を閉じる' }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: '投稿' }));
+  await userEvent.type(screen.getByRole('textbox', { name: '名前' }), '2件目');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'この場所を投稿する' }),
+  );
+  await screen.findByText(/確認待ちに入りました/);
+  expect(api.posted[1]).toEqual(
+    expect.objectContaining({ lat: 35.2, lon: 136.95 }),
+  );
+});
+
+it('asks once more before posting a place that is about the same as the current location', async () => {
+  // 現在地（メモリの中だけ）と、地図の中心がほぼ同じ（数メートル）
+  const here = { lat: 35.16552, lon: 136.90121 };
+  vi.stubGlobal('navigator', {
+    geolocation: {
+      getCurrentPosition: (success: PositionCallback) =>
+        success({
+          coords: { latitude: here.lat, longitude: here.lon, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      watchPosition: () => 1,
+      clearWatch: () => undefined,
+    },
+  });
+  const api = stubApi({ signedIn: true });
+  render(<App />);
+  const sheet = await openSubmitSheet();
+  await userEvent.type(
+    await within(sheet).findByRole('textbox', { name: '名前' }),
+    '現在地の近く',
+  );
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  );
+  // まだ送らない。確認を出し、実行しないほうへフォーカスを移す
+  expect(
+    within(sheet).getByText(
+      'この場所は現在地とほぼ同じです。現在地が公開されます。投稿しますか？',
+    ),
+  ).toHaveAttribute('role', 'status');
+  expect(api.posted).toEqual([]);
+  expect(within(sheet).getByRole('button', { name: 'やめる' })).toHaveFocus();
+  await userEvent.click(within(sheet).getByRole('button', { name: 'やめる' }));
+  expect(api.posted).toEqual([]);
+  expect(
+    within(sheet).queryByText(/現在地が公開されます。投稿しますか/),
+  ).not.toBeInTheDocument();
+
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  );
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: '現在地のまま投稿する' }),
+  );
+  await within(sheet).findByText(/確認待ちに入りました/);
+  expect(api.posted).toHaveLength(1);
+  // 送るのは地図の中心。現在地の座標そのものは送らない
+  expect(api.posted[0]).toEqual(
+    expect.objectContaining({ lat: 35.1655, lon: 136.9012 }),
+  );
+  expect(JSON.stringify(api.posted)).not.toContain('35.16552');
+});
+
 it('does not let a post go out before the map has reported its center', async () => {
   mapMock.center = null;
   const api = stubApi({ signedIn: true });
@@ -266,7 +356,7 @@ it('warns that the shown place becomes public and marks the map center while a d
     within(sheet).getByRole('button', { name: 'スポットの投稿を閉じる' }),
   );
   expect(
-    screen.queryByRole('button', { name: 'この場所で投稿する' }),
+    screen.queryByRole('button', { name: '投稿の続きを書く' }),
   ).not.toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('button', { name: '投稿' }));
@@ -279,7 +369,7 @@ it('warns that the shown place becomes public and marks the map center while a d
     container.querySelector('#spot-map > span[aria-hidden="true"]'),
   ).not.toBeNull();
   await userEvent.click(
-    screen.getByRole('button', { name: 'この場所で投稿する' }),
+    screen.getByRole('button', { name: '投稿の続きを書く' }),
   );
   expect(screen.getByRole('textbox', { name: '名前' })).toHaveValue('下書き');
   expect(
@@ -410,7 +500,8 @@ it('asks once more before cancelling an own post that is already public', async 
   );
   expect(
     within(sheet).getByText(/取り消すと地図から消え、元に戻せません/),
-  ).toBeInTheDocument();
+  ).toHaveAttribute('role', 'status');
+  expect(within(sheet).getByRole('button', { name: 'やめる' })).toHaveFocus();
   expect(api.calls).not.toContain('DELETE /api/submissions/sub-9');
   await userEvent.click(within(sheet).getByRole('button', { name: 'やめる' }));
   expect(api.calls).not.toContain('DELETE /api/submissions/sub-9');
@@ -612,6 +703,10 @@ it('lets the operator publish, hide and delete posts', async () => {
     within(section).getByRole('button', { name: '削除する' }),
   );
   expect(calls.some((call) => call.includes('"delete"'))).toBe(false);
+  expect(
+    within(section).getByText('この投稿を削除します。元に戻せません。'),
+  ).toHaveAttribute('role', 'status');
+  expect(within(section).getByRole('button', { name: 'やめる' })).toHaveFocus();
   await userEvent.click(
     within(section).getByRole('button', { name: 'やめる' }),
   );

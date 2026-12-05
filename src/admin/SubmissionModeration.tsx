@@ -55,6 +55,11 @@ function parseSubmissions(payload: unknown): AdminSubmission[] {
   );
 }
 
+/** 削除の確認を出したとき、実行しないほう（「やめる」）へフォーカスを移す */
+function focusOnMount(element: HTMLButtonElement | null): void {
+  element?.focus();
+}
+
 export function SubmissionModeration({ token }: { token: string }) {
   const [submissions, setSubmissions] = useState<AdminSubmission[] | null>(
     null,
@@ -185,6 +190,9 @@ export function SubmissionModeration({ token }: { token: string }) {
                 )}
                 {confirmingDelete === item.id ? (
                   <>
+                    <span role="status">
+                      この投稿を削除します。元に戻せません。
+                    </span>
                     <button
                       type="button"
                       disabled={busy}
@@ -195,6 +203,7 @@ export function SubmissionModeration({ token }: { token: string }) {
                     <button
                       type="button"
                       disabled={busy}
+                      ref={focusOnMount}
                       onClick={() => setConfirmingDelete(null)}
                     >
                       やめる

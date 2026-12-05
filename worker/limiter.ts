@@ -13,6 +13,20 @@ export function spend(
   windowMs: number,
   now = Date.now(),
 ): boolean {
+  return spendInWindow(key, amount, limit, windowMs, now) !== null;
+}
+
+/**
+ * spend と同じ。使えたときは、その期間の区切り（リセットされる時刻）を返す。使えなければ null。
+ * 返した値を refund に渡すと、同じ期間のうちだけ戻せる。
+ */
+export function spendInWindow(
+  key: string,
+  amount: number,
+  limit: number,
+  windowMs: number,
+  now = Date.now(),
+): number | null {
   let entry = windows.get(key);
   if (!entry || entry.resetAt <= now) {
     if (windows.size >= MAX_KEYS) {
@@ -22,15 +36,19 @@ export function spend(
     entry = { used: 0, resetAt: now + windowMs };
     windows.set(key, entry);
   }
-  if (entry.used + amount > limit) return false;
+  if (entry.used + amount > limit) return null;
   entry.used += amount;
-  return true;
+  return entry.resetAt;
 }
 
-/** spend で使った分を戻す（上限などで断り、実際には書き込まなかったとき） */
-export function refund(key: string, amount: number, now = Date.now()): void {
+/**
+ * spendInWindow で使った分を戻す（上限などで断り、実際には書き込まなかったとき）。
+ * resetAt は spendInWindow が返した値。期間が変わっていたら戻さない
+ * （待っている間に次の期間が始まっていると、新しい期間の分を減らしてしまうため）。
+ */
+export function refund(key: string, amount: number, resetAt: number): void {
   const entry = windows.get(key);
-  if (entry && entry.resetAt > now)
+  if (entry && entry.resetAt === resetAt)
     entry.used = Math.max(0, entry.used - amount);
 }
 

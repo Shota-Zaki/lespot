@@ -1,7 +1,7 @@
 import { ZodError, z } from 'zod';
 import type { Env } from './d1';
 import { authorized, json, readJson, sameOrigin } from './http';
-import { refund, spend } from './limiter';
+import { refund, spend, spendInWindow } from './limiter';
 import type { GetUser } from './session';
 import {
   MAX_PENDING_PER_USER,
@@ -64,22 +64,29 @@ async function submissions(
       return json({ error: 'データが大きすぎます' }, 413);
     const input = submissionInputSchema.parse(payload);
     // 試した回数（断られた分も数える）と、実際に投稿した件数の両方で止める
+    const busy =
+      '短い時間に多くのスポットが投稿されました。時間をおいてください';
     if (
       !spend(
         `submission-tries:${user.id}`,
         1,
         MAX_SUBMISSION_TRIES_PER_HOUR,
         HOUR_MS,
-      ) ||
-      !spend(`submissions:${user.id}`, 1, MAX_SUBMISSIONS_PER_HOUR, HOUR_MS)
+      )
     )
-      return tooMany(
-        '短い時間に多くのスポットが投稿されました。時間をおいてください',
-      );
+      return tooMany(busy);
+    const postsKey = `submissions:${user.id}`;
+    const postsWindow = spendInWindow(
+      postsKey,
+      1,
+      MAX_SUBMISSIONS_PER_HOUR,
+      HOUR_MS,
+    );
+    if (postsWindow === null) return tooMany(busy);
     const submission = await createSubmission(env.DB, user, input);
     if (!submission) {
       // 確認待ちの上限で断ったときは、投稿の枠を使わない（試した回数には数える）
-      refund(`submissions:${user.id}`, 1);
+      refund(postsKey, 1, postsWindow);
       return json(
         {
           error: `確認待ちの投稿は${MAX_PENDING_PER_USER}件までです。公開されるか、取り消してから投稿してください`,

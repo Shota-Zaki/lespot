@@ -67,6 +67,11 @@ export function resetSubmitSheetMemory(): void {
   remembered.draft = EMPTY_DRAFT;
 }
 
+/** 2段階の確認を出したとき、実行しないほう（「やめる」）へフォーカスを移す。押し間違いで実行させない */
+function focusOnMount(element: HTMLButtonElement | null): void {
+  element?.focus();
+}
+
 type Pending =
   | { status: 'loading' }
   | { status: 'unavailable'; message: string }
@@ -83,6 +88,7 @@ function errorMessage(error: unknown): string {
 export function SubmitSheet({
   auth,
   center,
+  centerIsCurrentLocation,
   onRequestLogin,
   onShowOnMap,
   onPublishedChange,
@@ -95,6 +101,8 @@ export function SubmitSheet({
    * 現在地（GPS）で代用しない。
    */
   center: Coordinates | null;
+  /** center が、いま取得している現在地とほぼ同じか（送信の前にもう一度確かめる） */
+  centerIsCurrentLocation: boolean;
   onRequestLogin: () => void;
   /** 確認待ちの投稿の場所へ地図を動かす（シートは呼び出し側が閉じる） */
   onShowOnMap: (submission: ListedSubmission) => void;
@@ -112,6 +120,8 @@ export function SubmitSheet({
   const inBounds = center !== null && isInSubmissionBounds(center);
   /** 取り消す前に確かめている、公開中の自分の投稿 */
   const [confirmingCancel, setConfirmingCancel] = useState<string | null>(null);
+  /** 現在地とほぼ同じ場所を投稿してよいか、確かめている */
+  const [confirmingLocation, setConfirmingLocation] = useState(false);
 
   function setTab(next: Tab): void {
     remembered.tab = next;
@@ -157,8 +167,16 @@ export function SubmitSheet({
 
   function submit(event: FormEvent): void {
     event.preventDefault();
+    if (!draft.name.trim() || !center || !inBounds) return;
+    // 現在地とほぼ同じ場所は、公開してよいかをもう一度確かめてから送る
+    if (centerIsCurrentLocation) setConfirmingLocation(true);
+    else send();
+  }
+
+  function send(): void {
     const name = draft.name.trim();
     if (!name || !center || !inBounds) return;
+    setConfirmingLocation(false);
     void act(async () => {
       await postSubmission({
         name,
@@ -254,7 +272,7 @@ export function SubmitSheet({
         </span>
         {confirmingCancel === item.id ? (
           <>
-            <p className={styles.itemNote}>
+            <p role="status" className={styles.itemNote}>
               公開中の投稿です。取り消すと地図から消え、元に戻せません。
             </p>
             <div className={styles.itemActions}>
@@ -271,6 +289,7 @@ export function SubmitSheet({
                 type="button"
                 className={styles.secondary}
                 disabled={busy}
+                ref={focusOnMount}
                 onClick={() => setConfirmingCancel(null)}
               >
                 やめる
@@ -505,14 +524,42 @@ export function SubmitSheet({
                     : '「利用者」という名前で公開されます。'}
                   写真やURLは投稿できません。
                 </p>
-                <button
-                  type="submit"
-                  className={styles.primary}
-                  disabled={busy || !inBounds || draft.name.trim().length === 0}
-                >
-                  {/* 切り替えの「投稿する」と名前が重ならないようにしている */}
-                  この場所を投稿する
-                </button>
+                {confirmingLocation ? (
+                  <>
+                    <p role="status" className={styles.error}>
+                      この場所は現在地とほぼ同じです。現在地が公開されます。投稿しますか？
+                    </p>
+                    <div className={styles.itemActions}>
+                      <button
+                        type="button"
+                        className={styles.secondary}
+                        disabled={busy}
+                        onClick={send}
+                      >
+                        現在地のまま投稿する
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.secondary}
+                        ref={focusOnMount}
+                        onClick={() => setConfirmingLocation(false)}
+                      >
+                        やめる
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="submit"
+                    className={styles.primary}
+                    disabled={
+                      busy || !inBounds || draft.name.trim().length === 0
+                    }
+                  >
+                    {/* 切り替えの「投稿する」と名前が重ならないようにしている */}
+                    この場所を投稿する
+                  </button>
+                )}
               </form>
             )}
 

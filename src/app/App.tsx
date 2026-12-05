@@ -54,6 +54,8 @@ import {
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
+/** 仮：投稿の場所が現在地からこの距離以内なら、公開してよいかをもう一度確かめる */
+const NEAR_CURRENT_LOCATION_METERS = 30;
 type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
 
 interface FakeDoorModalState {
@@ -102,6 +104,11 @@ export default function App() {
   const [mapCenter, setMapCenter] = useState<Coordinates | null>(null);
   /** 確認待ちの投稿の「地図で見る」で示す場所 */
   const [preview, setPreview] = useState<Coordinates | null>(null);
+  /**
+   * 投稿シートを開いた時点の地図の中心。開いている間に地図が動いても
+   * （起動時の現在地の取得で地図が現在地へ動くなど）、送る場所は変えない。
+   */
+  const [submitCenter, setSubmitCenter] = useState<Coordinates | null>(null);
   /** 書きかけの投稿を残してシートを閉じている（地図の中心に目印を出す） */
   const [draftWaiting, setDraftWaiting] = useState(false);
 
@@ -371,6 +378,7 @@ export default function App() {
     }
     setPreview(null);
     setDraftWaiting(false);
+    setSubmitCenter(mapCenter);
     setSubmitOpen(true);
     // 投稿にはログインが必要なので、まだ確かめていなければここで確かめる
     if (auth === null) {
@@ -435,19 +443,19 @@ export default function App() {
             />
           </Suspense>
         </MapBoundary>
-        {draftWaiting && mapCenter && (
+        {draftWaiting && mapCenter && !preview && (
           // 書きかけの投稿がどこに投稿されるか（地図の中心）を示す飾り
           <span className={styles.submitCrosshair} aria-hidden="true" />
         )}
       </section>
 
-      {draftWaiting && mapCenter && (
+      {draftWaiting && mapCenter && !preview && (
         <button
           className={styles.submitHere}
           type="button"
           onClick={() => handleDockTab('post')}
         >
-          この場所で投稿する
+          投稿の続きを書く
         </button>
       )}
 
@@ -968,7 +976,14 @@ export default function App() {
       {submitOpen && (
         <SubmitSheet
           auth={auth}
-          center={mapCenter}
+          center={submitCenter}
+          // 現在地はメモリの中の値と比べるだけ（保存も送信もしない）
+          centerIsCurrentLocation={Boolean(
+            userLocation &&
+            submitCenter &&
+            distanceMeters(userLocation, submitCenter) <=
+              NEAR_CURRENT_LOCATION_METERS,
+          )}
           onRequestLogin={() => {
             closeSubmit();
             openAccount();

@@ -240,9 +240,9 @@
   filter: drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 2px #ffffff);
 }
 
-/* 十字のすぐ下に置く、投稿シートを開き直すボタン */
+/* 十字のすぐ下に置く、投稿シートを開き直すボタン（十字と同じ基準で置く。.searchHere と同じ作り） */
 .submitHere {
-  position: fixed;
+  position: absolute;
   top: calc(50% + 34px);
   left: 50%;
   transform: translateX(-50%);

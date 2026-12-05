@@ -47,7 +47,9 @@ export interface PublicSubmission {
   note: string;
   authorName: string;
   /**
-   * 何で公開されたか。users＝利用者3人の確認、admin＝運営者の承認、null＝まだ公開されていない。
+   * 最後に何で公開されたか。users＝利用者3人の確認、admin＝運営者の承認。
+   * 一度も公開されていなければ null。公開のあとで非公開になっても、値は残る
+   * （いま公開中かどうかは、この値ではなく status で決まる）。
    * どちらの場合も、出典の確認はしていない。
    */
   publishedBy: 'users' | 'admin' | null;
