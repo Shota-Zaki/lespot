@@ -258,44 +258,62 @@ describe('external maps', () => {
   });
 });
 
-describe('key badges (roof / toilet / cost)', () => {
+describe('key badges (roof / seats / power / smoking / cost)', () => {
   const labels = (s: Spot) =>
     getKeyBadges(s).map((b) => `${b.kind}:${b.label}:${b.tone}`);
 
   it('never turns missing evidence into yes/free', () => {
     expect(labels({ ...spot, cost: 'unknown', facilities: [] })).toEqual([
       'roof:屋根？:unknown',
-      'toilet:トイレ？:unknown',
+      'seats:座れる人数？:unknown',
+      'power:電源？:unknown',
       'cost:料金？:unknown',
     ]);
   });
 
-  it('uses explicit amenities first, then facility text', () => {
+  it('uses explicit amenities first', () => {
     expect(
       labels({
         ...spot,
+        seatScale: 'few',
         amenities: {
           roofLevel: 'roofed',
-          toilet: false,
+          powerLevels: ['paid_nearby'],
           costTier: 'conditional_free',
         },
       } as Spot),
     ).toEqual([
       'roof:屋根あり:good',
-      'toilet:トイレなし:neutral',
+      'seats:〜5人座れる:neutral',
+      'power:有料充電あり:caution',
       'cost:条件付き無料:caution',
     ]);
+  });
+
+  it('falls back to facility text', () => {
     expect(
-      labels({ ...spot, cost: 'paid', facilities: ['屋内', '多目的トイレ'] }),
+      labels({ ...spot, cost: 'paid', facilities: ['屋内', 'コンセント'] }),
     ).toEqual([
       'roof:屋内:good',
-      'toilet:トイレあり:good',
+      'seats:座れる人数？:unknown',
+      'power:電源あり:good',
       'cost:有料:neutral',
     ]);
     expect(labels({ ...spot, facilities: ['屋根なし'] })[0]).toBe(
       'roof:屋根なし:neutral',
     );
-    expect(labels(spot)[2]).toBe('cost:無料:good');
+  });
+
+  it('shows indoor/outdoor only for smoking spots', () => {
+    const smoking = (roofLevel?: 'indoor' | 'outdoor') =>
+      getKeyBadges({
+        ...spot,
+        amenities: { smokingLevel: 'allowed', roofLevel },
+      } as Spot).find((b) => b.kind === 'smoking')?.label;
+    expect(smoking('outdoor')).toBe('喫煙所・屋外');
+    expect(smoking('indoor')).toBe('喫煙所・屋内');
+    expect(smoking()).toBe('喫煙所・屋内外？');
+    expect(getKeyBadges(spot).some((b) => b.kind === 'smoking')).toBe(false);
   });
 
   it('formats short walking minutes at 80m/min', () => {

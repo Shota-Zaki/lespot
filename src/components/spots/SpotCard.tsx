@@ -5,7 +5,6 @@ import {
   formatWalkingMinutesShort,
   getExtraAmenityTags,
   getKeyBadges,
-  getSeatScaleBadgeText,
   type SearchResult,
 } from '../../lib/search';
 import type { TelemetryEventId } from '../../lib/telemetry';
@@ -43,7 +42,6 @@ export function SpotCard({
 }) {
   const { spot, fromUser } = result;
   const fresh = isFresh(spot, today);
-  const seatBadge = getSeatScaleBadgeText(spot);
   const keyBadges = getKeyBadges(spot);
   const amenityTags = getExtraAmenityTags(spot);
   const isDetail = mode === 'detail';
@@ -97,11 +95,6 @@ export function SpotCard({
                     直線{formatDistance(userDistance)}
                   </span>
                 )}
-                <span
-                  className={`${styles.seatScaleBadge} ${spot.seatScale ? styles.seatScaleConfirmed : styles.seatScalePending}`}
-                >
-                  {seatBadge}
-                </span>
               </div>
               <KeyBadges badges={keyBadges} />
               {amenityTags.length > 0 && (
@@ -147,11 +140,6 @@ export function SpotCard({
                       {walkingDistanceLabel}
                     </span>
                   )}
-                  <span
-                    className={`${styles.seatScaleBadge} ${spot.seatScale ? styles.seatScaleConfirmed : styles.seatScalePending}`}
-                  >
-                    {seatBadge}
-                  </span>
                   <span className={styles.seatDetailText}>
                     {spot.seatDetail ?? '詳細席数：現地確認中'}
                   </span>

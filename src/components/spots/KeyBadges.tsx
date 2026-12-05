@@ -3,14 +3,16 @@ import styles from './KeyBadges.module.css';
 
 const KIND_NAME: Record<KeyBadge['kind'], string> = {
   roof: '屋根',
-  toilet: 'トイレ',
+  seats: '座れる人数',
+  power: '電源',
+  smoking: '喫煙所の屋内／屋外',
   cost: '料金',
 };
 
-/** 屋根・トイレ・料金を常に同じ順で並べ、未確認も「？」で明示する */
+/** 屋根・座れる人数・電源・喫煙所・料金を常に同じ順で並べ、未確認も「？」で明示する */
 export function KeyBadges({ badges }: { badges: KeyBadge[] }) {
   return (
-    <ul className={styles.list} aria-label="屋根・トイレ・料金">
+    <ul className={styles.list} aria-label="屋根・座れる人数・電源・料金">
       {badges.map((badge) => (
         <li
           key={badge.kind}

@@ -125,8 +125,10 @@ it('auto-locates on mount with high-to-low accuracy fallback, sorts nearest firs
   expect(articles[0]).toHaveTextContent('現在地からいちばん近い');
   expect(articles[1]).not.toHaveTextContent('現在地からいちばん近い');
   expect(
-    within(articles[0]!).getByRole('list', { name: '屋根・トイレ・料金' }),
-  ).toHaveTextContent('有料');
+    within(articles[0]!).getByRole('list', {
+      name: '屋根・座れる人数・電源・料金',
+    }),
+  ).toHaveTextContent('6〜15人座れる');
   expect(screen.getByText(/分速80mで割った目安/)).toBeInTheDocument();
 });
 
@@ -325,7 +327,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   await userEvent.click(
     screen.getByRole('button', { name: 'スポット一覧を開く' }),
   );
-  expect(screen.getByText('席数：多め')).toBeInTheDocument();
+  expect(screen.getByText('15人以上座れる')).toBeInTheDocument();
   expect(
     screen.getByText(/行き方：栄駅サカエチカクリスタル広場すぐ/),
   ).toBeInTheDocument();

@@ -11,7 +11,6 @@ import {
   formatWalkingDistance,
   getExtraAmenityTags,
   getKeyBadges,
-  getSeatScaleBadgeText,
   type Filters,
 } from '../lib/search';
 import { mapLinks } from '../lib/mapLinks';
@@ -132,9 +131,6 @@ export default function App() {
   const selectedKeyBadges = selectedResult
     ? getKeyBadges(selectedResult.spot)
     : [];
-  const selectedSeatBadge = selectedResult
-    ? getSeatScaleBadgeText(selectedResult.spot)
-    : '';
   const selectedWalkingLabel =
     selectedResult?.fromUser !== undefined
       ? formatWalkingDistance(selectedResult.fromUser)
@@ -553,11 +549,6 @@ export default function App() {
                     {selectedWalkingLabel}
                   </span>
                 )}
-                <span
-                  className={`${styles.peekSeatBadge} ${selectedResult.spot.seatScale ? styles.peekSeatConfirmed : styles.peekSeatPending}`}
-                >
-                  {selectedSeatBadge}
-                </span>
               </div>
               <KeyBadges badges={selectedKeyBadges} />
               {selectedAmenityTags.length > 0 && (
