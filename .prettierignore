@@ -6,3 +6,4 @@ test-results
 vercel.json
 *.zip
 .playwright-cli
+.wrangler

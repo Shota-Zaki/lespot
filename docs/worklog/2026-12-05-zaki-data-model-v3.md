@@ -14,7 +14,7 @@
 ## 検証
 
 - `npm ci`：成功
-- `npm run check`：成功（typecheck・lint・format・Vitest 9ファイル70件・build）
+- `npm run check`：成功（typecheck・lint・format・Vitest 9ファイル69件・build）
 - E2E（`npm run test:e2e`）：NOT_RUN（既知のとおり新UIとずれており、本PRの範囲外）
 - 本番Redis・Vercelへの反映：NOT_RUN（デプロイしていない）
 
