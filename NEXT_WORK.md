@@ -1,7 +1,7 @@
 # LeSpot — next work
 
 Source repository: `Shota-Zaki/lespot`, branch `main`（旧 `suzaking/lespot` から移転済み。移転後のVercelのGit連携の状態は未確認）.
-Live: https://lespot-lac.vercel.app/
+Live: https://lespot.zakkolab.com/ （Cloudflare Workers ＋ D1、2026-12-05公開。旧：https://lespot.ai.studio/ 、https://lespot-lac.vercel.app/ ）
 Design authority: [design.md](design.md).
 
 ## 最新登録状況 — 2026-11-14（街中ベンチ15件追加）

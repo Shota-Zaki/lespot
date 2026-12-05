@@ -21,7 +21,7 @@ import { loadSpotDataset, SPOTS_DIR } from './spot-files.js';
 type Stored = { revision: number; data: Dataset };
 
 const base = (
-  process.env.LESPOT_BASE_URL ?? 'https://lespot-lac.vercel.app'
+  process.env.LESPOT_BASE_URL ?? 'https://lespot.zakkolab.com'
 ).replace(/\/$/, '');
 const token = process.env.LESPOT_ADMIN_TOKEN;
 const apply = process.argv.includes('--apply');

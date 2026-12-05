@@ -5,31 +5,32 @@
 
 ## URL
 
-| 何                       | URL                                                                                             |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| 公開サイト（現行）       | https://lespot-lac.vercel.app/                                                                  |
-| 管理画面（現行）         | https://lespot-lac.vercel.app/admin.html                                                        |
-| 公開API（現行）          | https://lespot-lac.vercel.app/api/spots                                                         |
-| 公開サイト（移行後）     | `zakkolab.com` のサブドメイン（名前は `lespot.zakkolab.com` を仮置き。まだ公開していません）    |
-| リポジトリ               | https://github.com/Shota-Zaki/lespot （旧 `suzaking/lespot` から移転済み）                      |
-| 手元での確認（現行構成） | http://localhost:3000 （`npm run dev`）                                                         |
-| 手元での確認（移行先）   | http://localhost:8787 （`npm run cf:dev`。ログイン・お気に入り・口コミのAPIはこちらだけで動く） |
+| 何                                        | URL                                                                                             |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 公開サイト                                | https://lespot.zakkolab.com/                                                                    |
+| 管理画面                                  | https://lespot.zakkolab.com/admin.html                                                          |
+| 公開API                                   | https://lespot.zakkolab.com/api/spots                                                           |
+| 旧サイト（Google AI Studio。古い版・8件） | https://lespot.ai.studio/                                                                       |
+| 旧サイト（Vercel。古い版・2件）           | https://lespot-lac.vercel.app/                                                                  |
+| リポジトリ                                | https://github.com/Shota-Zaki/lespot （旧 `suzaking/lespot` から移転済み）                      |
+| 手元での確認（旧構成のサーバー）          | http://localhost:3000 （`npm run dev`）                                                         |
+| 手元での確認（本番と同じ構成）            | http://localhost:8787 （`npm run cf:dev`。ログイン・お気に入り・口コミのAPIはこちらだけで動く） |
 
-現行の公開サイトは Vercel ＋ Upstash Redis で動いています。広告を載せるため、Cloudflare Workers ＋ D1 へ移行中です（[docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)）。Cloudflare側へはまだ公開していません。
+公開サイトは Cloudflare Workers ＋ D1 で動いています（2026-12-05に公開。[docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)）。旧サイト2つは止めずに残していますが、データもコードも古い版です。止める時期はオーナーが決めます。
 
 ## いまの状態
 
-| 機能                                               | 状態                                                                 |
-| -------------------------------------------------- | -------------------------------------------------------------------- |
-| 地図・検索・スポット詳細                           | 公開中（現行サイト）                                                 |
-| 管理画面でのスポット編集                           | 公開中（現行サイト）                                                 |
-| スポットのファイル管理（`data/spots/`、25件）      | mainに反映済み。DBへの登録はオーナーが行う                           |
-| Cloudflare Workers ＋ D1 の土台                    | 実装済み。未公開                                                     |
-| Google／LINEログイン                               | 実装済み。Google・LINE側の設定と公開URLの確定が必要                  |
-| お気に入りのアカウント保存、口コミ、アカウント削除 | 実装済み。未公開                                                     |
-| 利用者によるスポット投稿（3人の確認で公開）        | 未着手                                                               |
-| 広告                                               | 未着手                                                               |
-| チャット、混み具合                                 | 作りません（[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)で決定済み） |
+| 機能                                               | 状態                                                                                                       |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 地図・検索・スポット詳細                           | 公開中                                                                                                     |
+| 管理画面でのスポット編集                           | 公開済み。使うには管理キーの登録が必要（オーナー作業）                                                     |
+| スポットのファイル管理（`data/spots/`、25件）      | 25件を公開中。追加分のDBへの登録はオーナーが行う                                                           |
+| Cloudflare Workers ＋ D1                           | 公開中                                                                                                     |
+| Google／LINEログイン                               | 実装済み。Google・LINE側の設定が済むまで「準備中」と表示                                                   |
+| お気に入りのアカウント保存、口コミ、アカウント削除 | 公開済み。アカウント保存と口コミの投稿はログインの設定後に使える（端末内の保存と口コミの閲覧は今も使える） |
+| 利用者によるスポット投稿（3人の確認で公開）        | 未着手                                                                                                     |
+| 広告                                               | 未着手                                                                                                     |
+| チャット、混み具合                                 | 作りません（[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)で決定済み）                                       |
 
 進み具合の正本は[TASKS.md](TASKS.md)と[NEXT_WORK.md](NEXT_WORK.md)です。
 
@@ -60,8 +61,8 @@ Node.js 24、React 19、Vite 8、TypeScript strict、CSS Modules、MapLibre GL J
 
 ```bash
 npm ci
-npm run dev          # 現行構成（Express）。http://localhost:3000
-npm run cf:dev       # 移行先（Cloudflare Worker＋ローカルD1）。http://localhost:8787
+npm run dev          # 旧構成のサーバー（Express）。http://localhost:3000
+npm run cf:dev       # 本番と同じ構成（Cloudflare Worker＋ローカルD1）。http://localhost:8787
 npm run check        # 型・Lint・整形・単体テスト・データ検証・ビルド
 npm run spots:check  # スポットファイルだけの検査
 npm run release:check  # 上に加えてブラウザE2E

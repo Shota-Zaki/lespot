@@ -178,7 +178,7 @@ LESPOT_ADMIN_TOKEN=... npm run data:register            # 差分を表示する�
 LESPOT_ADMIN_TOKEN=... npm run data:register -- --apply # バックアップを取って保存
 ```
 
-- 接続先は `LESPOT_BASE_URL` で指定します（省略時は現行の本番）。Cloudflareへの移行後は新しいURLを指定します。
+- 接続先は `LESPOT_BASE_URL` で指定します（省略時は本番の `https://lespot.zakkolab.com`）。
 - ファイルにあるスポットを追加・更新します。DBにあってファイルに無いスポットは消しません。
 - 管理キーはファイル・チャット・URLに書かず、環境変数だけで渡します。
 

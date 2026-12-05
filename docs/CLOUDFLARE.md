@@ -1,6 +1,6 @@
 # Cloudflare Workers ＋ D1（2026-12-05、M2）
 
-要件書v3 10章の決定に沿った新しい公開先の構成です。移行が終わるまでは、本番は今の Vercel ＋ Upstash Redis のままです。
+要件書v3 10章の決定に沿った公開先の構成です。2026-12-05に `https://lespot.zakkolab.com/` で公開しました。旧サイト（`lespot.ai.studio`、Vercel）は止めずに残しています。
 
 ## 構成
 
@@ -29,9 +29,17 @@ npm run cf:dev                                      # ビルド → ローカル
 1. Cloudflare の無料アカウントを作る（Workers Free プラン。有料プランにはしない）。【2026-12-05 済】
 2. `npx wrangler login` → `npx wrangler d1 create lespot` を実行し、表示された `database_id` を `wrangler.jsonc` に入れる。【2026-12-05 済：`lespot`】
 3. `npx wrangler d1 migrations apply lespot --remote` でテーブルを作る。【2026-12-05 済】
-4. `npx wrangler secret put LESPOT_ADMIN_TOKEN` で管理用トークンを登録する。
-5. Redis の本番データを D1 へ移す（M5 で手順とスクリプトを用意する）。
-6. `npm run build && npx wrangler deploy` で公開する。
+4. `npx wrangler secret put LESPOT_ADMIN_TOKEN` で管理用トークンを登録する。【未。登録するまで管理APIは401で閉じている】
+5. スポットをD1へ入れる。【2026-12-05 済：空のD1への初期投入（`data/bootstrap-spots.json`。`data/spots/` の25件と同じ内容）で入れた。Redisの2件はこの25件に含まれる】
+6. `npm run build && npx wrangler deploy` で公開する。【2026-12-05 済：`lespot.zakkolab.com`（`wrangler.jsonc` の `routes`）。`workers.dev` のURLは出していない】
+
+### 公開後の確認と、元に戻す方法
+
+- 確認：`/` が200、`/api/spots` が25件、`/api/admin/spots` が認証なしで401、`/api/auth-providers` が `{"google":false,"line":false}`（ログインは準備中の表示）。
+- 前の版に戻す：`npx wrangler rollback`（直前のデプロイに戻る。D1の中身は戻らない）。
+- 公開を止める：`wrangler.jsonc` の `routes` を外してデプロイするか、Cloudflareの画面でWorkerのドメインを外す。旧サイトは残してあるので、URLの案内を戻せば閲覧は続けられる。
+- D1を前の状態に戻す：Cloudflareの画面のD1「Time Travel」（無料枠では過去7日）。
+- `zakkolab.com` のゾーンではCloudflare Web Analyticsのスクリプトが自動で差し込まれるが、CSP（`script-src 'self'`）で読み込みを止めている。ブラウザのコンソールにエラーが1件出るのはこのため。計測を使うかはオーナー判断（使うならCSPとプライバシーポリシーを直す）。
 
 ## ログイン（Google / LINE、M3・I-28）
 
