@@ -15,9 +15,8 @@
     {
       "binding": "DB",
       "database_name": "lespot",
-      // 本番用のD1を作成したら `wrangler d1 create lespot` が表示するIDに置き換える。
-      // ローカル開発（--local）ではこの値のままで動く。
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // 本番D1（2026-12-05作成、0001_spots.sql 適用済み）。ローカル開発は --local で .wrangler/ に別のDBを作る。
+      "database_id": "f2671092-b6c8-49b5-a7b5-0cb224f04830",
       "migrations_dir": "migrations",
     },
   ],

@@ -26,9 +26,9 @@ npm run cf:dev                                      # ビルド → ローカル
 
 ## 本番に出すまでにオーナーが行うこと（承認が必要）
 
-1. Cloudflare の無料アカウントを作る（Workers Free プラン。有料プランにはしない）。
-2. `npx wrangler login` → `npx wrangler d1 create lespot` を実行し、表示された `database_id` を `wrangler.jsonc` に入れる。
-3. `npx wrangler d1 migrations apply lespot --remote` でテーブルを作る。
+1. Cloudflare の無料アカウントを作る（Workers Free プラン。有料プランにはしない）。【2026-12-05 済】
+2. `npx wrangler login` → `npx wrangler d1 create lespot` を実行し、表示された `database_id` を `wrangler.jsonc` に入れる。【2026-12-05 済：`lespot`】
+3. `npx wrangler d1 migrations apply lespot --remote` でテーブルを作る。【2026-12-05 済】
 4. `npx wrangler secret put LESPOT_ADMIN_TOKEN` で管理用トークンを登録する。
 5. Redis の本番データを D1 へ移す（M5 で手順とスクリプトを用意する）。
 6. `npm run build && npx wrangler deploy` で公開する。
