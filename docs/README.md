@@ -30,7 +30,7 @@
 - [DB_OPERATIONS.md](DB_OPERATIONS.md)：Upstash Redisのバックアップ・管理
 - [DATA_EVIDENCE.md](DATA_EVIDENCE.md)：公開データの根拠・権利・確認状況
 - [DATA_CANDIDATES.md](DATA_CANDIDATES.md)：調査中の候補
-- [OPERATIONS.md](OPERATIONS.md)：日常運用と障害時対応
+- [OPERATIONS.md](OPERATIONS.md)：稼働点検・無料枠・バックアップ/復旧・障害時対応（Cloudflare）
 - [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md)：Vercel公開手順
 
 ## 品質・調査・意思決定

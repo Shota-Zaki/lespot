@@ -35,10 +35,8 @@ npm run cf:dev                                      # ビルド → ローカル
 
 ### 公開後の確認と、元に戻す方法
 
-- 確認：`/` が200、`/api/spots` が25件、`/api/admin/spots` が認証なしで401、`/api/auth-providers` が `{"google":false,"line":false}`（ログインは準備中の表示）。
-- 前の版に戻す：`npx wrangler rollback`（直前のデプロイに戻る。D1の中身は戻らない）。
-- 公開を止める：`wrangler.jsonc` の `routes` を外してデプロイするか、Cloudflareの画面でWorkerのドメインを外す。旧サイトは残してあるので、URLの案内を戻せば閲覧は続けられる。
-- D1を前の状態に戻す：D1のTime Travel（`npx wrangler d1 time-travel restore lespot --timestamp=<戻したい時刻>`。無料枠で戻せるのは過去7日。この手順は未実施で、実行前にオーナーの承認が必要）。
+- 確認：`npm run check:live`（GET だけで画面・公開API・認証なしの拒否・地図タイルを点検する）。
+- 前の版に戻す（`npx wrangler rollback`。D1の中身は戻らない）、公開を止める、D1を前の状態に戻す（Time Travel）、バックアップ：どれもオーナーの承認が要る。手順は [OPERATIONS.md](OPERATIONS.md) の「バックアップ・復旧」。
 - `zakkolab.com` のゾーンではCloudflare Web Analyticsのスクリプトが自動で差し込まれるが、CSP（`script-src 'self'`）で読み込みを止めている。ブラウザのコンソールにエラーが1件出るのはこのため。計測を使うかはオーナー判断（使うならCSPとプライバシーポリシーを直す）。
 
 ## ログイン（Google / LINE、M3・I-28）
@@ -84,7 +82,7 @@ npm run cf:dev                                      # ビルド → ローカル
 
 テーブルは `migrations/0005_submissions.sql`（`submissions`、`submission_votes`）。処理は `worker/submissionApi.ts`（入口）と `worker/submissions.ts`（D1の読み書き）。画面と共通の決まり（確認3人、文字数、場所の範囲）は `src/lib/submissionRules.ts`。
 
-**`0005_submissions.sql` は本番D1に未適用（2026-12-05時点）。オーナーの承認後に `npx wrangler d1 migrations apply lespot --remote` で適用する。**
+**`0005_submissions.sql` は本番D1に適用済み（2026-12-05）。**
 
 **順番は必ず「0005 の適用が先、デプロイが後」。** 逆にすると、新しいWorkerが `submissions` テーブルを消そうとして、アカウント削除（`DELETE /api/account`）が失敗する（テーブルが無いため、口コミやお気に入りの削除も含めて全体が取り消される）。`/api/submissions` も503になる（画面は投稿のピンを出さないだけで、ほかの機能は動く）。
 
@@ -129,4 +127,4 @@ npm run cf:dev                                      # ビルド → ローカル
 
 ## 無料枠
 
-無料枠（2026-12-05 時点）：Workers は1日10万リクエスト、D1 は5GB・書き込み1日10万行。無料枠を超えると止まるだけで課金はされない。
+無料枠（2026-12-06 公式ページで確認）：Workers は1日10万リクエスト、D1 は読み込み1日500万行・書き込み1日10万行・5GB。無料枠を超えると止まるだけで課金はされない。出典・リセット時刻・目安は [OPERATIONS.md](OPERATIONS.md) の「無料枠」。

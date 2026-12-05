@@ -206,6 +206,7 @@
 
 - 受入条件：公開`/`・`/api/spots`・管理画面公開・無認証管理API拒否・タイル障害の点検手順を明文化。Redis/Vercelの使用量・利用条件、バックアップ/復旧、エラー時の連絡/停止判断を`docs/OPERATIONS.md`等で再現できる。
 - 制約：ユーザーGPSや認証トークンを監視ログへ残さず、まず既存サービス/手動点検を利用。外部有料監視や通知サービスの追加は別途承認。
+- 状態（2026-12-06、担当：ざき）：実装済み・PR前。対象をCloudflare Workers＋D1に読み替え、GETだけの点検 `npm run check:live`（`scripts/check-live.ts`・`scripts/live-check.ts`、テスト `tests/live-check.test.ts`）と `docs/OPERATIONS.md`（定期点検・無料枠・バックアップ/復旧・タイル障害・停止判断・監視ログ）を追加。本番への `check:live` は FAIL 0件。ダッシュボードの使用量確認・`d1 export`・5割/8割の目安の確定はオーナー待ち。記録は `docs/worklog/2026-12-06-zaki-ops-check.md`。
 
 ### I-22 [P2] 個別スポットを共有できるURL
 
