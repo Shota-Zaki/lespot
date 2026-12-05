@@ -1,4 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import {
   areas,
   categories,
@@ -46,6 +55,7 @@ import { SubmissionDetail } from '../components/spots/SubmissionDetail';
 import { fetchPublishedSubmissions } from '../lib/submissionApi';
 import type { PublicSubmission } from '../lib/submissionRules';
 import { useFavorites } from '../hooks/useFavorites';
+import { isPlainEscape } from '../hooks/useModalSheet';
 import {
   hasSignInHint,
   loadAuthState,
@@ -258,6 +268,53 @@ export default function App() {
   const activePanel =
     data.status === 'error' && openPanel === 'closed' ? 'results' : openPanel;
 
+  /**
+   * 実際に描いているパネル。activePanel が 'place' でも、スポットが結果に無ければ描かない。
+   * 同時に描くのは1つだけ。
+   */
+  const renderedPanel: Exclude<Panel, 'closed'> | null =
+    activePanel === 'results'
+      ? 'results'
+      : activePanel === 'place' && selectedResult
+        ? 'place'
+        : selectedSubmission
+          ? 'submission'
+          : activePanel === 'info'
+            ? 'info'
+            : null;
+  const panelRef = useRef<HTMLElement | null>(null);
+  const listButtonRef = useRef<HTMLButtonElement | null>(null);
+  const infoButtonRef = useRef<HTMLButtonElement | null>(null);
+  const accountButtonRef = useRef<HTMLButtonElement | null>(null);
+  /**
+   * パネルを開いた元（一覧ボタン・ピンなど）。× と Escape で閉じたとき、ここへフォーカスを戻す。
+   * パネルは地図を操作しながら見るものなので、開いてもフォーカスは動かさず、閉じ込めない。
+   */
+  const panelOpener = useRef<HTMLElement | null>(null);
+  const shownPanel = useRef<typeof renderedPanel>(null);
+  useLayoutEffect(() => {
+    const previous = shownPanel.current;
+    shownPanel.current = renderedPanel;
+    if (!renderedPanel || renderedPanel === previous) return;
+    const active = document.activeElement;
+    const lost = !active || active === document.body;
+    // 描いていない状態から出たときだけ、開いた元を覚え直す（パネル同士の切り替えでは覚えたまま）
+    if (!previous)
+      panelOpener.current =
+        !lost &&
+        active instanceof HTMLElement &&
+        !panelRef.current?.contains(active)
+          ? active
+          : null;
+    // 開いた元（一覧のカード・検索の候補・「このエリアを検索」・保存済みのシート）が消えて
+    // フォーカスが body に落ちたときだけ、パネルの見出しへ移す。ほかの要素にあるときは奪わない。
+    // 読み込みの失敗で自動で出した結果パネル（panel は 'closed'）では動かさない。
+    if (lost && panel !== 'closed')
+      panelRef.current
+        ?.querySelector<HTMLElement>('h2[tabindex="-1"]')
+        ?.focus({ preventScroll: true });
+  }, [renderedPanel, panel]);
+
   function showToast(msg: string): void {
     setToastMessage(msg);
   }
@@ -372,6 +429,61 @@ export default function App() {
     setSelected(null);
     setExpanded(false);
   }
+  /**
+   * × や Escape で利用者がパネルを閉じる。開いた元がまだあれば、そこへフォーカスを戻す。
+   * 絞り込みの変更など、ほかの経路で閉じるときは closePanel だけを使い、フォーカスを動かさない。
+   */
+  function dismissPanel(): void {
+    const closing = shownPanel.current;
+    closePanel();
+    const opener = panelOpener.current;
+    panelOpener.current = null;
+    (
+      (opener && findOpener(opener)) ??
+      (closing ? panelFallback(closing) : null)
+    )?.focus({ preventScroll: true });
+  }
+  /**
+   * 開いた元がまだあればそれを、ピンが作り直されていれば（現在地の更新などで全ピンを作り直す）
+   * 同じスポット・投稿の新しいピンを返す。
+   */
+  function findOpener(opener: HTMLElement): HTMLElement | null {
+    if (opener.isConnected) return opener;
+    const { spotId, submissionId } = opener.dataset;
+    const [attribute, id] = spotId
+      ? (['data-spot-id', spotId] as const)
+      : submissionId
+        ? (['data-submission-id', submissionId] as const)
+        : [null, null];
+    if (!attribute) return null;
+    return (
+      Array.from(document.querySelectorAll<HTMLElement>(`[${attribute}]`)).find(
+        (element) => element.getAttribute(attribute) === id,
+      ) ?? null
+    );
+  }
+  /** 開いた元が無いときの戻り先（パネルごとに決める） */
+  function panelFallback(kind: Exclude<Panel, 'closed'>): HTMLElement | null {
+    if (kind === 'info') return infoButtonRef.current;
+    // 地図の入れ物は、MapLibre がキーボード操作用に Tab で移れるようにしている canvas。
+    // 地図を読み込めなかったときは一覧ボタンへ戻す
+    const mapTarget = document.querySelector<HTMLElement>(
+      '#spot-map .maplibregl-canvas[tabindex="0"]',
+    );
+    if (kind === 'submission') return mapTarget ?? listButtonRef.current;
+    return listButtonRef.current ?? mapTarget;
+  }
+  function handlePanelKeyDown(event: KeyboardEvent<HTMLElement>): void {
+    if (event.defaultPrevented || !isPlainEscape(event)) return;
+    // 入力欄の Escape では閉じない（口コミの書きかけを消さない）
+    if (
+      event.target instanceof Element &&
+      event.target.closest('input, textarea, select')
+    )
+      return;
+    event.preventDefault();
+    dismissPanel();
+  }
   function openSelectedInList(): void {
     if (!selectedId) return;
     openResults();
@@ -412,6 +524,19 @@ export default function App() {
   }
   function reloadSubmissions(): void {
     void fetchPublishedSubmissions(true).then(setSubmissions);
+  }
+  function dockButton(tab: DockTab): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`[data-dock-tab="${tab}"]`);
+  }
+  /** 近日公開の案内を閉じるとき、開いた元が消えていたら戻す先（開くボタンの近く） */
+  function fakeDoorFallback(eventId: TelemetryEventId): HTMLElement | null {
+    if (eventId === 'fake_door_dock_saved') return dockButton('saved');
+    if (eventId === 'fake_door_dock_post') return dockButton('post');
+    if (eventId === 'fake_door_account') return accountButtonRef.current;
+    return (
+      panelRef.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') ??
+      listButtonRef.current
+    );
   }
   function closeSaved(): void {
     setSavedOpen(false);
@@ -472,6 +597,7 @@ export default function App() {
         <button
           className={styles.submitHere}
           type="button"
+          data-submit-resume=""
           onClick={() => handleDockTab('post')}
         >
           投稿の続きを書く
@@ -522,6 +648,7 @@ export default function App() {
       {/* 右上ユーティリティ（アカウント + 使い方・情報ボタン + スポット一覧クイックアクセス） */}
       <div className={styles.utilityDock}>
         <button
+          ref={accountButtonRef}
           className={styles.accountButton}
           type="button"
           aria-label="アカウント"
@@ -544,6 +671,7 @@ export default function App() {
           </svg>
         </button>
         <button
+          ref={infoButtonRef}
           className={styles.utilityButton}
           type="button"
           aria-label="使い方・情報"
@@ -554,6 +682,7 @@ export default function App() {
           i
         </button>
         <button
+          ref={listButtonRef}
           className={`${styles.railIconButton} ${activePanel === 'results' ? styles.railIconActive : ''}`}
           type="button"
           // 見えている件数を名前にも含める（表示と読み上げを一致させる）
@@ -609,13 +738,15 @@ export default function App() {
       {activePanel === 'results' && (
         <section
           id="results"
+          ref={panelRef}
           className={`${styles.overlayPanel} ${styles.resultsPanel} ${sheetExtent === 'peek' ? styles.sheetPeek : sheetExtent === 'full' ? styles.sheetFull : ''}`}
           aria-labelledby="results-title"
+          onKeyDown={handlePanelKeyDown}
         >
           <SheetGrip onUp={extendResults} onDown={reduceResults} />
           <header className={styles.panelHeader}>
             <div>
-              <h2 id="results-title">
+              <h2 id="results-title" tabIndex={-1}>
                 休憩スポット{' '}
                 <span aria-live="polite">
                   {data.status === 'ready' ? `${results.length}件` : ''}
@@ -625,7 +756,7 @@ export default function App() {
             </div>
             <button
               className={styles.closeButton}
-              onClick={closePanel}
+              onClick={dismissPanel}
               aria-label="結果一覧を閉じる"
             >
               ×
@@ -686,13 +817,17 @@ export default function App() {
 
       {activePanel === 'place' && selectedResult && (
         <section
+          ref={panelRef}
           className={`${styles.overlayPanel} ${styles.placePanel} ${expanded ? styles.placeExpanded : ''}`}
           aria-labelledby="selected-place-title"
+          onKeyDown={handlePanelKeyDown}
         >
           <SheetGrip onUp={() => setExpanded(true)} onDown={reducePlace} />
           <header className={styles.placeHeader}>
             <div className={styles.placeHeaderBody}>
-              <h2 id="selected-place-title">{selectedResult.spot.name}</h2>
+              <h2 id="selected-place-title" tabIndex={-1}>
+                {selectedResult.spot.name}
+              </h2>
               <div className={styles.placeMetaRow}>
                 <span>{categories[selectedResult.spot.category]}</span>
                 {selectedWalkingLabel && (
@@ -719,7 +854,7 @@ export default function App() {
             </div>
             <button
               className={styles.closeButton}
-              onClick={closePanel}
+              onClick={dismissPanel}
               aria-label="スポット詳細を閉じる"
             >
               ×
@@ -792,12 +927,16 @@ export default function App() {
 
       {selectedSubmission && (
         <section
+          ref={panelRef}
           className={`${styles.overlayPanel} ${styles.placePanel}`}
           aria-labelledby="selected-submission-title"
+          onKeyDown={handlePanelKeyDown}
         >
           <header className={styles.placeHeader}>
             <div className={styles.placeHeaderBody}>
-              <h2 id="selected-submission-title">{selectedSubmission.name}</h2>
+              <h2 id="selected-submission-title" tabIndex={-1}>
+                {selectedSubmission.name}
+              </h2>
               <div className={styles.placeMetaRow}>
                 <span>{categories[selectedSubmission.category]}</span>
                 <span>利用者の投稿</span>
@@ -805,7 +944,7 @@ export default function App() {
             </div>
             <button
               className={styles.closeButton}
-              onClick={closePanel}
+              onClick={dismissPanel}
               aria-label="投稿の詳細を閉じる"
             >
               ×
@@ -825,17 +964,21 @@ export default function App() {
 
       {activePanel === 'info' && (
         <aside
+          ref={panelRef}
           className={`${styles.overlayPanel} ${styles.infoPanel}`}
           aria-labelledby="info-title"
+          onKeyDown={handlePanelKeyDown}
         >
           <header className={styles.panelHeader}>
             <div>
-              <h2 id="info-title">使い方・再訪ガイド</h2>
+              <h2 id="info-title" tabIndex={-1}>
+                使い方・再訪ガイド
+              </h2>
               <p>栄・久屋大通・矢場町の無料休憩スポット検索</p>
             </div>
             <button
               className={styles.closeButton}
-              onClick={closePanel}
+              onClick={dismissPanel}
               aria-label="情報を閉じる"
             >
               ×
@@ -989,6 +1132,7 @@ export default function App() {
           }}
           onRemove={toggleFavorite}
           onClose={closeSaved}
+          fallbackFocus={() => dockButton('saved')}
         />
       )}
 
@@ -1004,6 +1148,11 @@ export default function App() {
               NEAR_CURRENT_LOCATION_METERS,
           )}
           openedOnPreview={submitOnPreview}
+          // 「投稿の続きを書く」から開くとそのボタンは消えるので、閉じたら出し直したボタンか「投稿」へ戻す
+          fallbackFocus={() =>
+            document.querySelector<HTMLElement>('[data-submit-resume]') ??
+            dockButton('post')
+          }
           onRequestLogin={() => {
             closeSubmit();
             openAccount();
@@ -1028,6 +1177,7 @@ export default function App() {
           targetName={fakeDoorModal.targetName}
           onClose={closeFakeDoor}
           onLineAction={handleLineAction}
+          fallbackFocus={() => fakeDoorFallback(fakeDoorModal.eventId)}
         />
       )}
     </main>

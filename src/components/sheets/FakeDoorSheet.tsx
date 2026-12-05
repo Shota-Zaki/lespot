@@ -1,3 +1,4 @@
+import { useModalSheet } from '../../hooks/useModalSheet';
 import {
   TELEMETRY_EVENT_LABELS,
   type TelemetryEventId,
@@ -61,16 +62,24 @@ export function FakeDoorSheet({
   targetName,
   onClose,
   onLineAction,
+  fallbackFocus,
 }: {
   eventId: TelemetryEventId;
   targetName?: string;
   onClose: () => void;
   onLineAction: () => void;
+  /**
+   * 閉じるときに開いた元が消えていたら、フォーカスを戻す先
+   * （検索欄の下の「マイリスト」などは、シートを開くと検索の画面ごと消える）
+   */
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const info = FEATURE_DESCRIPTIONS[eventId];
+  const dialogRef = useModalSheet(onClose, fallbackFocus);
 
   return (
     <div
+      ref={dialogRef}
       className={styles.backdrop}
       role="dialog"
       aria-modal="true"
@@ -89,7 +98,7 @@ export function FakeDoorSheet({
           </button>
         </div>
 
-        <h2 id="fake-door-title" className={styles.heading}>
+        <h2 id="fake-door-title" className={styles.heading} tabIndex={-1}>
           この機能は近日公開予定です
         </h2>
 

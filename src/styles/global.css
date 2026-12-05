@@ -72,6 +72,11 @@ label {
   outline-offset: 2px;
 }
 
+/* シートを開いたときにプログラムでフォーカスを移す見出し（Tab では止まらない）には枠を出さない */
+h2[tabindex='-1']:focus {
+  outline: none;
+}
+
 .primary {
   color: white;
   border-color: var(--accent);

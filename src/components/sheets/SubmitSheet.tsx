@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AuthState } from '../../lib/authClient';
 import { categories } from '../../lib/config';
+import { useModalSheet } from '../../hooks/useModalSheet';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { focusOnMount } from '../../lib/focusOnMount';
 import {
@@ -91,6 +92,7 @@ export function SubmitSheet({
   onShowOnMap,
   onPublishedChange,
   onClose,
+  fallbackFocus,
 }: {
   /** ログイン状態。null は「まだ確かめていない」 */
   auth: AuthState | null;
@@ -112,6 +114,8 @@ export function SubmitSheet({
   /** 公開済みの投稿が増えた・減ったとき（地図のピンを読み直す） */
   onPublishedChange: () => void;
   onClose: () => void;
+  /** 閉じるときに開いた元が消えていたら、フォーカスを戻す先 */
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const signedIn = auth?.status === 'signedIn';
   const [tab, setTabState] = useState<Tab>(remembered.tab);
@@ -130,6 +134,22 @@ export function SubmitSheet({
    * （'location'＝この場所を投稿する、`cancel:<id>`＝その投稿の取り消す）
    */
   const { setReturnFocusTo, returnFocusRef } = useReturnFocus();
+  // Escape は一番内側だけを閉じる。確認が出ていれば確認を閉じて（「やめる」と同じ）元のボタンへ戻し、
+  // なければシートを閉じる。送信中は確認を閉じない。
+  const dialogRef = useModalSheet(() => {
+    if (confirmingLocation || confirmingCancel !== null) {
+      if (busy) return;
+      if (confirmingLocation) {
+        setConfirmingLocation(false);
+        setReturnFocusTo('location');
+      } else {
+        setConfirmingCancel(null);
+        setReturnFocusTo(`cancel:${confirmingCancel}`);
+      }
+      return;
+    }
+    onClose();
+  }, fallbackFocus);
 
   function setTab(next: Tab): void {
     remembered.tab = next;
@@ -376,6 +396,7 @@ export function SubmitSheet({
 
   return (
     <div
+      ref={dialogRef}
       className={styles.backdrop}
       role="dialog"
       aria-modal="true"
@@ -383,7 +404,7 @@ export function SubmitSheet({
     >
       <div className={styles.card}>
         <div className={styles.topRow}>
-          <h2 id="submit-title" className={styles.heading}>
+          <h2 id="submit-title" className={styles.heading} tabIndex={-1}>
             スポットを投稿
           </h2>
           <button

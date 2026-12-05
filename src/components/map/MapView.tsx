@@ -483,6 +483,8 @@ export default function MapView({
       element.type = 'button';
       element.classList.add(styles.pin!);
       element.dataset.pinGenre = genre;
+      // ピンを作り直した後も、パネルを閉じたときに同じスポットのピンへフォーカスを戻すため
+      element.dataset.spotId = spot.id;
       element.dataset.labelSide = 'right';
       element.dataset.estimatedLabelWidth = String(
         estimateSpotLabelWidthPx(spot.name),
@@ -526,6 +528,7 @@ export default function MapView({
       const element = document.createElement('button');
       element.type = 'button';
       element.classList.add(styles.submissionPin!);
+      element.dataset.submissionId = submission.id;
       element.title = `${submission.name}（利用者の投稿）`;
       element.setAttribute(
         'aria-label',
