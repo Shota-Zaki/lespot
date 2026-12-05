@@ -125,7 +125,12 @@ export function ReviewSection({
   function remove(id: string): void {
     if (state.status !== 'ready') return;
     void act(async () => {
-      await deleteReview(id);
+      try {
+        await deleteReview(id);
+      } catch (error) {
+        // すでに消えている（運営者が先に消したなど）なら、消せたものとして扱う
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
       setState({
         status: 'ready',
         reviews: state.reviews.filter((review) => review.id !== id),
@@ -248,7 +253,7 @@ export function ReviewSection({
               <p className={styles.note}>
                 {own.hidden
                   ? 'あなたの口コミは、通報があったため非公開になっています。運営者が確認します。'
-                  : 'あなたの口コミは投稿済みです。一覧に出るまで1分ほどかかることがあります。'}
+                  : 'あなたの口コミは投稿済みです（この一覧には出ていないことがあります）。'}
               </p>
               <button
                 type="button"
@@ -276,9 +281,10 @@ export function ReviewSection({
                 onChange={(event) => setDraft(event.target.value)}
               />
               <p className={styles.note}>
-                {userName
-                  ? `アカウントの表示名「${userName}」で公開されます。`
-                  : 'アカウントの表示名で公開されます。'}
+                {/* サーバーが保存する名前と同じ整え方（前後の空白を除き、40文字まで） */}
+                {userName?.trim()
+                  ? `アカウントの表示名「${userName.trim().slice(0, 40)}」で公開されます。`
+                  : '「利用者」という名前で公開されます。'}
               </p>
               <div className={styles.formFooter}>
                 <span className={styles.counter}>

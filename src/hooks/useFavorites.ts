@@ -58,14 +58,15 @@ export function useFavorites(signedIn: boolean): Favorites {
       try {
         const local = loadLocalFavorites();
         const server = await fetchFavorites();
-        // 端末内の分は、アカウントの上限に収まる数だけ引き継ぐ（収まらない分は引き継がない）
-        const missing = local
-          .filter((id) => !server.includes(id))
-          .slice(0, Math.max(0, MAX_LOCAL - server.length));
+        // 端末内の分は、アカウントの上限に収まる数だけ引き継ぐ。
+        // 収まらない分は消さずに端末内へ残す（ログアウトすると、また見える）。
+        const unsaved = local.filter((id) => !server.includes(id));
+        const room = Math.max(0, MAX_LOCAL - server.length);
+        const missing = unsaved.slice(0, room);
         const merged =
           missing.length > 0 ? await changeFavorites({ add: missing }) : server;
         if (cancelled) return;
-        saveLocalFavorites([]);
+        saveLocalFavorites(unsaved.slice(room));
         idsRef.current = merged;
         syncedRef.current = true;
         setIds(merged);
@@ -85,8 +86,12 @@ export function useFavorites(signedIn: boolean): Favorites {
   async function toggle(spotId: string): Promise<string | null> {
     // ログイン直後の読み込み中に押された分は、読み込みが終わってからアカウントへ反映する。
     // 待たずに端末内へ書くと、読み込みの完了時に上書きされて消える。
-    if (signedIn && !syncedRef.current && syncing.current)
-      await syncing.current;
+    // 待っている間にログアウトして入り直した場合は、新しい読み込みを待ち直す。
+    while (signedIn && !syncedRef.current && syncing.current) {
+      const waited = syncing.current;
+      await waited;
+      if (syncing.current === waited) break;
+    }
     const before = idsRef.current;
     const saved = before.includes(spotId);
     const next = saved
@@ -94,17 +99,22 @@ export function useFavorites(signedIn: boolean): Favorites {
       : [...before, spotId];
     if (!saved && next.length > MAX_LOCAL)
       return '保存できる件数の上限に達しています';
+    // 続けて押された操作が同じ一覧を元にしないよう、すぐに更新する
+    idsRef.current = next;
     setIds(next);
     if (!(signedIn && syncedRef.current)) {
       saveLocalFavorites(next);
       return null;
     }
     try {
-      setIds(
-        await changeFavorites(saved ? { remove: [spotId] } : { add: [spotId] }),
+      const stored = await changeFavorites(
+        saved ? { remove: [spotId] } : { add: [spotId] },
       );
+      idsRef.current = stored;
+      setIds(stored);
       return null;
     } catch (error) {
+      idsRef.current = before;
       setIds(before);
       return error instanceof Error ? error.message : '保存できませんでした';
     }

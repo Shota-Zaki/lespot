@@ -19,6 +19,8 @@ export const REVIEWS_PER_SPOT = 50;
 export const MAX_REVIEW_POSTS_PER_HOUR = 10;
 /** 1時間にお気に入りを追加・削除できる件数（端末からの引き継ぎ200件が収まる大きさ） */
 export const MAX_FAVORITE_CHANGES_PER_HOUR = 600;
+/** 1時間に通報できる回数（同じ口コミへの繰り返しでも D1 を読み書きするため） */
+export const MAX_REPORTS_PER_HOUR = 30;
 /** この人数から通報されたら、運営者が判断するまで非公開にする */
 export const REPORTS_TO_HIDE = 3;
 
@@ -102,7 +104,8 @@ export async function changeFavorites(
   if (statements.length === 0) return before;
   await db.batch(statements);
   // 反映後の一覧は手元で作る（もう一度読むと、最大200行の読み込みが増える）。
-  // 並びは listFavorites と同じ（保存した順。同時に足した分はIDの順）。
+  // 並びは通常 listFavorites と同じ（保存した順。同時に足した分はIDの順）。
+  // 保存の時刻が既存の行と同じになった場合は、次に読み込んだときに並びが変わることがある。
   return [...before.filter((id) => !remove.includes(id)), ...add];
 }
 
