@@ -1,12 +1,11 @@
 import styles from './WhooBottomDock.module.css';
 
-export type DockTab = 'post' | 'chat' | 'saved';
+export type DockTab = 'post' | 'saved';
 
 export function WhooBottomDock({
   activeTab,
   onSelectTab,
   savedCount,
-  hasUnreadChat,
   onLocate,
   geoPending,
   geoActive,
@@ -15,7 +14,6 @@ export function WhooBottomDock({
   activeTab: DockTab | null;
   onSelectTab: (tab: DockTab) => void;
   savedCount: number;
-  hasUnreadChat: boolean;
   onLocate: () => void;
   geoPending: boolean;
   geoActive: boolean;
@@ -24,7 +22,7 @@ export function WhooBottomDock({
   return (
     <>
       <nav className={styles.centerDock} aria-label="メインアクション">
-        {/* 左：投稿（右から「保存済みの場所」「チャット」「投稿」の順） */}
+        {/* 左：投稿 */}
         <button
           type="button"
           className={`${styles.dockButton} ${activeTab === 'post' ? styles.active : ''}`}
@@ -48,49 +46,6 @@ export function WhooBottomDock({
           </span>
           <span className={styles.label} aria-hidden="true">
             投稿
-          </span>
-        </button>
-
-        {/* 中央：チャット */}
-        <button
-          type="button"
-          className={`${styles.dockButton} ${activeTab === 'chat' ? styles.active : ''}`}
-          aria-label="チャット"
-          aria-pressed={activeTab === 'chat'}
-          onClick={() => onSelectTab('chat')}
-        >
-          <span className={styles.iconWrap} aria-hidden="true">
-            <svg
-              width="23"
-              height="23"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-3.8 3.2A.6.6 0 0 1 5 18.7V6.5Z" />
-              <circle
-                cx="9.2"
-                cy="10"
-                r="1"
-                fill="currentColor"
-                stroke="none"
-              />
-              <circle cx="12" cy="10" r="1" fill="currentColor" stroke="none" />
-              <circle
-                cx="14.8"
-                cy="10"
-                r="1"
-                fill="currentColor"
-                stroke="none"
-              />
-            </svg>
-            {hasUnreadChat && <span className={styles.chatUnreadDot} />}
-          </span>
-          <span className={styles.label} aria-hidden="true">
-            チャット
           </span>
         </button>
 

@@ -53,7 +53,6 @@ interface FakeDoorModalState {
 
 const DOCK_TAB_TO_TELEMETRY: Record<DockTab, TelemetryEventId> = {
   post: 'fake_door_dock_post',
-  chat: 'fake_door_dock_chat',
   saved: 'fake_door_dock_saved',
 };
 
@@ -451,12 +450,11 @@ export default function App() {
         </button>
       </div>
 
-      {/* whoo風 下部3ボタン（右から「保存済みの場所」「チャット」「投稿」）+ 右下現在地ボタン */}
+      {/* whoo風 下部2ボタン（左から「投稿」「保存済みの場所」）+ 右下現在地ボタン */}
       <WhooBottomDock
         activeTab={activeDockTab}
         onSelectTab={handleDockTab}
         savedCount={0}
-        hasUnreadChat={false}
         onLocate={handleLocateReturn}
         geoPending={geo.pending}
         geoActive={hasUserLocation}

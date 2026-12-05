@@ -57,15 +57,6 @@ const FEATURE_DESCRIPTIONS: Record<
       '運営確認後のマップ掲載でみんなの休憩スポットを拡充',
     ],
   },
-  fake_door_dock_chat: {
-    featureTitle: 'エリア口コミ・リアルタイム共有',
-    description:
-      '完全版では、栄・久屋大通・矢場町エリアの「今ここ空いてるよ」といった最新メモを共有できるようになります。',
-    bullets: [
-      'エリア別のリアルタイム空席・混雑ひとこと共有',
-      'イベント日や雨の日の屋内スポット情報交換',
-    ],
-  },
   fake_door_dock_saved: {
     featureTitle: '保存済みの場所リスト',
     description:

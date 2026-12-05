@@ -4,6 +4,7 @@ import { afterEach, it, expect, vi } from 'vitest';
 import App from '../src/app/App';
 import Admin from '../src/admin/Admin';
 import { loadSpots } from '../src/data/spotRepository';
+import { loadTelemetryStore } from '../src/lib/telemetry';
 import { spots } from './fixtures';
 
 vi.mock('../src/data/spotRepository', () => ({ loadSpots: vi.fn() }));
@@ -311,8 +312,8 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   const dockButtons = Array.from(dock.querySelectorAll('button')).map((btn) =>
     btn.getAttribute('aria-label'),
   );
-  // 左から 投稿 → チャット → 保存済みの場所（右から 保存済みの場所 → チャット → 投稿）
-  expect(dockButtons).toEqual(['投稿', 'チャット', '保存済みの場所']);
+  // 左から 投稿 → 保存済みの場所（チャットは作らない）
+  expect(dockButtons).toEqual(['投稿', '保存済みの場所']);
 
   // 下部ドックは近日公開（フェイクドア）モーダルを開き、クリック需要を記録する
   await userEvent.click(screen.getByRole('button', { name: '投稿' }));
@@ -616,4 +617,22 @@ it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin'
     ).toBeInTheDocument(),
   );
   expect(screen.getByText('栄広場ベンチ')).toBeInTheDocument();
+});
+
+it('ignores telemetry entries of removed features left in localStorage', () => {
+  window.localStorage.setItem(
+    'lespot.telemetry.v1',
+    JSON.stringify({
+      fake_door_dock_chat: {
+        count: 3,
+        lastClickedAt: '2026-11-01T00:00:00.000Z',
+      },
+      fake_door_dock_post: {
+        count: 1,
+        lastClickedAt: '2026-11-02T00:00:00.000Z',
+      },
+    }),
+  );
+  expect(Object.keys(loadTelemetryStore())).toEqual(['fake_door_dock_post']);
+  window.localStorage.clear();
 });
