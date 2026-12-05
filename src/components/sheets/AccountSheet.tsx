@@ -155,7 +155,7 @@ export function AccountSheet({
         {state.status === 'signedIn' && confirmingDelete && (
           <>
             <p className={styles.text}>
-              アカウントを削除すると、保存済みの場所と、あなたが書いた口コミがすべて消えます。元に戻すことはできません。
+              アカウントを削除すると、保存済みの場所、あなたが書いた口コミ、あなたが投稿したスポットがすべて消えます。元に戻すことはできません。
             </p>
             <div className={styles.actions}>
               <button

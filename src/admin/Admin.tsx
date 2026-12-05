@@ -24,6 +24,7 @@ import type {
   SpotPhoto,
 } from '../lib/validation';
 import { ReviewModeration } from './ReviewModeration';
+import { SubmissionModeration } from './SubmissionModeration';
 import styles from './Admin.module.css';
 
 type Stored = { revision: number; data: Dataset };
@@ -849,6 +850,7 @@ export default function Admin() {
               new Map(record.data.spots.map((spot) => [spot.id, spot.name]))
             }
           />
+          <SubmissionModeration token={token} />
         </>
       )}
 

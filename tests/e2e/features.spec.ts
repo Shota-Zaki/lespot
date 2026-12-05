@@ -138,3 +138,68 @@ test('serves the terms and privacy pages', async ({ page }) => {
     await expectAccessible(page);
   }
 });
+
+test('shows a published user post as unverified and asks for login to post', async ({
+  page,
+}) => {
+  // 利用者の投稿（I-32）。公開済みの投稿は、運営者のスポットとは別のピンで地図に出る
+  await page.route('**/api/submissions', (r) =>
+    r.fulfill({
+      json: {
+        submissions: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            name: '架空テスト用の投稿ベンチ',
+            category: 'rest',
+            lat: 35.1702,
+            lon: 136.9092,
+            cost: 'unknown',
+            note: 'テスト用の目印',
+            authorName: 'のだ',
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/auth-providers', (r) =>
+    r.fulfill({ json: { google: true, line: true } }),
+  );
+  await page.route('**/api/auth/get-session', (r) => r.fulfill({ json: null }));
+  await page.goto('/');
+
+  const pin = page.getByRole('button', {
+    name: '架空テスト用の投稿ベンチ（利用者の投稿）を選択',
+  });
+  await expect(pin).toBeVisible();
+  // ほかのピンの名前が重なっていても開けるよう、キーボードで選ぶ
+  await pin.focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { name: '架空テスト用の投稿ベンチ' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('利用者の投稿です。運営者は内容を確認していません。'),
+  ).toBeVisible();
+  // 出典・確認日を持たないので「確認済み」とは出さない。料金は「未確認」
+  await expect(page.getByText('確認済み')).toHaveCount(0);
+  await expect(page.getByText('未確認', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '間違っている' })).toHaveCount(
+    0,
+  );
+  await expectAccessible(page);
+
+  // スマートフォンでは詳細のシートが下のボタンに重なるので、先に閉じる
+  await page.getByRole('button', { name: '投稿の詳細を閉じる' }).click();
+  await page.getByRole('button', { name: '投稿', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'スポットを投稿' });
+  await expect(
+    sheet.getByText(/投稿と確認にはログインが必要です/),
+  ).toBeVisible();
+  await expect(sheet.getByRole('textbox', { name: '名前' })).toHaveCount(0);
+  await expectAccessible(page);
+
+  await sheet.getByRole('button', { name: 'ログインして投稿する' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Googleでログイン' }),
+  ).toBeVisible();
+});

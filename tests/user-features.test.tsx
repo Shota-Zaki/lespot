@@ -37,6 +37,9 @@ function stubApi(initial: { signedIn?: boolean } = {}) {
     const body = init?.body
       ? (JSON.parse(String(init.body)) as Record<string, unknown>)
       : {};
+    // 公開済みの利用者の投稿は、ログインと関係なく起動時に1回だけ読む（calls には数えない）
+    if (url.pathname === '/api/submissions' && method === 'GET')
+      return Response.json({ submissions: [] });
     state.calls.push(`${method} ${url.pathname}`);
     const needLogin = () =>
       Response.json({ error: 'ログインが必要です' }, { status: 401 });

@@ -7,6 +7,7 @@ import {
   type GetUser,
   type SessionUser,
 } from './session';
+import { clearSubmissionsCache } from './submissions';
 import {
   MAX_FAVORITE_CHANGES_PER_HOUR,
   MAX_REPORTS_PER_HOUR,
@@ -30,7 +31,7 @@ import {
 // お気に入り・口コミ・アカウント削除の API（I-29〜I-31）。
 // 閲覧（口コミの一覧）はログイン不要。書き込みはログインと同一オリジンからの送信が必要。
 
-const MAX_BODY = 20_000;
+export const MAX_BODY = 20_000;
 const REVIEW_ID = /^[0-9a-f-]{36}$/;
 
 /**
@@ -46,16 +47,18 @@ export function clearReviewsCache(spotId?: string): void {
   else reviewsCache.delete(spotId);
 }
 
-const loginRequired = () => json({ error: 'ログインが必要です' }, 401);
-const badOrigin = () => json({ error: '不正な送信元です' }, 403);
-const badInput = () => json({ error: '入力内容が不正です' }, 400);
-const notFound = () => json({ error: '見つかりません' }, 404);
-const notAllowed = () => json({ error: '許可されていない操作です' }, 405);
-const tooMany = (error: string) => json({ error }, 429);
-const HOUR_MS = 60 * 60 * 1000;
+// 共通の応答とログイン確認は、スポット投稿の API（submissionApi.ts）でも使う
+export const loginRequired = () => json({ error: 'ログインが必要です' }, 401);
+export const badOrigin = () => json({ error: '不正な送信元です' }, 403);
+export const badInput = () => json({ error: '入力内容が不正です' }, 400);
+export const notFound = () => json({ error: '見つかりません' }, 404);
+export const notAllowed = () =>
+  json({ error: '許可されていない操作です' }, 405);
+export const tooMany = (error: string) => json({ error }, 429);
+export const HOUR_MS = 60 * 60 * 1000;
 
 /** 書き込みの共通確認。送信元とログイン（D1 で確かめる）を見て、利用者か拒否の応答を返す */
-async function writer(
+export async function writer(
   request: Request,
   env: Env,
   getUser: GetUser,
@@ -189,6 +192,8 @@ async function account(
   if (user instanceof Response) return user;
   for (const spotId of await deleteAccount(env.DB, user.id))
     clearReviewsCache(spotId);
+  // 本人の公開済みの投稿も消えるので、公開一覧を作り直す
+  clearSubmissionsCache();
   const response = json({ ok: true });
   const secure = new URL(request.url).protocol === 'https:';
   for (const cookie of expiredSessionCookies(secure))

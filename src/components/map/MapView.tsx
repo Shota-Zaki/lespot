@@ -11,6 +11,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Coordinates } from '../../lib/validation';
 import type { SearchResult } from '../../lib/search';
 import type { MapViewport } from '../../lib/mapViewport';
+import type { PublicSubmission } from '../../lib/submissionRules';
 import type { LocatedPoint } from '../../hooks/useGeolocation';
 import {
   PIN_THEMES,
@@ -30,6 +31,7 @@ import styles from './MapView.module.css';
 setWorkerUrl(workerUrl);
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const NO_SUBMISSIONS: PublicSubmission[] = [];
 
 function estimateSpotLabelWidthPx(name: string): number {
   let units = 0;
@@ -101,6 +103,11 @@ export default function MapView({
   onSelect,
   onViewportChange,
   cameraKey = 0,
+  submissions = NO_SUBMISSIONS,
+  selectedSubmission = null,
+  onSelectSubmission,
+  onCenterChange,
+  preview = null,
 }: {
   results: SearchResult[];
   origin: Coordinates;
@@ -109,6 +116,14 @@ export default function MapView({
   onSelect: (id: string) => void;
   onViewportChange?: (viewport: MapViewport) => void;
   cameraKey?: number;
+  /** 公開済みの利用者の投稿。運営者のスポットとは別の見た目のピンで出す */
+  submissions?: PublicSubmission[];
+  selectedSubmission?: string | null;
+  onSelectSubmission?: (id: string) => void;
+  /** 地図の中心が変わるたびに呼ぶ（投稿の場所に使う。現在地ではない） */
+  onCenterChange?: (center: Coordinates) => void;
+  /** 確認待ちの投稿の場所。変わったら地図をそこへ動かし、目印を出す */
+  preview?: Coordinates | null;
 }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -119,13 +134,19 @@ export default function MapView({
   const userLocationRef = useRef<LocatedPoint | null>(userLocation);
   const onSelectRef = useRef(onSelect);
   const onViewportRef = useRef(onViewportChange);
+  const submissionMarkers = useRef(new Map<string, Marker>());
+  const previewMarker = useRef<Marker | null>(null);
+  const onSelectSubmissionRef = useRef(onSelectSubmission);
+  const onCenterRef = useRef(onCenterChange);
   const oldCameraKey = useRef(cameraKey);
   const [tileError, setTileError] = useState(false);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
     onViewportRef.current = onViewportChange;
-  }, [onSelect, onViewportChange]);
+    onSelectSubmissionRef.current = onSelectSubmission;
+    onCenterRef.current = onCenterChange;
+  }, [onSelect, onViewportChange, onSelectSubmission, onCenterChange]);
 
   const updatePinLabelSides = useCallback(() => {
     const m = map.current;
@@ -210,6 +231,7 @@ export default function MapView({
     if (!container.current) return;
     const host = container.current;
     const markerStore = markers.current;
+    const submissionStore = submissionMarkers.current;
     let m: MapLibreMap;
     try {
       const options: MapOptions = {
@@ -249,9 +271,15 @@ export default function MapView({
       if (e && 'originalEvent' in e && !e.originalEvent) return;
       userMovePending = true;
     };
+    const reportCenter = () => {
+      const center = m.getCenter();
+      onCenterRef.current?.({ lat: center.lat, lon: center.lng });
+    };
+    reportCenter();
     const moved = () => {
       syncZoomAttr();
       updatePinLabelSides();
+      reportCenter();
       if (!userMovePending) return;
       userMovePending = false;
       emitViewport();
@@ -374,6 +402,10 @@ export default function MapView({
       m.off('load', mapLoaded);
       markerStore.forEach((marker) => marker.remove());
       markerStore.clear();
+      submissionStore.forEach((marker) => marker.remove());
+      submissionStore.clear();
+      previewMarker.current?.remove();
+      previewMarker.current = null;
       userMarker.current?.remove();
       userMarker.current = null;
       m.remove();
@@ -481,6 +513,65 @@ export default function MapView({
     const marker = selected ? markers.current.get(selected) : undefined;
     if (marker) map.current?.panTo(marker.getLngLat(), { animate: false });
   }, [selected, results]);
+
+  // 利用者の投稿のピン。運営者のスポットと取り違えないよう、形と色を変え、名前に「利用者の投稿」を入れる
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    submissionMarkers.current.forEach((marker) => marker.remove());
+    submissionMarkers.current.clear();
+    submissions.forEach((submission) => {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.classList.add(styles.submissionPin!);
+      element.title = `${submission.name}（利用者の投稿）`;
+      element.setAttribute(
+        'aria-label',
+        `${submission.name}（利用者の投稿）を選択`,
+      );
+      element.setAttribute('aria-pressed', 'false');
+      const dot = document.createElement('span');
+      dot.className = styles.submissionPinDot!;
+      dot.setAttribute('aria-hidden', 'true');
+      element.appendChild(dot);
+      element.addEventListener('click', () =>
+        onSelectSubmissionRef.current?.(submission.id),
+      );
+      const marker = new Marker({ element, anchor: 'center' })
+        .setLngLat([submission.lon, submission.lat])
+        .addTo(m);
+      submissionMarkers.current.set(submission.id, marker);
+    });
+  }, [submissions]);
+
+  useEffect(() => {
+    for (const [id, marker] of submissionMarkers.current) {
+      const on = id === selectedSubmission;
+      marker.getElement().classList.toggle(styles.submissionPinActive!, on);
+      marker.getElement().setAttribute('aria-pressed', String(on));
+    }
+    const marker = selectedSubmission
+      ? submissionMarkers.current.get(selectedSubmission)
+      : undefined;
+    if (marker) map.current?.panTo(marker.getLngLat(), { animate: false });
+  }, [selectedSubmission, submissions]);
+
+  // 確認待ちの投稿の「地図で見る」。検索の起点は変えず、地図だけを動かして目印を出す
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    previewMarker.current?.remove();
+    previewMarker.current = null;
+    if (!preview) return;
+    const element = document.createElement('div');
+    element.className = styles.previewMark!;
+    element.setAttribute('aria-hidden', 'true');
+    previewMarker.current = new Marker({ element, anchor: 'center' })
+      .setLngLat([preview.lon, preview.lat])
+      .addTo(m);
+    m.jumpTo({ center: [preview.lon, preview.lat], zoom: 17 });
+    syncZoomAttr();
+  }, [preview, syncZoomAttr]);
 
   const getCurrentZoom = useCallback(() => {
     const m = map.current;
