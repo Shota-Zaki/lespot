@@ -9,3 +9,5 @@ coverage/
 .openai/
 .vercel/
 backups/
+.wrangler/
+.dev.vars

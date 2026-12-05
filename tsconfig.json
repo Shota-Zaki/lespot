@@ -20,5 +20,5 @@
       "@testing-library/jest-dom"
     ]
   },
-  "include": ["src", "scripts", "tests", "*.ts"]
+  "include": ["src", "scripts", "tests", "worker", "*.ts"]
 }

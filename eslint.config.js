@@ -8,6 +8,7 @@ export default ts.config(
       'node_modules/**',
       'test-results/**',
       'playwright-report/**',
+      '.wrangler/**',
     ],
   },
   js.configs.recommended,
