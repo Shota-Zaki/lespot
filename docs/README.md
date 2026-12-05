@@ -32,6 +32,6 @@
 - [TEST_PLAN.md](TEST_PLAN.md)：テスト範囲と方法
 - [VERIFICATION.md](VERIFICATION.md)：実行済み検証と未検証事項
 - [DECISIONS.md](DECISIONS.md)：技術・運用の決定記録
-- [REQUIREMENTS.md](REQUIREMENTS.md)：要求仕様
+- [REQUIREMENTS.md](REQUIREMENTS.md)：要求仕様（v3、2026-12-05ヒアリング反映）
 - [FREE_MVP_STRATEGY.md](FREE_MVP_STRATEGY.md)：無料MVPの比較・採用理由
 - [RESEARCH_AND_COSTS.md](RESEARCH_AND_COSTS.md)：外部サービス・料金・ライセンス調査
