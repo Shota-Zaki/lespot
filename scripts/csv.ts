@@ -22,13 +22,21 @@ export const columns = [
 
 export const optionalColumns = [
   'accessNote',
-  'seatScale',
+  'seatCapacity',
+  'smokingArea',
   'seatDetail',
   'amenities',
   'photos',
 ];
 
-const allAllowedColumns = new Set([...columns, ...optionalColumns]);
+/** 旧CSVの列。読み込みだけ受け付け、validation の normalizeLegacySpot で新形式へ読み替える */
+const legacyColumns = ['seatScale'];
+
+const allAllowedColumns = new Set([
+  ...columns,
+  ...optionalColumns,
+  ...legacyColumns,
+]);
 
 export function exportCsv(data: Dataset): string {
   const quote = (value: unknown) => {
@@ -41,7 +49,8 @@ export function exportCsv(data: Dataset): string {
   const hasExtended = parsed.spots.some(
     (s) =>
       s.accessNote !== undefined ||
-      s.seatScale !== undefined ||
+      s.seatCapacity !== undefined ||
+      s.smokingArea !== undefined ||
       s.seatDetail !== undefined ||
       s.amenities !== undefined ||
       s.photos !== undefined,
@@ -58,7 +67,8 @@ export function exportCsv(data: Dataset): string {
           ...spot,
           facilities: spot.facilities.join('|'),
           accessNote: spot.accessNote ?? '',
-          seatScale: spot.seatScale ?? '',
+          seatCapacity: spot.seatCapacity ?? '',
+          smokingArea: spot.smokingArea ?? '',
           seatDetail: spot.seatDetail ?? '',
           amenities: spot.amenities ? JSON.stringify(spot.amenities) : '',
           photos: spot.photos ? JSON.stringify(spot.photos) : '',
@@ -117,6 +127,8 @@ export function importCsv(content: string, today?: string): Dataset {
         fixture: r.fixture === 'false' ? false : true,
       };
       if (r.accessNote?.trim()) base.accessNote = r.accessNote.trim();
+      if (r.seatCapacity?.trim()) base.seatCapacity = r.seatCapacity.trim();
+      if (r.smokingArea?.trim()) base.smokingArea = r.smokingArea.trim();
       if (r.seatScale?.trim()) base.seatScale = r.seatScale.trim();
       if (r.seatDetail?.trim()) base.seatDetail = r.seatDetail.trim();
       if (r.amenities?.trim()) base.amenities = JSON.parse(r.amenities);

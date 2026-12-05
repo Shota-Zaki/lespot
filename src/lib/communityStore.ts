@@ -1,6 +1,7 @@
-import { categories, costs } from './config';
+import type { costs } from './config';
+import type { SpotCategory } from './validation';
 
-export type SpotCategory = keyof typeof categories;
+export type { SpotCategory };
 export type SpotCost = keyof typeof costs;
 
 export type ChatChannel = 'all' | 'sakae' | 'meieki' | 'osu';
@@ -20,21 +21,12 @@ export interface ChatMessage {
   createdAt: string;
 }
 
-export type CrowdLevel = 'quiet' | 'normal' | 'busy';
-
-export const CROWD_LABELS: Record<CrowdLevel, string> = {
-  quiet: 'ゆったり',
-  normal: 'ふつう',
-  busy: 'やや混雑',
-};
-
 export interface UserSpotPost {
   id: string;
   spotName: string;
   areaLabel: string;
   category: SpotCategory;
   cost: SpotCost;
-  crowd: CrowdLevel;
   memo: string;
   createdAt: string;
 }
@@ -124,7 +116,6 @@ export function createUserSpotPost(input: {
   areaLabel: string;
   category: SpotCategory;
   cost: SpotCost;
-  crowd: CrowdLevel;
   memo: string;
   now?: Date;
 }): { ok: true; post: UserSpotPost } | { ok: false; error: string } {
@@ -149,7 +140,6 @@ export function createUserSpotPost(input: {
       areaLabel: input.areaLabel.trim() || '名古屋エリア',
       category: input.category,
       cost: input.cost,
-      crowd: input.crowd,
       memo,
       createdAt: dateText,
     },

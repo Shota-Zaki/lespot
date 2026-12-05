@@ -1,8 +1,9 @@
 export const categories = {
-  park: '公園・広場',
-  public: '公共施設',
+  rest: 'ベンチ・休憩スペース',
+  smoking: '喫煙所',
+  toilet: 'トイレ',
+  charging: '充電スポット',
   cafe: 'カフェ',
-  other: 'その他',
 } as const;
 
 export const costs = {
@@ -11,10 +12,16 @@ export const costs = {
   unknown: '料金未確認',
 } as const;
 
-export const seatScaleLabels = {
-  few: '少なめ（～5人）',
-  normal: '普通（6人から～15人）',
-  many: '多め（15人～）',
+export const seatCapacityLabels = {
+  '1-2': '1〜2人',
+  '3-5': '3〜5人',
+  '6-10': '6〜10人',
+  '10+': '10人以上',
+} as const;
+
+export const smokingAreaLabels = {
+  indoor: '屋内の喫煙所',
+  outdoor: '屋外の喫煙所',
 } as const;
 
 export const seatingTypeLabels = {
@@ -71,12 +78,6 @@ export const powerLevelLabels = {
   none: 'なし',
 } as const;
 
-export const crowdLevelLabels = {
-  quiet: '静かめ',
-  normal: '普通',
-  lively: 'にぎやか',
-} as const;
-
 export const stayDurationLabels = {
   short_15m: '15分くらい',
   medium_1h: '30分～1時間',
@@ -110,8 +111,8 @@ export const defaultFilters = {
   acLevels: [],
   wifiLevels: [],
   powerLevels: [],
-  seatScales: [],
-  crowdLevels: [],
+  seatCapacities: [],
+  smokingAreas: [],
   stayDurations: [],
 } as const;
 

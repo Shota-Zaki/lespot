@@ -4,7 +4,7 @@
     {
       "id": "tsuruma-park",
       "name": "鶴舞公園",
-      "category": "park",
+      "category": "rest",
       "lat": 35.155394,
       "lon": 136.920657,
       "address": "名古屋市昭和区鶴舞1",
@@ -22,7 +22,7 @@
     {
       "id": "noritake-garden",
       "name": "ノリタケの森",
-      "category": "park",
+      "category": "rest",
       "lat": 35.17989,
       "lon": 136.881573,
       "address": "名古屋市西区則武新町3-1-36",
@@ -40,7 +40,7 @@
     {
       "id": "shirakawa-science-museum-bench",
       "name": "白川公園・科学館南側のベンチ",
-      "category": "park",
+      "category": "rest",
       "lat": 35.1644352,
       "lon": 136.9000397,
       "address": "名古屋市中区栄二丁目1701（白川公園・科学館南側）",
@@ -58,7 +58,7 @@
     {
       "id": "shimozono-park-bench-west",
       "name": "下園公園のベンチ（西寄り）",
-      "category": "park",
+      "category": "rest",
       "lat": 35.1695524,
       "lon": 136.8950256,
       "address": "名古屋市中区錦一丁目12（下園公園内）",
@@ -76,7 +76,7 @@
     {
       "id": "shimozono-park-bench-northwest",
       "name": "下園公園のベンチ（北西寄り）",
-      "category": "park",
+      "category": "rest",
       "lat": 35.1697919,
       "lon": 136.8948557,
       "address": "名古屋市中区錦一丁目12（下園公園内）",
@@ -94,7 +94,7 @@
     {
       "id": "shimozono-park-bench-east",
       "name": "下園公園のベンチ（東寄り）",
-      "category": "park",
+      "category": "rest",
       "lat": 35.1697716,
       "lon": 136.895514,
       "address": "名古屋市中区錦一丁目12（下園公園内）",
@@ -112,7 +112,7 @@
     {
       "id": "nishi-osu-park-bench-east",
       "name": "西大須公園のベンチ（東側）",
-      "category": "park",
+      "category": "rest",
       "lat": 35.1597714,
       "lon": 136.8955947,
       "address": "名古屋市中区大須一丁目30（西大須公園内）",
@@ -133,7 +133,7 @@
     {
       "id": "meijo-koen-station-support-bench",
       "name": "名城公園駅・親子ベンチ（改札外）",
-      "category": "public",
+      "category": "rest",
       "lat": 35.1904632,
       "lon": 136.9047922,
       "address": "名古屋市北区名城町（名城公園駅・改札外）",
@@ -151,7 +151,7 @@
     {
       "id": "aratamabashi-station-support-bench",
       "name": "新瑞橋駅・親子ベンチ（西改札外）",
-      "category": "public",
+      "category": "rest",
       "lat": 35.1184406,
       "lon": 136.9364906,
       "address": "名古屋市瑞穂区洲山町（新瑞橋駅・西改札外）",
@@ -169,7 +169,7 @@
     {
       "id": "nagoya-subway-station-support-bench",
       "name": "地下鉄名古屋駅・親子ベンチ（東改札外）",
-      "category": "public",
+      "category": "rest",
       "lat": 35.1711277,
       "lon": 136.884717,
       "address": "名古屋市中村区名駅（地下鉄名古屋駅・東改札外）",
@@ -187,7 +187,7 @@
     {
       "id": "osm-bench-12898367449",
       "name": "名駅周辺のベンチ（01）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1711545,
       "lon": 136.875775,
       "address": "名古屋市・名駅周辺（OSM記録座標 35.1711545, 136.875775。正確な住所は未確認）",
@@ -208,7 +208,7 @@
     {
       "id": "osm-bench-10015239515",
       "name": "伏見・丸の内周辺のベンチ（01）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1677683,
       "lon": 136.8921877,
       "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1677683, 136.8921877。正確な住所は未確認）",
@@ -229,7 +229,7 @@
     {
       "id": "osm-bench-9945170721",
       "name": "伏見・丸の内周辺のベンチ（02）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1683072,
       "lon": 136.8971229,
       "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1683072, 136.8971229。正確な住所は未確認）",
@@ -250,7 +250,7 @@
     {
       "id": "osm-bench-5291422930",
       "name": "伏見・丸の内周辺のベンチ（03）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1712966,
       "lon": 136.8993418,
       "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1712966, 136.8993418。正確な住所は未確認）",
@@ -271,7 +271,7 @@
     {
       "id": "osm-bench-5291422940",
       "name": "伏見・丸の内周辺のベンチ（04）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.172395,
       "lon": 136.8995286,
       "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.172395, 136.8995286。正確な住所は未確認）",
@@ -292,7 +292,7 @@
     {
       "id": "osm-bench-10559301646",
       "name": "伏見・丸の内周辺のベンチ（05）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.178325,
       "lon": 136.9023972,
       "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.178325, 136.9023972。正確な住所は未確認）",
@@ -313,7 +313,7 @@
     {
       "id": "osm-bench-5745085309",
       "name": "伏見・丸の内周辺のベンチ（06）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1773239,
       "lon": 136.8946156,
       "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1773239, 136.8946156。正確な住所は未確認）",
@@ -331,7 +331,7 @@
     {
       "id": "osm-bench-6344772940",
       "name": "伏見・丸の内周辺のベンチ（07）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1643171,
       "lon": 136.8991224,
       "address": "名古屋市・伏見・丸の内周辺（OSM記録座標 35.1643171, 136.8991224。正確な住所は未確認）",
@@ -349,7 +349,7 @@
     {
       "id": "osm-bench-12135386086",
       "name": "栄・久屋大通周辺のベンチ（01）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1809949,
       "lon": 136.9097194,
       "address": "名古屋市・栄・久屋大通周辺（OSM記録座標 35.1809949, 136.9097194。正確な住所は未確認）",
@@ -370,7 +370,7 @@
     {
       "id": "osm-bench-10559301648",
       "name": "栄・久屋大通周辺のベンチ（02）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1784219,
       "lon": 136.9042682,
       "address": "名古屋市・栄・久屋大通周辺（OSM記録座標 35.1784219, 136.9042682。正確な住所は未確認）",
@@ -391,7 +391,7 @@
     {
       "id": "osm-bench-10031292808",
       "name": "大須周辺のベンチ（01）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1572734,
       "lon": 136.8929253,
       "address": "名古屋市・大須周辺（OSM記録座標 35.1572734, 136.8929253。正確な住所は未確認）",
@@ -412,7 +412,7 @@
     {
       "id": "osm-bench-8979383664",
       "name": "大須周辺のベンチ（02）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1564857,
       "lon": 136.9093817,
       "address": "名古屋市・大須周辺（OSM記録座標 35.1564857, 136.9093817。正確な住所は未確認）",
@@ -430,7 +430,7 @@
     {
       "id": "osm-bench-3029248602",
       "name": "鶴舞周辺のベンチ（01）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1573977,
       "lon": 136.9257428,
       "address": "名古屋市・鶴舞周辺（OSM記録座標 35.1573977, 136.9257428。正確な住所は未確認）",
@@ -448,7 +448,7 @@
     {
       "id": "osm-bench-6398525641",
       "name": "鶴舞周辺のベンチ（02）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1557448,
       "lon": 136.9206425,
       "address": "名古屋市・鶴舞周辺（OSM記録座標 35.1557448, 136.9206425。正確な住所は未確認）",
@@ -469,7 +469,7 @@
     {
       "id": "osm-bench-6944805811",
       "name": "鶴舞周辺のベンチ（03）",
-      "category": "other",
+      "category": "rest",
       "lat": 35.1595768,
       "lon": 136.9242103,
       "address": "名古屋市・鶴舞周辺（OSM記録座標 35.1595768, 136.9242103。正確な住所は未確認）",

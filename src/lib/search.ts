@@ -1,13 +1,14 @@
+import { seatCapacityLabels } from './config';
 import type {
   AcLevel,
   Coordinates,
   CostTier,
-  CrowdLevel,
   DeskLevel,
   PowerLevel,
   RoofLevel,
-  SeatScale,
+  SeatCapacity,
   SeatingType,
+  SmokingArea,
   SmokingLevel,
   Spot,
   StayDuration,
@@ -34,8 +35,8 @@ export interface Filters {
   acLevels?: readonly AcLevel[];
   wifiLevels?: readonly WifiLevel[];
   powerLevels?: readonly PowerLevel[];
-  seatScales?: readonly SeatScale[];
-  crowdLevels?: readonly CrowdLevel[];
+  seatCapacities?: readonly SeatCapacity[];
+  smokingAreas?: readonly SmokingArea[];
   stayDurations?: readonly StayDuration[];
 }
 
@@ -116,6 +117,7 @@ export function hasFreeAccess(spot: Spot): boolean {
 }
 
 export function hasSmokingSpace(spot: Spot): boolean {
+  if (spot.category === 'smoking') return true;
   const level = spot.amenities?.smokingLevel;
   if (level === 'allowed' || level === 'no_smoking_nearby') return true;
   if (level === 'no_smoking') return false;
@@ -283,12 +285,16 @@ export function matchesPowerLevel(spot: Spot, level: PowerLevel): boolean {
   return false;
 }
 
-export function matchesSeatScale(spot: Spot, scale: SeatScale): boolean {
-  return spot.seatScale === scale;
+export function matchesSeatCapacity(
+  spot: Spot,
+  capacity: SeatCapacity,
+): boolean {
+  return spot.seatCapacity === capacity;
 }
 
-export function matchesCrowdLevel(spot: Spot, level: CrowdLevel): boolean {
-  return spot.amenities?.crowdLevel === level;
+/** 喫煙所カテゴリで屋内／屋外が確認済みのものだけ一致させる（未確認は含めない） */
+export function matchesSmokingArea(spot: Spot, area: SmokingArea): boolean {
+  return spot.category === 'smoking' && spot.smokingArea === area;
 }
 
 export function matchesStayDuration(
@@ -365,8 +371,8 @@ export function searchSpots(
   const acLevels = filters.acLevels ?? [];
   const wifiLevels = filters.wifiLevels ?? [];
   const powerLevels = filters.powerLevels ?? [];
-  const seatScales = filters.seatScales ?? [];
-  const crowdLevels = filters.crowdLevels ?? [];
+  const seatCapacities = filters.seatCapacities ?? [];
+  const smokingAreas = filters.smokingAreas ?? [];
   const stayDurations = filters.stayDurations ?? [];
 
   return spots
@@ -438,14 +444,14 @@ export function searchSpots(
         return false;
       }
       if (
-        seatScales.length > 0 &&
-        !seatScales.some((sc) => matchesSeatScale(s, sc))
+        seatCapacities.length > 0 &&
+        !seatCapacities.some((c) => matchesSeatCapacity(s, c))
       ) {
         return false;
       }
       if (
-        crowdLevels.length > 0 &&
-        !crowdLevels.some((lv) => matchesCrowdLevel(s, lv))
+        smokingAreas.length > 0 &&
+        !smokingAreas.some((a) => matchesSmokingArea(s, a))
       ) {
         return false;
       }
@@ -490,11 +496,10 @@ export function formatWalkingDistance(distanceMeters: number): string {
   return `ここから${km}km・徒歩約${minutes}分`;
 }
 
-export function getSeatScaleBadgeText(spot: Spot): string {
-  if (spot.seatScale === 'few') return '席数：少なめ';
-  if (spot.seatScale === 'normal') return '席数：普通';
-  if (spot.seatScale === 'many') return '席数：多め';
-  return '席数：現地確認中';
+export function getSeatCapacityBadgeText(spot: Spot): string {
+  return spot.seatCapacity
+    ? `座れる人数：${seatCapacityLabels[spot.seatCapacity]}`
+    : '座れる人数：未確認';
 }
 
 export function getSpotAmenityTags(spot: Spot): string[] {
@@ -554,12 +559,12 @@ function roofBadge(spot: Spot): KeyBadge {
 }
 
 function seatsBadge(spot: Spot): KeyBadge {
-  if (spot.seatScale === 'few')
-    return { kind: 'seats', label: '〜5人座れる', tone: 'neutral' };
-  if (spot.seatScale === 'normal')
-    return { kind: 'seats', label: '6〜15人座れる', tone: 'good' };
-  if (spot.seatScale === 'many')
-    return { kind: 'seats', label: '15人以上座れる', tone: 'good' };
+  if (spot.seatCapacity)
+    return {
+      kind: 'seats',
+      label: `${seatCapacityLabels[spot.seatCapacity]}座れる`,
+      tone: spot.seatCapacity === '1-2' ? 'neutral' : 'good',
+    };
   return { kind: 'seats', label: '座れる人数？', tone: 'unknown' };
 }
 
@@ -583,12 +588,10 @@ function smokingBadge(spot: Spot): KeyBadge | null {
   if (matchesSmokingLevel(spot, 'no_smoking_nearby'))
     return { kind: 'smoking', label: '近くに喫煙所', tone: 'caution' };
   if (!hasSmokingSpace(spot)) return null;
-  const level = resolveRoofLevel(spot);
-  if (level === 'indoor')
+  // 屋内／屋外は喫煙区画そのものの確認値だけを使い、施設全体の屋根から推測しない
+  if (spot.smokingArea === 'indoor')
     return { kind: 'smoking', label: '喫煙所・屋内', tone: 'good' };
-  if (level === 'roofed')
-    return { kind: 'smoking', label: '喫煙所・屋外（屋根あり）', tone: 'good' };
-  if (level === 'outdoor')
+  if (spot.smokingArea === 'outdoor')
     return { kind: 'smoking', label: '喫煙所・屋外', tone: 'neutral' };
   return { kind: 'smoking', label: '喫煙所・屋内外？', tone: 'unknown' };
 }
