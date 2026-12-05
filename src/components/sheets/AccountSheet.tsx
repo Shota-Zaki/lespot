@@ -5,6 +5,7 @@ import {
   type AuthProvider,
   type AuthState,
 } from '../../lib/authClient';
+import { deleteAccount } from '../../lib/userApi';
 import styles from './AccountSheet.module.css';
 
 const PROVIDER_LABELS: Record<AuthProvider, string> = {
@@ -23,6 +24,7 @@ export function AccountSheet({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   async function handleSignIn(provider: AuthProvider) {
     setBusy(true);
@@ -45,6 +47,22 @@ export function AccountSheet({
       onSignedOut();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'ログアウトできませんでした');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteAccount() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAccount();
+      setConfirmingDelete(false);
+      onSignedOut();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : 'アカウントを削除できませんでした',
+      );
     } finally {
       setBusy(false);
     }
@@ -107,7 +125,7 @@ export function AccountSheet({
           </>
         )}
 
-        {state.status === 'signedIn' && (
+        {state.status === 'signedIn' && !confirmingDelete && (
           <>
             <p className={styles.text}>
               <strong>{state.user.name || '利用者'}</strong>
@@ -122,9 +140,52 @@ export function AccountSheet({
               >
                 ログアウト
               </button>
+              <button
+                type="button"
+                className={styles.dangerLink}
+                disabled={busy}
+                onClick={() => setConfirmingDelete(true)}
+              >
+                アカウントを削除する
+              </button>
             </div>
           </>
         )}
+
+        {state.status === 'signedIn' && confirmingDelete && (
+          <>
+            <p className={styles.text}>
+              アカウントを削除すると、保存済みの場所と、あなたが書いた口コミがすべて消えます。元に戻すことはできません。
+            </p>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={styles.dangerButton}
+                disabled={busy}
+                onClick={() => void handleDeleteAccount()}
+              >
+                削除する
+              </button>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                disabled={busy}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                やめる
+              </button>
+            </div>
+          </>
+        )}
+
+        <p className={styles.legal}>
+          <a href="/terms.html" target="_blank" rel="noopener">
+            利用規約
+          </a>
+          <a href="/privacy.html" target="_blank" rel="noopener">
+            プライバシーポリシー
+          </a>
+        </p>
 
         {error && (
           <p role="alert" className={styles.error}>

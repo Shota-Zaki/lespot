@@ -45,4 +45,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      # スポットファイルの問題を、PRのチェック画面（Summary）に日本語で出す
+      - name: スポットファイルの検査
+        run: npm run spots:check
       - run: npm run check

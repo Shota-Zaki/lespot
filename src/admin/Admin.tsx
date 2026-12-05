@@ -23,6 +23,7 @@ import type {
   SpotAmenities,
   SpotPhoto,
 } from '../lib/validation';
+import { ReviewModeration } from './ReviewModeration';
 import styles from './Admin.module.css';
 
 type Stored = { revision: number; data: Dataset };
@@ -842,6 +843,12 @@ export default function Admin() {
               </form>
             </section>
           </div>
+          <ReviewModeration
+            token={token}
+            spotNames={
+              new Map(record.data.spots.map((spot) => [spot.id, spot.name]))
+            }
+          />
         </>
       )}
 

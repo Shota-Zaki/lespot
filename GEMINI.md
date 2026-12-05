@@ -2,6 +2,8 @@
 
 このファイルはGemini CLIなどの協働AI向けの入口です。共通ルールの正本は[AGENTS.md](AGENTS.md)、共同開発の手順の正本は[CONTRIBUTING.md](CONTRIBUTING.md)です。下の読み込み指定で両方を読みます。内容が食い違う場合はAGENTS.mdとCONTRIBUTING.mdを優先してください。
 
+リポジトリを開けないチャットのGeminiには、[docs/GEMINI_START.md](docs/GEMINI_START.md)を最初に貼ってください（要点を1つにまとめたものです）。
+
 @./AGENTS.md
 @./CONTRIBUTING.md
 
@@ -33,6 +35,12 @@
 
 - 要件の正本は`docs/REQUIREMENTS.md`。本番施設データの正本は現行DB（Cloudflare D1への移行完了まではUpstash Redis）。bootstrap JSONは空DBの初期投入専用で、既存DBへ自動反映されない。
 - スポットの追加・修正は[docs/ADDING_SPOTS.md](docs/ADDING_SPOTS.md)の手順で行う。`data/spots/`に1件1ファイルで追加し、既存ファイルを丸ごと置き換えない。
+- スポットの追加を頼まれたら、次の順で進める。
+  1. [docs/GEMINI_SPOT_PROMPT.md](docs/GEMINI_SPOT_PROMPT.md)の項目とルールに従う。根拠のページを実際に開き、開けなければ追加せずに利用者へ伝える。
+  2. `data/spots/`を検索し、同じ場所がすでにあれば追加しない。
+  3. `data/spots/<id>.json`を新しく作る（既存のファイルは書き換えない）。
+  4. `npm run spots:check`と`npm run check`を実行し、結果と「確認できなかったこと」を利用者へ報告する。
+  5. 利用者がGitHubの画面で追加する場合は、「Add file」→「Create new file」を案内する（「Upload files」は案内しない）。
 - 公開施設データは出典、位置、利用条件、権利を確認し、未確認の料金・設備・営業時間・空席は断定しない。写真や口コミを収集・転載しない。
 - MapLibre GL JS＋OpenFreeMapを使用し、道路レイヤーだけを残す。APIキー・アカウント・課金は不要。地図APIや費用条件を変える場合は公式条件を再確認する。
 - GPSは利用者が明示的に許可した時だけ取得し、永続保存しない。秘密情報をチャット、URL、Repositoryに書かない。

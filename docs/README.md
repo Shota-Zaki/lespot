@@ -24,6 +24,8 @@
 ## データと運用
 
 - [ADDING_SPOTS.md](ADDING_SPOTS.md)：スポットの追加手順（人・AI共通、`data/spots/`に1件1ファイル）
+- [GEMINI_START.md](GEMINI_START.md)：Geminiと会話を始めるとき、最初に読ませるファイル（チャットでも使える）
+- [GEMINI_SPOT_PROMPT.md](GEMINI_SPOT_PROMPT.md)：Geminiにスポット追加を頼むときに、そのまま貼る文面
 - [DATA_OPERATIONS.md](DATA_OPERATIONS.md)：編集・検証・公開の手順
 - [DB_OPERATIONS.md](DB_OPERATIONS.md)：Upstash Redisのバックアップ・管理
 - [DATA_EVIDENCE.md](DATA_EVIDENCE.md)：公開データの根拠・権利・確認状況

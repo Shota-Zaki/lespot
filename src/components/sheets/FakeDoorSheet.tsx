@@ -30,24 +30,6 @@ const FEATURE_DESCRIPTIONS: Record<
       '1タップでの滞在しやすさフィードバック投稿',
     ],
   },
-  fake_door_review: {
-    featureTitle: '口コミ・最新メモ機能',
-    description:
-      '完全版では、実際に利用した人のリアルな居心地メモや目印アドバイスを閲覧・投稿できるようになります。',
-    bullets: [
-      '「コンセントの位置」「雨の日の濡れにくさ」など実用口コミ',
-      '時間帯ごとの座りやすさ・混雑感の共有',
-    ],
-  },
-  fake_door_place_save: {
-    featureTitle: 'お気に入りスポット保存機能',
-    description:
-      '完全版では、よく使う無料休憩スポットをブックマークして、いつでも1タップで呼び出せるようになります。',
-    bullets: [
-      '栄・久屋大通・矢場町のマイ休憩リスト作成',
-      '屋内・充電ありなど目的別のお気に入り整理',
-    ],
-  },
   fake_door_dock_post: {
     featureTitle: 'スポット投稿・共有機能',
     description:

@@ -755,3 +755,9 @@
     max-height: calc(100dvh - 80px);
   }
 }
+
+.operatorLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}

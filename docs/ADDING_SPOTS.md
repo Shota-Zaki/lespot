@@ -6,11 +6,55 @@ GeminiやClaudeなどのAIに作業を頼むときは、このファイルを読
 ## 全体の流れ
 
 1. `data/spots/` に、スポット1件につき1ファイル（`<id>.json`）を追加する。
-2. `node --import tsx scripts/check-spots.ts` で形式を検査する。
-3. `npm run check` を通し、自分のブランチ（`noda` / `suzaki`）にCommitしてpush、mainへのPRを作る。
-4. PRがmainに入ったあと、オーナーが `npm run data:register` でDBへ登録する。
+2. 自分のブランチ（`noda` / `suzaki`）からmainへのPRを作る。PRでは形式の検査が自動で動く。
+3. PRがmainに入ったあと、オーナーが `npm run data:register` でDBへ登録する。
 
-追加する人が行うのは1〜3だけです。DBの管理キーは不要で、本番には触りません。
+追加する人が行うのは1〜2だけです。DBの管理キーは不要で、本番には触りません。
+
+追加のしかたは2つあります。どちらでも同じ検査が動きます。
+
+- **方法A：GitHubの画面だけで追加する**（コマンドを使わない。AIのチャットが出したJSONを貼る）
+- **方法B：手元のリポジトリで追加する**（Gemini CLIなどのAIに、ファイル作成から検査まで任せる）
+
+Geminiへの頼み方は、[GEMINI_SPOT_PROMPT.md](GEMINI_SPOT_PROMPT.md)の文面をそのまま貼ってください。
+
+## 方法A：GitHubの画面だけで追加する
+
+**最初に必ず：自分のブランチに最新の main を取り込みます。** 古いままだと `data/spots/` フォルダが見つからなかったり、検査が必ず赤になったりします。次のどちらかで行います。
+
+- GitHub Desktop：「Fetch origin」→ ブランチを `noda` にして「Branch」→「Update from main」→「Push origin」。
+- GitHubの画面：「Pull requests」→「New pull request」で base を `main`、compare を `noda` にして開く（差が無いと言われたら最新です）。PRの画面に「This branch is out-of-date」と出たら「Update branch」を押す。
+
+取り込みで「コンフリクト」と表示されたら、自分で解決せずにオーナーへ連絡してください。
+
+1. GitHubでリポジトリを開き、左上のブランチの選択で自分のブランチ（rikNoda2525は `noda`）に切り替える。
+2. `data/spots/` フォルダを開き、「Add file」→「**Create new file**」を選ぶ。
+   - 「Upload files」は使いません（古いファイルでの上書きを防ぐため、検査で止まります）。
+3. ファイル名に `<id>.json`（JSONの `id` と同じ名前）を入れ、Geminiが出したJSONを貼る。
+4. 「Commit changes」を押す。保存先が自分のブランチ（`noda`）になっていることを確かめる。
+5. 複数のスポットを追加するときは、2〜4を1件ずつ繰り返す。
+6. 「Pull requests」→「New pull request」で、base を `main`、compare を自分のブランチにしてPRを作る。
+7. PRの下に出る検査（PR check）が緑になるのを待つ。赤いときは、検査の名前の横の「Details」→「Summary」に、直すファイルと項目が日本語で出る。該当のファイルを画面の鉛筆ボタンで開いて直す。
+8. PRに「This branch is out-of-date」と出たら「Update branch」を押す。
+
+この方法で触ってよいのは、**自分が新しく作ったスポットのファイルだけ**です。ほかのファイルを画面で書き換えたり、消したりしないでください。
+
+## 方法B：手元のリポジトリで追加する
+
+```sh
+git fetch origin
+git switch noda              # ざきは suzaki
+git merge origin/main
+npm ci
+# data/spots/<id>.json を追加（AIに作らせる）
+npm run spots:check          # スポットファイルだけの検査（数秒）
+npm run check                # PRと同じ全体の検査
+git add data/spots/<id>.json
+git commit -m "data: 〇〇のスポットを追加"
+git push origin noda
+```
+
+そのあとGitHubで `noda` → `main` のPRを作ります。
 
 - 1件1ファイルなので、ほかの人が追加したスポットとぶつかりません。**既存のファイルを丸ごと置き換えたり、まとめて1つのファイルに書き直したりしないでください。**
 - 既存スポットの修正は、そのスポットのファイルだけを部分的に直します。
@@ -101,11 +145,20 @@ GeminiやClaudeなどのAIに作業を頼むときは、このファイルを読
 ## 検査
 
 ```sh
-node --import tsx scripts/check-spots.ts
+npm run spots:check
 ```
 
-- `✗` は直さないとPRのチェック（`npm run check`）が通らない問題です。ファイル名と項目名が表示されます。
-- `!` は注意です（確認期限切れ、同じカテゴリのスポットが10m以内にある、など）。登録はできますが、二重登録でないかを確認してください。
+PRを作ると同じ検査が自動で動き、結果がPRの検査画面（Summary）に出ます。手元で実行しなくても確認できます。
+
+- `✗` は直さないとPRのチェックが通らない問題です。ファイル名と項目名が表示されます。
+  - JSONとして読めない、必須の項目が無い、表に無い項目名がある
+  - ファイル名と `id` が違う
+  - `verifiedAt` が未来の日付、`validUntil` が確認日の30日後より先（31日後は不可）
+  - `published` が `true` でない、`fixture` が `false` でない
+  - `sourceUrl` がGoogleのページ（Googleマップの共有リンクを含む）
+  - 手順書の例の文字（〇〇、example）が名前・住所・出典に残っている
+  - OpenStreetMapの同じ地点を、別のファイルで二重に登録している
+- `!` は注意です（確認期限切れ、同じカテゴリのスポットが10m以内にある）。登録はできますが、二重登録でないかを確認してください。
 
 ## 手元の画面で確認したいとき（任意）
 
@@ -138,5 +191,7 @@ LESPOT_ADMIN_TOKEN=... npm run data:register -- --apply # バックアップを�
 
 ## AIへの頼み方の例
 
+そのまま貼れる文面を[GEMINI_SPOT_PROMPT.md](GEMINI_SPOT_PROMPT.md)に用意しています。短く頼むなら次のとおりです。
+
 > `docs/ADDING_SPOTS.md` を読んで、その手順どおりに、〇〇（場所・種類）のスポットを追加して。
-> 根拠のURLを必ず確認し、分からない項目は書かないで。最後に `node --import tsx scripts/check-spots.ts` と `npm run check` の結果を教えて。
+> 根拠のURLを必ず確認し、分からない項目は書かないで。最後に `npm run spots:check` と `npm run check` の結果を教えて。

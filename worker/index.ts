@@ -6,38 +6,15 @@ import {
   enabledProviders,
 } from './auth';
 import type { Env } from './d1';
+import { authorized, json } from './http';
+import { getSessionUser, type GetUser } from './session';
 import { loadStored, replaceStored } from './spotStore';
+import { handleUserApi } from './userApi';
 
 // Cloudflare Workers の入口。/api/* だけを処理し、それ以外は静的ファイル（dist/）を返す。
 // 現行の Vercel Functions（api/spots.ts, api/admin/spots.ts）と同じ入出力にしている。
 
 const MAX_BODY = 300_000;
-
-const apiHeaders = {
-  'Cache-Control': 'no-store',
-  'X-Content-Type-Options': 'nosniff',
-};
-
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: apiHeaders });
-}
-
-async function sha256(text: string): Promise<Uint8Array> {
-  return new Uint8Array(
-    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)),
-  );
-}
-
-/** 長さや内容で時間差が出ないよう、ハッシュ同士を全バイト比較する */
-async function authorized(request: Request, env: Env): Promise<boolean> {
-  const key = env.LESPOT_ADMIN_TOKEN;
-  const submitted = request.headers.get('authorization');
-  if (!key || !submitted?.startsWith('Bearer ')) return false;
-  const [a, b] = await Promise.all([sha256(key), sha256(submitted.slice(7))]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
-  return diff === 0;
-}
 
 /**
  * 公開スポットの応答を同じWorkerインスタンス内で60秒だけ使い回し、D1の読み込み行数を抑える。
@@ -119,6 +96,7 @@ async function adminPut(request: Request, env: Env): Promise<Response> {
 export async function handleRequest(
   request: Request,
   env: Env,
+  getUser: GetUser = getSessionUser,
 ): Promise<Response> {
   const { pathname } = new URL(request.url);
   const method = request.method;
@@ -155,11 +133,15 @@ export async function handleRequest(
       headers,
     });
   }
-  if (pathname.startsWith('/api/'))
-    return json({ error: '見つかりません' }, 404);
+  if (pathname.startsWith('/api/')) {
+    const response = await handleUserApi(request, env, getUser);
+    return response ?? json({ error: '見つかりません' }, 404);
+  }
   return env.ASSETS.fetch(request);
 }
 
 export default {
-  fetch: handleRequest,
+  // Workers は第3引数に実行コンテキストを渡すため、getUser と取り違えないよう包む
+  fetch: (request: Request, env: Env): Promise<Response> =>
+    handleRequest(request, env),
 };
