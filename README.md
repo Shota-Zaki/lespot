@@ -1,73 +1,100 @@
 # LeSpot
 
-**公開URL：** [LeSpotを開く](https://lespot-lac.vercel.app/)
+名古屋周辺の休憩スポット（ベンチ・休憩スペース、喫煙所、トイレ、充電、カフェ）を地図から探すWebアプリです。
+閲覧は無料で、ログインは不要です。2027年2月のWeb公開に向けて開発しています。
 
-名古屋周辺の休憩スポットを地図から探すWebアプリです。
-施設情報は**Upstash Redis**で管理し、CSVを介さず管理画面で編集できます。
-閲覧は無料です。写真、口コミ、利用者アカウントはありません。
+## URL
+
+| 何                       | URL                                                                                             |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| 公開サイト（現行）       | https://lespot-lac.vercel.app/                                                                  |
+| 管理画面（現行）         | https://lespot-lac.vercel.app/admin.html                                                        |
+| 公開API（現行）          | https://lespot-lac.vercel.app/api/spots                                                         |
+| 公開サイト（移行後）     | `zakkolab.com` のサブドメイン（名前は `lespot.zakkolab.com` を仮置き。まだ公開していません）    |
+| リポジトリ               | https://github.com/Shota-Zaki/lespot （旧 `suzaking/lespot` から移転済み）                      |
+| 手元での確認（現行構成） | http://localhost:3000 （`npm run dev`）                                                         |
+| 手元での確認（移行先）   | http://localhost:8787 （`npm run cf:dev`。ログイン・お気に入り・口コミのAPIはこちらだけで動く） |
+
+現行の公開サイトは Vercel ＋ Upstash Redis で動いています。広告を載せるため、Cloudflare Workers ＋ D1 へ移行中です（[docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)）。Cloudflare側へはまだ公開していません。
+
+## いまの状態
+
+| 機能                                               | 状態                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------- |
+| 地図・検索・スポット詳細                           | 公開中（現行サイト）                                                 |
+| 管理画面でのスポット編集                           | 公開中（現行サイト）                                                 |
+| スポットのファイル管理（`data/spots/`、25件）      | mainに反映済み。DBへの登録はオーナーが行う                           |
+| Cloudflare Workers ＋ D1 の土台                    | 実装済み。未公開                                                     |
+| Google／LINEログイン                               | 実装済み。Google・LINE側の設定と公開URLの確定が必要                  |
+| お気に入りのアカウント保存、口コミ、アカウント削除 | 実装済み。未公開                                                     |
+| 利用者によるスポット投稿（3人の確認で公開）        | 未着手                                                               |
+| 広告                                               | 未着手                                                               |
+| チャット、混み具合                                 | 作りません（[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)で決定済み） |
+
+進み具合の正本は[TASKS.md](TASKS.md)と[NEXT_WORK.md](NEXT_WORK.md)です。
 
 ## 画面
 
 - **地図がメイン：** MapLibre GL JS＋OpenFreeMapで、地名・施設記号・建物を省いた道路中心の地図を表示します。
-- **PC：** 全画面の地図上に、必要時だけ検索結果と地点詳細のフローティングパネル。
-- **スマートフォン：** 常時表示は検索バーと小さな操作ボタンだけ。検索結果・地点詳細は必要時に下部シートで表示。
-- **検索：** 地域、現在地（許可制）、名称、カテゴリ、料金、半径を指定。
-- **スポット選択：** 地図マーカーと一覧を連動。地図アプリ・徒歩ルートへ遷移。
+- **PC：** 全画面の地図の上に、必要なときだけ検索結果とスポット詳細のパネルを出します。
+- **スマートフォン：** 常に出ているのは検索バーと小さな操作ボタンだけです。検索結果とスポット詳細は下からのシートで表示し、上下にドラッグして大きさを変えられます。
+- **検索：** 地域、現在地（許可したときだけ）、名称、カテゴリ、料金、半径で絞り込めます。地図を動かしたあとは「このエリアを検索」で、見えている範囲のスポットに絞れます。
+- **スポット選択：** 地図のマーカーと一覧が連動します。地図アプリ・徒歩ルートへは外部リンクで移ります。
 
-画面デザインの正本は[design.md](design.md)です。
+画面デザインの正本は[design.md](design.md)です。Googleマップの操作を参考にしていますが、Googleの地図データ・写真・口コミ・経路APIは使っていません。
 
-## 施設情報のDB管理
+## スポットを追加する
 
-- 管理画面：**https://lespot-lac.vercel.app/admin.html**
-- 一般公開API：`GET /api/spots`
-- 管理API：`GET /api/admin/spots`、`PUT /api/admin/spots`（認証必須）
-- DB：Upstash Redis。初回空DBには確認済み2件を1回だけ初期登録。
-- 管理画面で新規登録・編集・削除。保存後はDBからデータを取得します。
-- 編集前にJSONバックアップをダウンロードできます。
+スポットは `data/spots/` に1件1ファイル（`<id>.json`）で置きます。アプリの画面やDBの管理キーは使いません。
 
-管理画面のキーはVercelの環境変数`LESPOT_ADMIN_TOKEN`で設定します。
-キーはGitHub、画面ソース、ブラウザの永続ストレージに保存しません。
-利用手順と復旧方法は[DB運用](docs/DB_OPERATIONS.md)にあります。
+- 手順：[docs/ADDING_SPOTS.md](docs/ADDING_SPOTS.md)（GitHubの画面だけで追加する方法と、手元で追加する方法）
+- Geminiに頼むとき：最初に[docs/GEMINI_START.md](docs/GEMINI_START.md)を読ませ、続けて[docs/GEMINI_SPOT_PROMPT.md](docs/GEMINI_SPOT_PROMPT.md)の文面を貼ります。
+- 検査：`npm run spots:check`。PRを作ると同じ検査が自動で動き、直す場所が日本語で表示されます。
+- DBへの登録：PRがmainに入ったあと、オーナーが `npm run data:register` で行います。
 
-Vercel Blobは接続済みですが、施設のテキスト情報はRedisだけに保存します。
-将来画像などのファイル保存が必要になった場合に使用します。
+確認できていない料金・設備は書きません。Googleマップ、口コミサイト、個人ブログは根拠にしません。
 
-## 開発・検証
+## 開発
 
-Node.js 24、React 19、Vite 8、TypeScript strict、CSS Modules、
-MapLibre GL JS、Zodを使用します。依存は`package-lock.json`で固定。
+Node.js 24、React 19、Vite 8、TypeScript strict、CSS Modules、MapLibre GL JS、Zod を使います。依存は`package-lock.json`で固定しています。
 
 ```bash
 npm ci
-npm run dev
-npm run task-progress
-npm run check
-npm run release:check
+npm run dev          # 現行構成（Express）。http://localhost:3000
+npm run cf:dev       # 移行先（Cloudflare Worker＋ローカルD1）。http://localhost:8787
+npm run check        # 型・Lint・整形・単体テスト・データ検証・ビルド
+npm run spots:check  # スポットファイルだけの検査
+npm run release:check  # 上に加えてブラウザE2E
+npm run task-progress  # TASKS.md と NEXT_WORK.md の進み具合を手元の画面で見る（ファイルは変更しない）
 ```
 
-`npm run task-progress` opens a local progress view. It reads `TASKS.md` and `NEXT_WORK.md` directly on open and refreshes them every minute; it does not create or edit task source files.
+- `npm run dev` は Upstash の設定が無ければ、`data/bootstrap-spots.json` を初期値にしたメモリ内のデータで動きます（止めると元に戻ります）。
+- ログイン、お気に入り、口コミのAPIは Cloudflare Worker にだけあります。`npm run dev` では「準備中」と表示されます。
+- 管理画面のキーは環境変数`LESPOT_ADMIN_TOKEN`で渡します。キーをGitHub、画面のソース、ブラウザの保存領域に置きません。
 
-ローカルのVite開発サーバーだけではVercel Functionsが起動しません。
-実DBを使う場合はVercelの開発環境を使ってください。
-`npm run check`は型・Lint・整形・単体テスト・ビルド、
-`npm run release:check`はブラウザE2Eも実行します。
+## 共同開発のルール
 
-## 運用上の制約
+複数の人とAI（Claude、Gemini）で開発しています。
 
-- 施設位置は代表座標です。入口・席・空席や営業時間を保証しません。
-- 利用条件と出典を確認したスポットだけを掲載します。
-- 現在地は利用者操作で許可されたときだけ取得し、DBに保存しません。
-- 地図表示ではOpenFreeMapへIPアドレスと地図の表示範囲が伝わります。現在地は送信しません。
-- Vercel Hobbyの個人・非商用条件と無料枠を守ります。有料化は行いません。
+- 作業ブランチは人ごとに固定です（ざき：`suzaki`、rikNoda2525：`noda`）。`main`へは Pull Request だけで入れます。
+- GitHubの画面の「Upload files」は使いません。
+- 手順の正本は[CONTRIBUTING.md](CONTRIBUTING.md)、AI向けの共通ルールは[AGENTS.md](AGENTS.md)です。
 
-[DB運用](docs/DB_OPERATIONS.md) /
-[検証結果](docs/VERIFICATION.md) /
-[データ根拠](docs/DATA_EVIDENCE.md) /
+## 運用上の決まり
+
+- スポットの位置は代表の座標です。入口・席・空席・営業時間を保証しません。
+- 利用条件と出典を確認したスポットだけを載せます。確認期限が切れたスポットは「確認期限切れ」と表示します。
+- 現在地は、利用者が許可したときだけ取得し、保存しません。
+- 地図の表示では、OpenFreeMapへIPアドレスと地図の表示範囲が伝わります。現在地は送りません。
+- 無料枠の範囲で運用します。有料プランへの変更はしません。
+
+## 文書
+
+[ドキュメント一覧](docs/README.md) /
+[要件](docs/REQUIREMENTS.md) /
+[Cloudflareへの移行](docs/CLOUDFLARE.md) /
 [アーキテクチャ](docs/ARCHITECTURE.md) /
-[次の作業](NEXT_WORK.md)
+[DB運用](docs/DB_OPERATIONS.md) /
+[データ根拠](docs/DATA_EVIDENCE.md) /
+[検証結果](docs/VERIFICATION.md) /
 [AI共同作業ガイド](GEMINI.md)
-[ドキュメント一覧](docs/README.md)
-
-## 地図操作（2026-10-24更新）
-
-地図のパン・ズーム後は「このエリアを検索」で可視範囲の登録スポットを絞り込めます。検索入力からDB登録済み施設の候補を選ぶと、その場所へ地図を移動して詳細を表示します。モバイルでは検索結果を上下ドラッグして拡大・縮小できます。Googleマップの操作モデルを参考にしたUIであり、Googleの地図データ・口コミ・交通/経路APIを複製したものではありません。

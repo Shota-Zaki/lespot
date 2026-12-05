@@ -677,6 +677,9 @@ export default function App() {
                 onOpenFakeDoor={openFakeDoor}
                 onLineAction={handleLineAction}
                 signedIn={signedIn}
+                {...(auth?.status === 'signedIn'
+                  ? { userName: auth.user.name }
+                  : {})}
                 onRequestLogin={openAccount}
               />
             </div>

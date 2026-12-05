@@ -1,6 +1,6 @@
 # LeSpot — next work
 
-Current production source: `suzaking/lespot`, branch `main`.
+Current production source: `Shota-Zaki/lespot`, branch `main`（旧 `suzaking/lespot` から移転済み）.
 Live: https://lespot-lac.vercel.app/
 Design authority: [design.md](design.md).
 

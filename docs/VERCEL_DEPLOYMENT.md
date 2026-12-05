@@ -1,5 +1,7 @@
 # Vercelでの公開・運用
 
+> 2026-12-05追記：リポジトリは `Shota-Zaki/lespot` へ移転済みです（https://github.com/Shota-Zaki/lespot ）。下の「接続先」は移転前の記録で、移転後のVercelのGit連携の状態は未確認です。公開先はCloudflareへ移行中です（[CLOUDFLARE.md](CLOUDFLARE.md)）。
+
 2026-10-24にLeSpotをVercel Hobbyで公開。現在の接続先は非公開Repository `suzaking/lespot` の `main`。過去の文書に記載された `Shota-Zaki/lespot` とは異なり、Repo移転は利用者の明示指示がある場合だけ実施する。
 
 ## 本番環境
