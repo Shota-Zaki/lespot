@@ -128,7 +128,7 @@ it('auto-locates on mount with high-to-low accuracy fallback, sorts nearest firs
     within(articles[0]!).getByRole('list', {
       name: '屋根・座れる人数・電源・料金',
     }),
-  ).toHaveTextContent('6〜15人座れる');
+  ).toHaveTextContent('6〜10人座れる');
   expect(screen.getByText(/分速80mで割った目安/)).toBeInTheDocument();
 });
 
@@ -196,7 +196,7 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
     spots: [
       {
         ...spots[0]!,
-        seatScale: 'many',
+        seatCapacity: '10+',
         amenities: {
           seatingTypes: ['bench_backrest'],
           deskLevel: 'yes',
@@ -206,13 +206,12 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
           acLevel: 'strong',
           wifiLevel: 'yes',
           powerLevel: 'outlet',
-          crowdLevel: 'quiet',
           stayDuration: 'long',
         },
       },
       {
         ...spots[1]!,
-        seatScale: 'few',
+        seatCapacity: '3-5',
         amenities: {
           seatingTypes: ['counter'],
           deskLevel: 'side_table',
@@ -222,7 +221,6 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
           acLevel: 'weak',
           wifiLevel: 'no',
           powerLevel: 'usb',
-          crowdLevel: 'lively',
           stayDuration: 'short_15m',
         },
       },
@@ -293,7 +291,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
       {
         ...spots[0]!,
         accessNote: '栄駅サカエチカクリスタル広場すぐ',
-        seatScale: 'many',
+        seatCapacity: '10+',
         seatDetail: '約12席（ベンチ4台）',
         amenities: {
           indoor: true,
@@ -327,7 +325,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   await userEvent.click(
     screen.getByRole('button', { name: 'スポット一覧を開く' }),
   );
-  expect(screen.getByText('15人以上座れる')).toBeInTheDocument();
+  expect(screen.getByText('10人以上座れる')).toBeInTheDocument();
   expect(
     screen.getByText(/行き方：栄駅サカエチカクリスタル広場すぐ/),
   ).toBeInTheDocument();
@@ -533,8 +531,8 @@ it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin'
     '栄駅8番出口徒歩2分',
   );
   await userEvent.selectOptions(
-    screen.getByLabelText('席数感（パッと見）'),
-    'many',
+    screen.getByLabelText('座れる人数の目安'),
+    '10+',
   );
   await userEvent.type(
     screen.getByLabelText('詳細席数（120文字以内）'),

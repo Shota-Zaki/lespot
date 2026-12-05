@@ -27,9 +27,25 @@ const photoUrlSchema = z
     }
   }, '写真URLはHTTPSまたは /photos/... の相対パスにしてください');
 
-export const categorySchema = z.enum(['park', 'public', 'cafe', 'other']);
+/** 2月公開時のカテゴリ（要件書v3 3章）。rest=ベンチ・休憩スペース */
+export const categorySchema = z.enum([
+  'rest',
+  'smoking',
+  'toilet',
+  'charging',
+  'cafe',
+]);
+/** 旧カテゴリ（park/public/other）は休憩スペースとして読む。cafeはそのまま */
+const LEGACY_CATEGORY: Record<string, z.infer<typeof categorySchema>> = {
+  park: 'rest',
+  public: 'rest',
+  other: 'rest',
+};
 export const costSchema = z.enum(['free', 'paid', 'unknown']);
-export const seatScaleSchema = z.enum(['few', 'normal', 'many']);
+/** 座れる人数の目安（要件書v3 4章）。正確な数は持たない */
+export const seatCapacitySchema = z.enum(['1-2', '3-5', '6-10', '10+']);
+/** 喫煙所の屋内／屋外（喫煙所カテゴリだけ） */
+export const smokingAreaSchema = z.enum(['indoor', 'outdoor']);
 export const seatingTypeSchema = z.enum([
   'bench',
   'chair',
@@ -62,7 +78,6 @@ export const powerLevelSchema = z.enum([
   'paid_nearby',
   'none',
 ]);
-export const crowdLevelSchema = z.enum(['quiet', 'normal', 'lively']);
 export const stayDurationSchema = z.enum(['short_15m', 'medium_1h', 'long']);
 export const photoRoleSchema = z.enum(['spot', 'landmark', 'extra']);
 
@@ -81,7 +96,6 @@ export const amenitiesSchema = z.strictObject({
   wifiLevel: wifiLevelSchema.optional(),
   powerLevel: powerLevelSchema.optional(),
   powerLevels: z.array(powerLevelSchema).max(5).optional(),
-  crowdLevel: crowdLevelSchema.optional(),
   stayDuration: stayDurationSchema.optional(),
   stayDurations: z.array(stayDurationSchema).max(3).optional(),
 });
@@ -97,7 +111,39 @@ export const coordinatesSchema = z.object({
   lon: z.number().min(-180).max(180),
 });
 
-export const spotSchema = z
+/**
+ * 旧形式のレコード（Redisの既存データなど）を新形式へ読み替える。
+ * - 旧カテゴリ → rest
+ * - 混み具合（amenities.crowdLevel）は機能削除のため捨てる
+ * - seatScale（少/普通/多）は新しい4段階に確実に対応する「多め（15人以上）」だけ 10+ に移し、
+ *   それ以外は推測せず未確認にする
+ */
+export function normalizeLegacySpot(input: unknown): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const src = input as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...src };
+  if (typeof src.category === 'string' && src.category in LEGACY_CATEGORY)
+    out.category = LEGACY_CATEGORY[src.category];
+  if ('seatScale' in src) {
+    delete out.seatScale;
+    if (src.seatScale === 'many' && out.seatCapacity === undefined)
+      out.seatCapacity = '10+';
+  }
+  const amenities = src.amenities;
+  if (
+    amenities &&
+    typeof amenities === 'object' &&
+    !Array.isArray(amenities) &&
+    'crowdLevel' in amenities
+  ) {
+    const rest = { ...(amenities as Record<string, unknown>) };
+    delete rest.crowdLevel;
+    out.amenities = rest;
+  }
+  return out;
+}
+
+const spotObjectSchema = z
   .strictObject({
     id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
     name: text,
@@ -116,7 +162,8 @@ export const spotSchema = z
     published: z.literal(true),
     fixture: z.literal(false),
     accessNote: z.string().trim().min(1).max(200).optional(),
-    seatScale: seatScaleSchema.optional(),
+    seatCapacity: seatCapacitySchema.optional(),
+    smokingArea: smokingAreaSchema.optional(),
     seatDetail: z.string().trim().min(1).max(120).optional(),
     amenities: amenitiesSchema.optional(),
     photos: z.array(photoSchema).max(10).optional(),
@@ -135,7 +182,14 @@ export const spotSchema = z
         code: 'custom',
         message: 'テスト用データは公開できません',
       });
+    if (s.smokingArea && s.category !== 'smoking')
+      ctx.addIssue({
+        code: 'custom',
+        message: '屋内／屋外の区分は喫煙所だけに設定できます',
+      });
   });
+
+export const spotSchema = z.preprocess(normalizeLegacySpot, spotObjectSchema);
 
 export const datasetSchema = z
   .strictObject({
@@ -155,7 +209,9 @@ export type Spot = z.infer<typeof spotSchema>;
 export type SpotAmenities = z.infer<typeof amenitiesSchema>;
 export type SpotPhoto = z.infer<typeof photoSchema>;
 export type PhotoRole = z.infer<typeof photoRoleSchema>;
-export type SeatScale = z.infer<typeof seatScaleSchema>;
+export type SeatCapacity = z.infer<typeof seatCapacitySchema>;
+export type SmokingArea = z.infer<typeof smokingAreaSchema>;
+export type SpotCategory = z.infer<typeof categorySchema>;
 export type SeatingType = z.infer<typeof seatingTypeSchema>;
 export type DeskLevel = z.infer<typeof deskLevelSchema>;
 export type RoofLevel = z.infer<typeof roofLevelSchema>;
@@ -164,7 +220,6 @@ export type CostTier = z.infer<typeof costTierSchema>;
 export type AcLevel = z.infer<typeof acLevelSchema>;
 export type WifiLevel = z.infer<typeof wifiLevelSchema>;
 export type PowerLevel = z.infer<typeof powerLevelSchema>;
-export type CrowdLevel = z.infer<typeof crowdLevelSchema>;
 export type StayDuration = z.infer<typeof stayDurationSchema>;
 export type Coordinates = z.infer<typeof coordinatesSchema>;
 export type Dataset = z.infer<typeof datasetSchema>;
