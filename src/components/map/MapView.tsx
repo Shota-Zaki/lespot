@@ -446,6 +446,8 @@ export default function MapView({
     if (!userMarker.current) {
       const root = document.createElement('div');
       root.className = styles.userLocationRoot!;
+      // aria-label は役割の無い div には付けられない（axe の aria-prohibited-attr）
+      root.setAttribute('role', 'img');
       root.setAttribute('aria-label', '現在地');
       root.dataset.interactive = 'false';
 

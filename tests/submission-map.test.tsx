@@ -154,3 +154,20 @@ it('reports the map center after every move and jumps to a previewed place', () 
   rerender(<MapView {...base} preview={{ lat: 35.16, lon: 136.9 }} />);
   expect(mapState.jumps).toEqual([{ center: [136.9, 35.16], zoom: 17 }]);
 });
+
+it('names the current location marker as an image', () => {
+  // 役割の無い div に aria-label を付けると axe の aria-prohibited-attr になる
+  render(
+    <MapView
+      results={[]}
+      origin={spot}
+      selected={null}
+      onSelect={vi.fn()}
+      userLocation={{ lat: 35.16543, lon: 136.90217, accuracy: 20 }}
+    />,
+  );
+  const marker = screen.getByRole('img', { name: '現在地' });
+  expect(marker).toHaveAttribute('role', 'img');
+  expect(marker).toHaveAttribute('aria-label', '現在地');
+  expect(marker.tagName).toBe('DIV');
+});
