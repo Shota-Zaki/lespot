@@ -141,6 +141,7 @@ if (removalErrors.length > 0) {
   } else {
     errors.push(
       [
+        '削除・巻き戻しの疑いがあります。',
         ...removalErrors,
         '意図した削除・巻き戻しなら、PR本文に理由を書き、PRに allow-removal ラベルを付けてください。意図していなければ、最新のmainを取り込んで消えた内容を戻してください。',
       ].join('\n'),
