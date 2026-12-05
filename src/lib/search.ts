@@ -39,7 +39,13 @@ export interface Filters {
   stayDurations?: readonly StayDuration[];
 }
 
-export type SearchResult = { spot: Spot; distance: number };
+export type SearchResult = {
+  spot: Spot;
+  /** 検索の起点（エリア中心・地図中心・現在地）からの直線距離。並び順に使う */
+  distance: number;
+  /** 現在地からの直線距離。位置情報が許可されているときだけ入る */
+  fromUser?: number;
+};
 
 const AMENITY_PATTERNS = {
   indoor: /屋内|屋根|地下|館内|室内/,
@@ -468,7 +474,7 @@ export function calcWalkingMinutes(distanceMeters: number): number {
   const safeMeters = Number.isFinite(distanceMeters)
     ? Math.max(0, distanceMeters)
     : 0;
-  return Math.max(1, Math.ceil(safeMeters / 80));
+  return Math.max(1, Math.ceil(safeMeters / WALKING_METERS_PER_MINUTE));
 }
 
 export function formatWalkingDistance(distanceMeters: number): string {
@@ -505,4 +511,76 @@ export function getSpotAmenityTags(spot: Spot): string[] {
   if (hasAmenity(spot, 'vendingMachine')) tags.push('自販機');
   if (matchesWifiLevel(spot, 'yes')) tags.push('Wi-Fi');
   return tags;
+}
+
+/** 徒歩分数の計算に使う速度（m/分）。不動産表示の目安と同じ80m/分。直線距離なので実際の道のりより短めに出る */
+export const WALKING_METERS_PER_MINUTE = 80;
+
+/** 一覧カードで大きく出す短い徒歩表記（例：「約3分」） */
+export function formatWalkingMinutesShort(meters: number): string {
+  return `約${calcWalkingMinutes(meters)}分`;
+}
+
+export type KeyBadgeKind = 'roof' | 'toilet' | 'cost';
+/** good=助かる / caution=条件あり / neutral=なし・有料 / unknown=未確認 */
+export type KeyBadgeTone = 'good' | 'caution' | 'neutral' | 'unknown';
+export interface KeyBadge {
+  kind: KeyBadgeKind;
+  label: string;
+  tone: KeyBadgeTone;
+}
+
+function roofBadge(spot: Spot): KeyBadge {
+  const level: RoofLevel | null =
+    spot.amenities?.roofLevel ??
+    (matchesRoofLevel(spot, 'roofed')
+      ? 'roofed'
+      : matchesRoofLevel(spot, 'indoor')
+        ? 'indoor'
+        : matchesRoofLevel(spot, 'outdoor')
+          ? 'outdoor'
+          : null);
+  if (level === 'indoor') return { kind: 'roof', label: '屋内', tone: 'good' };
+  if (level === 'roofed')
+    return { kind: 'roof', label: '屋根あり', tone: 'good' };
+  if (level === 'outdoor')
+    return { kind: 'roof', label: '屋根なし', tone: 'neutral' };
+  return { kind: 'roof', label: '屋根？', tone: 'unknown' };
+}
+
+function toiletBadge(spot: Spot): KeyBadge {
+  const explicit = spot.amenities?.toilet;
+  const text = spot.facilities.join(' ').normalize('NFKC');
+  const none =
+    explicit === false || (explicit !== true && /トイレなし/.test(text));
+  if (none) return { kind: 'toilet', label: 'トイレなし', tone: 'neutral' };
+  if (explicit === true || AMENITY_PATTERNS.toilet.test(text)) {
+    return { kind: 'toilet', label: 'トイレあり', tone: 'good' };
+  }
+  return { kind: 'toilet', label: 'トイレ？', tone: 'unknown' };
+}
+
+function costBadge(spot: Spot): KeyBadge {
+  if (matchesCostTier(spot, 'free'))
+    return { kind: 'cost', label: '無料', tone: 'good' };
+  if (matchesCostTier(spot, 'conditional_free'))
+    return { kind: 'cost', label: '条件付き無料', tone: 'caution' };
+  if (matchesCostTier(spot, 'paid'))
+    return { kind: 'cost', label: '有料', tone: 'neutral' };
+  return { kind: 'cost', label: '料金？', tone: 'unknown' };
+}
+
+/**
+ * 休憩場所を選ぶときに最初に見たい3項目（屋根・トイレ・料金）。
+ * 根拠がないものは「？（未確認）」にし、あり・無料とは表示しない。
+ */
+export function getKeyBadges(spot: Spot): KeyBadge[] {
+  return [roofBadge(spot), toiletBadge(spot), costBadge(spot)];
+}
+
+/** キーバッジと重複するタグを除いた設備タグ */
+export function getExtraAmenityTags(spot: Spot): string[] {
+  return getSpotAmenityTags(spot).filter(
+    (tag) => tag !== '屋内' && tag !== 'トイレ',
+  );
 }

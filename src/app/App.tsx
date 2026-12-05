@@ -7,9 +7,11 @@ import {
 } from '../lib/config';
 import {
   searchSpots,
+  distanceMeters,
   formatWalkingDistance,
+  getExtraAmenityTags,
+  getKeyBadges,
   getSeatScaleBadgeText,
-  getSpotAmenityTags,
   type Filters,
 } from '../lib/search';
 import { mapLinks } from '../lib/mapLinks';
@@ -27,6 +29,7 @@ import {
 import { useSpots } from '../hooks/useSpots';
 import { useGeolocation, type LocatedPoint } from '../hooks/useGeolocation';
 import { SearchControls } from '../components/search/SearchControls';
+import { KeyBadges } from '../components/spots/KeyBadges';
 import { SpotList } from '../components/spots/SpotList';
 import { SpotCard } from '../components/spots/SpotCard';
 import { StatusPanel } from '../components/ui/StatusPanel';
@@ -96,6 +99,11 @@ export default function App() {
     requestInitialLocation({ silentIfUnsupported: true });
   }, [requestInitialLocation]);
   const hasUserLocation = Boolean(userLocation);
+  const originIsUser = Boolean(
+    userLocation &&
+    origin.lat === userLocation.lat &&
+    origin.lon === userLocation.lon,
+  );
   const activeToast = toastMessage ?? geo.toastMessage;
   const today = new Date().toISOString().slice(0, 10);
   const results = useMemo(() => {
@@ -105,21 +113,31 @@ export default function App() {
       mapBounds ? { ...filters, radius: 250000 } : filters,
       today,
     );
-    return mapBounds
+    const visible = mapBounds
       ? found.filter(({ spot }) => isSpotInViewport(spot, mapBounds))
       : found;
-  }, [data.spots, origin, filters, today, mapBounds]);
+    // 徒歩の目安は検索の起点ではなく、常に現在地から測る
+    return userLocation
+      ? visible.map((result) => ({
+          ...result,
+          fromUser: distanceMeters(userLocation, result.spot),
+        }))
+      : visible;
+  }, [data.spots, origin, filters, today, mapBounds, userLocation]);
   const selectedResult = results.find((result) => result.spot.id === selected);
   const selectedId = selectedResult?.spot.id ?? null;
   const selectedAmenityTags = selectedResult
-    ? getSpotAmenityTags(selectedResult.spot)
+    ? getExtraAmenityTags(selectedResult.spot)
+    : [];
+  const selectedKeyBadges = selectedResult
+    ? getKeyBadges(selectedResult.spot)
     : [];
   const selectedSeatBadge = selectedResult
     ? getSeatScaleBadgeText(selectedResult.spot)
     : '';
   const selectedWalkingLabel =
-    selectedResult && hasUserLocation
-      ? formatWalkingDistance(selectedResult.distance)
+    selectedResult?.fromUser !== undefined
+      ? formatWalkingDistance(selectedResult.fromUser)
       : null;
   const areaName =
     area === 'current'
@@ -497,6 +515,7 @@ export default function App() {
                   onShowMap={selectSpot}
                   today={today}
                   hasUserLocation={hasUserLocation}
+                  sortedFromUser={originIsUser}
                 />
               ) : (
                 <StatusPanel
@@ -540,6 +559,7 @@ export default function App() {
                   {selectedSeatBadge}
                 </span>
               </div>
+              <KeyBadges badges={selectedKeyBadges} />
               {selectedAmenityTags.length > 0 && (
                 <ul className={styles.peekTagList} aria-label="対応設備">
                   {selectedAmenityTags.map((tag) => (

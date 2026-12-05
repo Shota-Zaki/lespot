@@ -5,8 +5,10 @@ import {
   formatDistance,
   calcWalkingMinutes,
   formatWalkingDistance,
+  formatWalkingMinutesShort,
+  getKeyBadges,
 } from '../src/lib/search';
-import { parseDataset } from '../src/lib/validation';
+import { parseDataset, type Spot } from '../src/lib/validation';
 import { mapLinks } from '../src/lib/mapLinks';
 import { defaultFilters, areas } from '../src/lib/config';
 import { importCsv, columns } from '../scripts/csv';
@@ -253,5 +255,52 @@ describe('external maps', () => {
     expect(new URL(mapLinks(spot)[2]!.href).searchParams.get('viewpoint')).toBe(
       '35.1709,136.9084',
     );
+  });
+});
+
+describe('key badges (roof / toilet / cost)', () => {
+  const labels = (s: Spot) =>
+    getKeyBadges(s).map((b) => `${b.kind}:${b.label}:${b.tone}`);
+
+  it('never turns missing evidence into yes/free', () => {
+    expect(labels({ ...spot, cost: 'unknown', facilities: [] })).toEqual([
+      'roof:屋根？:unknown',
+      'toilet:トイレ？:unknown',
+      'cost:料金？:unknown',
+    ]);
+  });
+
+  it('uses explicit amenities first, then facility text', () => {
+    expect(
+      labels({
+        ...spot,
+        amenities: {
+          roofLevel: 'roofed',
+          toilet: false,
+          costTier: 'conditional_free',
+        },
+      } as Spot),
+    ).toEqual([
+      'roof:屋根あり:good',
+      'toilet:トイレなし:neutral',
+      'cost:条件付き無料:caution',
+    ]);
+    expect(
+      labels({ ...spot, cost: 'paid', facilities: ['屋内', '多目的トイレ'] }),
+    ).toEqual([
+      'roof:屋内:good',
+      'toilet:トイレあり:good',
+      'cost:有料:neutral',
+    ]);
+    expect(labels({ ...spot, facilities: ['屋根なし'] })[0]).toBe(
+      'roof:屋根なし:neutral',
+    );
+    expect(labels(spot)[2]).toBe('cost:無料:good');
+  });
+
+  it('formats short walking minutes at 80m/min', () => {
+    expect(formatWalkingMinutesShort(0)).toBe('約1分');
+    expect(formatWalkingMinutesShort(240)).toBe('約3分');
+    expect(formatWalkingMinutesShort(241)).toBe('約4分');
   });
 });
