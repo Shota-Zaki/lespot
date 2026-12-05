@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as publicGET } from '../api/spots';
 import { GET as adminGET, PUT as adminPUT } from '../api/admin/spots';
@@ -56,7 +57,10 @@ describe('Redis-backed spot service', () => {
     const first = await publicGET();
     expect(first.status).toBe(200);
     const json = await first.json();
-    expect(json.spots).toHaveLength(7);
+    expect(json.spots).toHaveLength(
+      JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')).spots
+        .length,
+    );
     expect(writes).toBe(1);
     expect((await publicGET()).status).toBe(200);
     expect(writes).toBe(1);
