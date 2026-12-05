@@ -1,0 +1,11 @@
+# 変更のレビュー担当（GitHubの保護設定で「コードオーナーのレビュー必須」を有効にした時に効く）
+# 共同開発ルールとデータ・依存・CI はオーナーの確認を必須にする。
+*                    @Shota-Zaki
+/AGENTS.md           @Shota-Zaki
+/CLAUDE.md           @Shota-Zaki
+/GEMINI.md           @Shota-Zaki
+/CONTRIBUTING.md     @Shota-Zaki
+/.github/            @Shota-Zaki
+/data/               @Shota-Zaki
+/package.json        @Shota-Zaki
+/package-lock.json   @Shota-Zaki
