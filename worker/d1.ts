@@ -3,7 +3,7 @@
 
 export interface D1Result<T = unknown> {
   results: T[];
-  meta: { changes: number };
+  meta: { changes: number; last_row_id?: number };
 }
 
 export interface D1PreparedStatement {
@@ -17,6 +17,7 @@ export interface D1Database {
   prepare(query: string): D1PreparedStatement;
   /** 渡した文を1つのトランザクションで順に実行する */
   batch(statements: D1PreparedStatement[]): Promise<D1Result[]>;
+  exec(query: string): Promise<{ count: number; duration: number }>;
 }
 
 export interface AssetsFetcher {
@@ -28,4 +29,12 @@ export interface Env {
   ASSETS: AssetsFetcher;
   /** 管理APIのBearerトークン（wrangler secret で設定） */
   LESPOT_ADMIN_TOKEN?: string;
+  /** ログイン（Better Auth）。秘密の値はすべて wrangler secret / .dev.vars に置く */
+  BETTER_AUTH_SECRET?: string;
+  /** 公開URL（例：https://lespot.zakkolab.com）。OAuthの戻り先に使う */
+  BETTER_AUTH_URL?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  LINE_CHANNEL_ID?: string;
+  LINE_CHANNEL_SECRET?: string;
 }

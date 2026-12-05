@@ -370,7 +370,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   ).toBeInTheDocument();
 });
 
-it('shows an account button above the info icon that opens the coming-soon sheet', async () => {
+it('shows an account button above the info icon that opens the account sheet', async () => {
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
   const accountBtn = await screen.findByRole('button', { name: 'アカウント' });
@@ -380,11 +380,58 @@ it('shows an account button above the info icon that opens the coming-soon sheet
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 
+  // ログインAPIが無い環境（Vercel版・開発サーバー）では「準備中」と表示する
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('not found', { status: 404 })),
+  );
   await userEvent.click(accountBtn);
   expect(
-    screen.getByRole('heading', { name: 'この機能は近日公開予定です' }),
+    screen.getByRole('heading', { name: 'アカウント' }),
   ).toBeInTheDocument();
-  expect(screen.getByText(/アカウント登録・ログイン機能/)).toBeInTheDocument();
+  expect(await screen.findByText(/ログインは準備中です/)).toBeInTheDocument();
+  vi.unstubAllGlobals();
+});
+
+it('offers only the configured login methods and shows the signed-in user', async () => {
+  vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
+  let signedIn = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/auth-providers')
+        return Response.json({ google: true, line: false });
+      if (url === '/api/auth/get-session')
+        return Response.json(signedIn ? { user: { name: 'ざき' } } : null);
+      if (url === '/api/auth/sign-out') {
+        signedIn = false;
+        return Response.json({ success: true });
+      }
+      return new Response('not found', { status: 404 });
+    }),
+  );
+  render(<App />);
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'アカウント' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Googleでログイン' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'LINEでログイン' }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'アカウントを閉じる' }),
+  );
+
+  signedIn = true;
+  await userEvent.click(screen.getByRole('button', { name: 'アカウント' }));
+  expect(await screen.findByText('ざき')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'ログアウト' }));
+  expect(
+    await screen.findByRole('button', { name: 'Googleでログイン' }),
+  ).toBeInTheDocument();
+  vi.unstubAllGlobals();
 });
 
 it('opens full-screen search view on mobile portrait focus and toggles between search history and detailed filters without returning to map', async () => {

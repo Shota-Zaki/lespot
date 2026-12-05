@@ -1,4 +1,10 @@
 import { ZodError } from 'zod';
+import {
+  AUTH_BASE_PATH,
+  authConfigured,
+  createAuth,
+  enabledProviders,
+} from './auth';
 import type { Env } from './d1';
 import { loadStored, replaceStored } from './spotStore';
 
@@ -100,6 +106,30 @@ export async function handleRequest(
     if (method === 'GET') return adminGet(request, env);
     if (method === 'PUT') return adminPut(request, env);
     return json({ error: '許可されていない操作です' }, 405);
+  }
+  if (pathname === '/api/auth-providers') {
+    // 画面に出すログインボタンを決めるため、設定済みのログイン方法だけを返す（秘密の値は返さない）
+    return json(
+      authConfigured(env)
+        ? enabledProviders(env)
+        : { google: false, line: false },
+    );
+  }
+  if (
+    pathname === AUTH_BASE_PATH ||
+    pathname.startsWith(`${AUTH_BASE_PATH}/`)
+  ) {
+    if (!authConfigured(env))
+      return json({ error: 'ログインは準備中です' }, 503);
+    const response = await createAuth(env).handler(request);
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', 'no-store');
+    headers.set('X-Content-Type-Options', 'nosniff');
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   }
   if (pathname.startsWith('/api/'))
     return json({ error: '見つかりません' }, 404);

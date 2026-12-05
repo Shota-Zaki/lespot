@@ -33,4 +33,23 @@ npm run cf:dev                                      # ビルド → ローカル
 5. Redis の本番データを D1 へ移す（M5 で手順とスクリプトを用意する）。
 6. `npm run build && npx wrangler deploy` で公開する。
 
+## ログイン（Google / LINE、M3・I-28）
+
+`worker/auth.ts`（Better Auth 1.7.29）。テーブルは `migrations/0002_auth.sql`（`scripts/auth-schema.ts` で生成）。ログインAPIは `/api/auth/*`、画面のボタン表示用に `/api/auth-providers`（設定済みの方法だけ true を返す）。
+
+- 閲覧はログイン不要のまま。秘密の値が未設定なら、アカウント画面は「ログインは準備中」と表示する。
+- LINE からはメールアドレスを受け取らない（`openid profile` のみ）。IPアドレスは保存しない。OAuthのトークンは暗号化して保存する。
+- 別のログイン方法同士（Google と LINE）は自動で結び付けない。
+
+### オーナーが行うこと（秘密の値は Git・チャットに書かない）
+
+1. **Google**：Google Cloud Console で OAuth クライアント（ウェブアプリケーション）を作る。承認済みのリダイレクトURIに `https://<公開ドメイン>/api/auth/callback/google` を入れる。
+2. **LINE**：LINE Developers で LINE Login チャネルを作る。コールバックURLに `https://<公開ドメイン>/api/auth/callback/line` を入れる。
+3. 次の値を `npx wrangler secret put <名前>` で登録する：`BETTER_AUTH_SECRET`（32文字以上のランダム文字列）、`BETTER_AUTH_URL`（`https://<公開ドメイン>`）、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`LINE_CHANNEL_ID`、`LINE_CHANNEL_SECRET`。
+4. `npx wrangler d1 migrations apply lespot --remote` で `0002_auth.sql` を本番D1に適用する。
+
+ローカルでは `.dev.vars` に同じ名前で書けば動く（実際のログインには本物のクライアントIDと `http://localhost:8787/api/auth/callback/...` の登録が必要）。
+
+## 無料枠
+
 無料枠（2026-12-05 時点）：Workers は1日10万リクエスト、D1 は5GB・書き込み1日10万行。無料枠を超えると止まるだけで課金はされない。

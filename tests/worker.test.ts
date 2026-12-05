@@ -1,56 +1,9 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../worker/index';
-import type {
-  D1Database,
-  D1PreparedStatement,
-  D1Result,
-  Env,
-} from '../worker/d1';
+import type { Env } from '../worker/d1';
 import { replaceStored } from '../worker/spotStore';
-
-/** node:sqlite で D1 の使う部分だけを再現するテスト用アダプター */
-function createD1(): D1Database {
-  const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(readFileSync('migrations/0001_spots.sql', 'utf8'));
-  const statement = (sql: string, params: unknown[] = []) => {
-    const args = params as SQLInputValue[];
-    const runSync = (): D1Result => ({
-      results: [],
-      meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) },
-    });
-    const stmt: D1PreparedStatement & { runSync: () => D1Result } = {
-      bind: (...values) => statement(sql, values),
-      first: async <T>() =>
-        (sqlite.prepare(sql).get(...args) as T | undefined) ?? null,
-      all: async <T>() => ({
-        results: sqlite.prepare(sql).all(...args) as T[],
-        meta: { changes: 0 },
-      }),
-      run: async () => runSync(),
-      runSync,
-    };
-    return stmt;
-  };
-  return {
-    prepare: (sql) => statement(sql),
-    batch: async (statements) => {
-      sqlite.exec('BEGIN');
-      try {
-        const results = statements.map((s) =>
-          (s as D1PreparedStatement & { runSync: () => D1Result }).runSync(),
-        );
-        sqlite.exec('COMMIT');
-        return results;
-      } catch (error) {
-        sqlite.exec('ROLLBACK');
-        throw error;
-      }
-    },
-  };
-}
+import { createMigratedD1 } from './helpers/migratedD1';
 
 const ORIGIN = 'https://lespot.example';
 const TOKEN = 'test-admin-token';
@@ -75,7 +28,7 @@ function adminPut(body: unknown, headers: Record<string, string> = {}) {
 
 beforeEach(() => {
   env = {
-    DB: createD1(),
+    DB: createMigratedD1(),
     ASSETS: { fetch: async () => new Response('asset') },
     LESPOT_ADMIN_TOKEN: TOKEN,
   };
