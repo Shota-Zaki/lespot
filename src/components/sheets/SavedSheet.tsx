@@ -1,3 +1,4 @@
+import { useModalSheet } from '../../hooks/useModalSheet';
 import type { Spot } from '../../lib/validation';
 import styles from './SavedSheet.module.css';
 
@@ -10,6 +11,7 @@ export function SavedSheet({
   onSelect,
   onRemove,
   onClose,
+  fallbackFocus,
 }: {
   spots: Spot[];
   savedIds: string[];
@@ -17,15 +19,33 @@ export function SavedSheet({
   onSelect: (spotId: string) => void;
   onRemove: (spotId: string) => void;
   onClose: () => void;
+  /** 閉じるときに開いた元が消えていたら、フォーカスを戻す先 */
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const byId = new Map(spots.map((spot) => [spot.id, spot]));
   const saved = savedIds
     .map((id) => byId.get(id))
     .filter((spot): spot is Spot => spot !== undefined);
   const missing = savedIds.length - saved.length;
+  const dialogRef = useModalSheet(onClose, fallbackFocus);
+
+  /**
+   * 「保存をやめる」を押すとその行が消えるので、先に次の行の「保存をやめる」へフォーカスを移す。
+   * 次の行が無ければ前の行、それも無ければシートの見出しへ。
+   */
+  function remove(spotId: string, button: HTMLElement): void {
+    const row = button.closest('li');
+    const neighbor = row?.nextElementSibling ?? row?.previousElementSibling;
+    (
+      neighbor?.querySelector<HTMLElement>('[data-remove-saved]') ??
+      document.getElementById('saved-title')
+    )?.focus();
+    onRemove(spotId);
+  }
 
   return (
     <div
+      ref={dialogRef}
       className={styles.backdrop}
       role="dialog"
       aria-modal="true"
@@ -33,7 +53,7 @@ export function SavedSheet({
     >
       <div className={styles.card}>
         <div className={styles.topRow}>
-          <h2 id="saved-title" className={styles.heading}>
+          <h2 id="saved-title" className={styles.heading} tabIndex={-1}>
             保存済みの場所
           </h2>
           <button
@@ -72,7 +92,8 @@ export function SavedSheet({
                   type="button"
                   className={styles.removeButton}
                   aria-label={`${spot.name}の保存をやめる`}
-                  onClick={() => onRemove(spot.id)}
+                  data-remove-saved=""
+                  onClick={(event) => remove(spot.id, event.currentTarget)}
                 >
                   保存をやめる
                 </button>

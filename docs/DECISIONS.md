@@ -27,3 +27,10 @@ main直接Commitは既存AGENTSの方針を維持。Repository公開化・ライ
 - 既存Leaflet/GSIタイルを置換しLeaflet依存を削除。MapLibre GL JSは地図コンポーネントと一緒に遅延読込する。外部タイルの読み込み失敗時は一覧と外部地図リンクを維持。
 - CARTOは公開タイルAPIキー要件が変化しており不採用。Stadiaは登録ドメイン認証が必要なため、不用意な新規サービス接続を避けて不採用。
 - 参照：OpenFreeMap https://openfreemap.org/quick_start/ 、MapLibre https://maplibre.org/maplibre-gl-js/docs/ 、OpenFreeMap利用条件 https://openfreemap.org/ 。
+
+## 2026-12-06 地図の見た目とスタイルの置き方（オーナー決定、I-18）
+
+- 地図の見た目は公開版（OpenFreeMap bright ベース。地名・施設・建物・公園・水・陰影あり、駐車場なし）を正とする。2026-10-27 の「背景と道路線のみ残す」と、要件書・design.md・AGENTS.md の「道路だけ」はこれで置き換える。
+- バス停の記号と名前を消す。OpenFreeMap の実タイル（栄周辺 z14）でバス停は `class: bus`／`subclass: bus_stop`。すべての施設（poi）レイヤーで `subclass: bus_stop` を外す。同日の追加決定で、同じ `class: bus` のバスターミナル（`subclass: bus_station`。オアシス21など）も消す（`class: bus` をまとめて外すため、オアシス21などの名前も地図から消える）。鉄道駅・地下鉄駅（`class: railway`）は残す。
+- 歩道・小道・私道（`path`・`service`・`track`）は残す。
+- スタイル JSON を自分で置く（OpenFreeMap の quick_start「スタイルを手直しするなら JSON を自分で置く」）。`npm run map:style`（`scripts/map-style.ts`）が bright を取得し、`src/lib/roadMapStyle.ts` で変換して `public/map-style.json` に書き出す。画面は毎回 bright を取って書き換えない。タイル・フォント・記号画像の参照先は OpenFreeMap のまま。

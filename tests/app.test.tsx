@@ -31,6 +31,75 @@ it('starts with the map, without an open information sheet', async () => {
   expect(screen.queryByRole('article')).not.toBeInTheDocument();
 });
 
+it('closes the list and spot details with Escape and returns to the list button without trapping', async () => {
+  vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
+  render(<App />);
+  const listButton = await screen.findByRole('button', {
+    name: 'スポット一覧を開く（3件）',
+  });
+  await userEvent.click(listButton);
+  const results = screen.getByRole('region', { name: /休憩スポット\s*3件/ });
+  // 開いてもフォーカスは動かさず（地図を操作しながら見る）、外の画面は inert にしない
+  expect(listButton).toHaveFocus();
+  expect(document.querySelector('[inert]')).toBeNull();
+  // パネルの先頭から Shift+Tab でパネルの外へ出られる
+  within(results)
+    .getByRole('button', { name: 'シートを拡大または縮小' })
+    .focus();
+  await userEvent.tab({ shift: true });
+  expect(results).not.toContainElement(document.activeElement as HTMLElement);
+
+  // パネルの中で Escape を押すと閉じ、一覧ボタンへ戻る
+  within(results).getByRole('button', { name: spots[0]!.name }).focus();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  expect(listButton).toHaveFocus();
+
+  // 一覧からスポットを選び、展開した詳細でも Escape 1回で閉じて一覧ボタンへ戻る
+  await userEvent.click(listButton);
+  await userEvent.click(screen.getByRole('button', { name: spots[0]!.name }));
+  await userEvent.click(screen.getByRole('button', { name: '詳細を見る' }));
+  expect(screen.getByRole('button', { name: '詳細を閉じる' })).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  expect(
+    screen.queryByRole('region', { name: spots[0]!.name }),
+  ).not.toBeInTheDocument();
+  expect(listButton).toHaveFocus();
+
+  // × で閉じたときも一覧ボタンへ戻る
+  await userEvent.click(listButton);
+  await userEvent.click(
+    screen.getByRole('button', { name: '結果一覧を閉じる' }),
+  );
+  expect(listButton).toHaveFocus();
+});
+
+it('moves the focus to the details heading when the card that opened them is gone', async () => {
+  vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
+  render(<App />);
+  const listButton = await screen.findByRole('button', {
+    name: 'スポット一覧を開く（3件）',
+  });
+  await userEvent.click(listButton);
+  // カードを押すと一覧ごと消える。フォーカスを body に落とさず、詳細の見出しへ移す
+  await userEvent.click(screen.getByRole('button', { name: spots[0]!.name }));
+  expect(
+    screen.getByRole('heading', { name: spots[0]!.name, level: 2 }),
+  ).toHaveFocus();
+  // 開いた元（一覧ボタン）は、一覧を開いたときに覚えたまま
+  await userEvent.keyboard('{Escape}');
+  expect(
+    screen.queryByRole('button', { name: 'スポット詳細を閉じる' }),
+  ).not.toBeInTheDocument();
+  expect(listButton).toHaveFocus();
+
+  // 使い方は i ボタンへ戻る
+  const info = screen.getByRole('button', { name: '使い方・情報' });
+  await userEvent.click(info);
+  await userEvent.click(screen.getByRole('button', { name: '情報を閉じる' }));
+  expect(info).toHaveFocus();
+});
+
 it('supports filtering and safe walking links in contextual panels', async () => {
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);

@@ -53,3 +53,9 @@
 - 単体テスト：現在地マーカーに `role="img"` と `aria-label="現在地"` が付くことを `tests/submission-map.test.tsx` に足した。
 
 再検証：E2E 42件すべて成功を2回続けて確認。`npm run check` は `CLAUDE.md` の整形警告で FAIL（この作業と無関係の未コミットの変更）。個別に、型・Lint 成功、単体テスト（18ファイル161件）成功、ビルド成功。Playwright 1.64.1 用のブラウザでの実行と CI での E2E は NOT_RUN。
+
+## 公開サイトへの反映（2026-12-06、PR #21のマージ後）
+
+PR #21 をCI成功後にmainへマージし、main と同じ内容で `npm run build && CI=1 npx wrangler deploy` を実行した。Version ID `a50083da-ec1f-40a4-bbdd-70338f38a603`。D1のマイグレーションはなし。
+
+確認（`https://lespot.zakkolab.com/`）：`/` 200、配信中のJSが手元のビルドと同じファイル名（`main-iz63qihn.js`）、`/api/spots` 25件、`/api/submissions` は空の一覧で200、管理API3つと `/api/submissions/pending` は認証なしで401。ブラウザでの目視と実機は NOT_RUN。

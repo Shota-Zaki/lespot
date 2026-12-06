@@ -16,6 +16,6 @@ Playwrightのネットワークfixtureはtestsからの合成データのみ。�
 
 published.spec.tsはspots.jsonを差し替えず、初期実データの読込・検索・ピン到達・カードfocus・出典展開・axe・横幅を確認する。タイル失敗は意図的に再現する。Vitestは実データのCSV書出し→再取込一致と数式セル拒否も検証する。
 
-地図単体テストではOpenFreeMap styleからbackgroundとtransportation roadレイヤーだけを残し、symbol/POI/building/未使用source/glyph/spriteを除くこと、地図マーカーのクリック・キーボードと拡大縮小操作を確認する。
+地図単体テスト（`tests/roadMapStyle.test.ts`）では、自前のスタイル `public/map-style.json` に motorway〜path の道路線があること、駐車場・バス停・バスターミナル（`class: bus`）を全施設レイヤーで外し駅は残すこと、参照先がOpenFreeMapだけであること、帰属表示と生成元・取得日があることを確認する（2026-12-06 オーナー決定）。`tests/map.test.tsx` はスタイルURL・customAttribution・状態（ok／unavailable／tilesFailed）と「地図を再読み込み」、地図マーカーのクリック・キーボードと拡大縮小操作を確認する。`tests/e2e/map-degraded.spec.ts`（PC/390px/320px）はタイルやスタイルを止めた状態で警告・再読み込み・帰属表示・一覧・スポット選択・外部地図リンク・axeを確認し、タイルが戻った後の再読み込みで警告が消えることも確かめる。
 
 `npm run check` はE2Eを含まない。`npm run release:check` は実データ0件/期限切れを拒否した後、checkとE2Eを順に実行する。実績はVERIFICATION。

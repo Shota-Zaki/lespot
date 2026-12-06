@@ -19,7 +19,7 @@ import {
   resolvePinGenre,
   type PinLabelPositionInput,
 } from '../../lib/pinTheme';
-import { googleLikeMapStyle } from '../../lib/roadMapStyle';
+import { ATTRIBUTION, MAP_STYLE_PATH } from '../../lib/roadMapStyle';
 import {
   clampZoom,
   computeNextZoom,
@@ -32,6 +32,19 @@ setWorkerUrl(workerUrl);
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const NO_SUBMISSIONS: PublicSubmission[] = [];
+
+/**
+ * 地図の状態。
+ * - ok：表示できている（または読み込み中）
+ * - unavailable：地図を作れない（WebGL が使えない等）。再試行しても直らないのでボタンを出さない
+ * - tilesFailed：スタイルやタイルを取得できない。「地図を再読み込み」で取り直せる
+ */
+type MapStatus = 'ok' | 'unavailable' | 'tilesFailed';
+
+/** 自前のスタイル（public/map-style.json）。同じオリジンから取る（CSP の connect-src 'self'） */
+function mapStyleUrl(): string {
+  return new URL(MAP_STYLE_PATH, window.location.href).href;
+}
 
 function estimateSpotLabelWidthPx(name: string): number {
   let units = 0;
@@ -139,7 +152,10 @@ export default function MapView({
   const onSelectSubmissionRef = useRef(onSelectSubmission);
   const onCenterRef = useRef(onCenterChange);
   const oldCameraKey = useRef(cameraKey);
-  const [tileError, setTileError] = useState(false);
+  const [mapStatus, setMapStatus] = useState<MapStatus>('ok');
+  /** 「地図を再読み込み」を押した後、次に地図が落ち着く（idle）までにエラーが出たか */
+  const retry = useRef({ pending: false, failed: false });
+  const reloadButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -236,7 +252,7 @@ export default function MapView({
     try {
       const options: MapOptions = {
         container: host,
-        style: 'https://tiles.openfreemap.org/styles/bright',
+        style: mapStyleUrl(),
         center: [initialOrigin.current.lon, initialOrigin.current.lat],
         zoom: 16,
         attributionControl: false,
@@ -244,15 +260,21 @@ export default function MapView({
         dragRotate: false,
         touchPitch: false,
         pitchWithRotate: false,
-        transformStyle: (_previousStyle, nextStyle) =>
-          googleLikeMapStyle(nextStyle),
       };
       m = new MapLibreMap(options);
       if (
         typeof m.addControl === 'function' &&
         typeof AttributionControl === 'function'
       ) {
-        m.addControl(new AttributionControl({ compact: true }), 'bottom-left');
+        // スタイルを読めなくても帰属表示が残るよう、customAttribution にも同じ文を入れる。
+        // スタイルの source の attribution と同じ文なので、MapLibre が重複を1つにまとめる
+        m.addControl(
+          new AttributionControl({
+            compact: true,
+            customAttribution: ATTRIBUTION,
+          }),
+          'bottom-left',
+        );
         const attrib = host.querySelector('.maplibregl-ctrl-attrib');
         if (attrib && window.innerWidth < 800) {
           attrib.classList.remove('maplibregl-compact-show');
@@ -260,7 +282,7 @@ export default function MapView({
         }
       }
     } catch {
-      queueMicrotask(() => setTileError(true));
+      queueMicrotask(() => setMapStatus('unavailable'));
       return;
     }
     map.current = m;
@@ -284,9 +306,33 @@ export default function MapView({
       userMovePending = false;
       emitViewport();
     };
-    const mapError = () => setTileError(true);
+    // スタイルやタイルを取れないと error が来る（load の前でも後でも）。
+    // 警告は「地図を再読み込み」で取り直して、エラーなく落ち着いた（idle）ときだけ消す
+    const mapError = () => {
+      if (retry.current.pending) retry.current.failed = true;
+      setMapStatus('tilesFailed');
+    };
+    const mapIdle = () => {
+      if (!retry.current.pending) return;
+      const failed = retry.current.failed;
+      retry.current = { pending: false, failed: false };
+      if (failed) return;
+      // ボタンが消えてフォーカスが失われないよう、地図へ移す。
+      // MapLibre がキーボード操作用にフォーカス可能にした canvas を優先し、なければ地図の要素
+      if (
+        reloadButton.current &&
+        document.activeElement === reloadButton.current
+      ) {
+        const canvas = typeof m.getCanvas === 'function' ? m.getCanvas() : null;
+        if (canvas && canvas.tabIndex >= 0) canvas.focus();
+        else {
+          host.tabIndex = -1;
+          host.focus();
+        }
+      }
+      setMapStatus('ok');
+    };
     const mapLoaded = () => {
-      setTileError(false);
       syncZoomAttr();
       updatePinLabelSides();
     };
@@ -296,6 +342,7 @@ export default function MapView({
     m.on('move', updatePinLabelSides);
     m.on('moveend', moved);
     m.on('error', mapError);
+    m.on('idle', mapIdle);
     m.on('load', mapLoaded);
 
     // whoo風のダブルタップ＆ホールド上下スライド拡大縮小（上＝拡大、下＝縮小）
@@ -399,6 +446,7 @@ export default function MapView({
       m.off('move', updatePinLabelSides);
       m.off('moveend', moved);
       m.off('error', mapError);
+      m.off('idle', mapIdle);
       m.off('load', mapLoaded);
       markerStore.forEach((marker) => marker.remove());
       markerStore.clear();
@@ -483,6 +531,8 @@ export default function MapView({
       element.type = 'button';
       element.classList.add(styles.pin!);
       element.dataset.pinGenre = genre;
+      // ピンを作り直した後も、パネルを閉じたときに同じスポットのピンへフォーカスを戻すため
+      element.dataset.spotId = spot.id;
       element.dataset.labelSide = 'right';
       element.dataset.estimatedLabelWidth = String(
         estimateSpotLabelWidthPx(spot.name),
@@ -526,6 +576,7 @@ export default function MapView({
       const element = document.createElement('button');
       element.type = 'button';
       element.classList.add(styles.submissionPin!);
+      element.dataset.submissionId = submission.id;
       element.title = `${submission.name}（利用者の投稿）`;
       element.setAttribute(
         'aria-label',
@@ -575,6 +626,14 @@ export default function MapView({
     syncZoomAttr();
   }, [preview, syncZoomAttr]);
 
+  const reloadMap = useCallback(() => {
+    const m = map.current;
+    if (!m) return;
+    retry.current = { pending: true, failed: false };
+    // diff: false で、差分ではなくスタイルとタイルを最初から取り直す
+    m.setStyle(mapStyleUrl(), { diff: false });
+  }, []);
+
   const getCurrentZoom = useCallback(() => {
     const m = map.current;
     return m && typeof m.getZoom === 'function' ? m.getZoom() : 16;
@@ -597,10 +656,22 @@ export default function MapView({
         className={styles.map}
         aria-label="休憩スポットの地図"
       />
-      {tileError && (
-        <p role="status" className={styles.warning}>
-          地図を読み込めません。一覧と外部地図リンクをご利用ください。
-        </p>
+      {mapStatus !== 'ok' && (
+        <div className={styles.warning}>
+          <p role="status" className={styles.warningText}>
+            地図を読み込めません。一覧と外部地図リンクをご利用ください。
+          </p>
+          {mapStatus === 'tilesFailed' && (
+            <button
+              ref={reloadButton}
+              type="button"
+              className={styles.warningButton}
+              onClick={reloadMap}
+            >
+              地図を再読み込み
+            </button>
+          )}
+        </div>
       )}
       <SlideZoomControl
         getZoom={getCurrentZoom}

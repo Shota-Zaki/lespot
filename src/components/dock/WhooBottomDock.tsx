@@ -28,6 +28,7 @@ export function WhooBottomDock({
           className={`${styles.dockButton} ${activeTab === 'post' ? styles.active : ''}`}
           aria-label="投稿"
           aria-pressed={activeTab === 'post'}
+          data-dock-tab="post"
           onClick={() => onSelectTab('post')}
         >
           <span className={styles.iconWrap} aria-hidden="true">
@@ -59,6 +60,7 @@ export function WhooBottomDock({
               : '保存済みの場所'
           }
           aria-pressed={activeTab === 'saved'}
+          data-dock-tab="saved"
           onClick={() => onSelectTab('saved')}
         >
           <span className={styles.iconWrap} aria-hidden="true">

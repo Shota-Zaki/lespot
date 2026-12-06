@@ -335,6 +335,55 @@ it('asks once more before posting a place that is about the same as the current 
   expect(JSON.stringify(api.posted)).not.toContain('35.16552');
 });
 
+it('closes only the current-location question on the first Escape and the sheet on the second', async () => {
+  const here = { lat: 35.16552, lon: 136.90121 };
+  vi.stubGlobal('navigator', {
+    geolocation: {
+      getCurrentPosition: (success: PositionCallback) =>
+        success({
+          coords: { latitude: here.lat, longitude: here.lon, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      watchPosition: () => 1,
+      clearWatch: () => undefined,
+    },
+  });
+  const api = stubApi({ signedIn: true });
+  render(<App />);
+  const sheet = await openSubmitSheet();
+  // 開いたら見出しへフォーカスが移る
+  expect(
+    within(sheet).getByRole('heading', { name: 'スポットを投稿' }),
+  ).toHaveFocus();
+  await userEvent.type(
+    await within(sheet).findByRole('textbox', { name: '名前' }),
+    '現在地の近く',
+  );
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  );
+  expect(within(sheet).getByRole('button', { name: 'やめる' })).toHaveFocus();
+
+  // 1回目の Escape は確認だけを閉じ（「やめる」と同じ）、確認を開いた元のボタンへ戻す
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'スポットを投稿' })).toBe(sheet);
+  expect(
+    within(sheet).queryByText(/現在地が公開されます。投稿しますか/),
+  ).not.toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
+  ).toHaveFocus();
+  expect(api.posted).toEqual([]);
+
+  // 2回目の Escape でシートを閉じ、「投稿」へ戻す
+  await userEvent.keyboard('{Escape}');
+  expect(
+    screen.queryByRole('dialog', { name: 'スポットを投稿' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '投稿' })).toHaveFocus();
+  expect(api.posted).toEqual([]);
+});
+
 it('does not let a post go out before the map has reported its center', async () => {
   mapMock.center = null;
   const api = stubApi({ signedIn: true });
@@ -414,10 +463,15 @@ it('does not post at the place of another post shown with "地図で見る"', as
     within(sheet).getByRole('button', { name: 'この場所を投稿する' }),
   ).toBeDisabled();
 
-  // 閉じて地図を動かし、開き直せば、動かした先の中心で送れる
+  // 「投稿の続きを書く」から開くとそのボタンは消えるので、閉じたら出し直したボタンへ戻る（body に落ちない）
   await userEvent.click(
     within(sheet).getByRole('button', { name: 'スポットの投稿を閉じる' }),
   );
+  expect(
+    screen.getByRole('button', { name: '投稿の続きを書く' }),
+  ).toHaveFocus();
+
+  // 閉じて地図を動かし、開き直せば、動かした先の中心で送れる
   act(() => mapMock.report?.({ lat: 35.16, lon: 136.9 }));
   await userEvent.click(
     screen.getByRole('button', { name: '投稿の続きを書く' }),
@@ -819,6 +873,51 @@ it('asks once more before cancelling an own post that is already public', async 
     ),
   ).toBeInTheDocument();
   expect(api.calls).toContain('DELETE /api/submissions/sub-9');
+});
+
+it('closes only the cancel question on the first Escape and the sheet on the second', async () => {
+  const api = stubApi({
+    signedIn: true,
+    items: [
+      item({
+        id: 'sub-9',
+        name: '公開中の自分の投稿',
+        mine: true,
+        status: 'published',
+        publishedBy: 'users',
+      }),
+    ],
+  });
+  render(<App />);
+  const sheet = await openSubmitSheet();
+  await userEvent.click(
+    await within(sheet).findByRole('button', { name: '確認待ち' }),
+  );
+  await userEvent.click(
+    await within(sheet).findByRole('button', {
+      name: '取り消す（公開中の自分の投稿）',
+    }),
+  );
+  expect(within(sheet).getByRole('button', { name: 'やめる' })).toHaveFocus();
+
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'スポットを投稿' })).toBe(sheet);
+  expect(
+    within(sheet).queryByText(/取り消すと地図から消え、元に戻せません/),
+  ).not.toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('button', {
+      name: '取り消す（公開中の自分の投稿）',
+    }),
+  ).toHaveFocus();
+  expect(api.calls).not.toContain('DELETE /api/submissions/sub-9');
+
+  await userEvent.keyboard('{Escape}');
+  expect(
+    screen.queryByRole('dialog', { name: 'スポットを投稿' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '投稿' })).toHaveFocus();
+  expect(api.calls).not.toContain('DELETE /api/submissions/sub-9');
 });
 
 it('says what the operator did and did not check on an approved post', async () => {

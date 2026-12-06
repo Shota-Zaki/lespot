@@ -1,6 +1,12 @@
+/**
+ * 地図のスタイルの変換。画面では使わない（2026-12-06 オーナー決定で、スタイル JSON を自分で置く方式にした）。
+ * `npm run map:style`（scripts/map-style.ts）が OpenFreeMap の bright をこの関数で変換し、
+ * public/map-style.json に書き出す。見た目を変えるときは、ここを直してから再生成する。
+ */
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
-const ATTRIBUTION =
+/** 画面の帰属表示（MapView の customAttribution と、生成するスタイルの source の attribution） */
+export const ATTRIBUTION =
   '<a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>';
 
 const JAPANESE_NAME_EXPRESSION = [
@@ -60,11 +66,26 @@ function isExpressionFilter(filter: unknown): boolean {
 }
 
 /**
- * 施設の記号・名前のレイヤーから駐車場を外す（2026-12-05 オーナー決定：地図の上で邪魔になるため）。
- * OpenFreeMap の施設データでは、駐車場は class または subclass が parking。
+ * 施設（OpenMapTiles の poi）のうち、地図に出さないもの。[属性, 値] の組で書く。
+ * - 駐車場：2026-12-05 オーナー決定（地図の上で邪魔になるため）。class または subclass が parking。
+ * - バス停：2026-12-06 オーナー決定。OpenFreeMap の実タイル（栄周辺 z14、2026-12-06確認）では
+ *   バス停は class: bus ／ subclass: bus_stop。bright の poi_r1/r7/r20（記号名は class）と
+ *   poi_transit（class: bus を出す）の両方に出るので、すべての poi レイヤーで外す。
+ * - バスターミナル：同日オーナー決定で消す。class: bus ／ subclass: bus_station（オアシス21など）。
+ *   class: bus をまとめて外すので、オアシス21などの名前も地図から消える（了承済み）。
+ *   鉄道駅・地下鉄駅（class: railway）は残す。
  */
-function withoutParking(filter: unknown): unknown {
-  // 配列でも真偽値でもないフィルターは形が分からないので、変えずに返す（駐車場を外さないほうへ倒す）
+export const HIDDEN_POI: readonly (readonly ['class' | 'subclass', string])[] =
+  [
+    ['class', 'parking'],
+    ['subclass', 'parking'],
+    ['class', 'bus'],
+    ['subclass', 'bus_stop'],
+  ];
+
+/** 施設の記号・名前のレイヤーのフィルターに、HIDDEN_POI を外す条件を足す */
+function withoutHiddenPoi(filter: unknown): unknown {
+  // 配列でも真偽値でもないフィルターは形が分からないので、変えずに返す（外さないほうへ倒す）
   if (
     filter !== undefined &&
     !Array.isArray(filter) &&
@@ -74,18 +95,12 @@ function withoutParking(filter: unknown): unknown {
   // 古い書き方（["==", "class", ...]）のフィルターには、同じ古い書き方で足す。
   // 新旧を混ぜると MapLibre がフィルターをエラーにする。
   const legacy = filter !== undefined && !isExpressionFilter(filter);
-  const notParking = legacy
-    ? [
-        ['!=', 'class', 'parking'],
-        ['!=', 'subclass', 'parking'],
-      ]
-    : [
-        ['!=', ['get', 'class'], 'parking'],
-        ['!=', ['get', 'subclass'], 'parking'],
-      ];
+  const conditions = HIDDEN_POI.map(([key, value]) =>
+    legacy ? ['!=', key, value] : ['!=', ['get', key], value],
+  );
   return filter === undefined
-    ? ['all', ...notParking]
-    : ['all', filter, ...notParking];
+    ? ['all', ...conditions]
+    : ['all', filter, ...conditions];
 }
 
 function createTerrainReliefLayer(): LayerSpecification {
@@ -434,7 +449,7 @@ function tuneLayerStyle(layer: LayerSpecification): LayerSpecification {
       ...(nextLayout ? { layout: nextLayout } : {}),
       ...(nextPaint ? { paint: nextPaint } : {}),
       ...('source-layer' in layer && layer['source-layer'] === 'poi'
-        ? { filter: withoutParking(layer.filter) }
+        ? { filter: withoutHiddenPoi(layer.filter) }
         : {}),
     } as LayerSpecification;
   }
@@ -506,4 +521,35 @@ export function googleLikeMapStyle(
   }
 
   return { ...style, sources, layers };
+}
+
+/** 生成元のスタイル（OpenFreeMap の bright）。https://openfreemap.org/quick_start/ */
+export const MAP_STYLE_SOURCE_URL =
+  'https://tiles.openfreemap.org/styles/bright';
+/** 生成したスタイルの置き場所（public/map-style.json。同じオリジンから配信する） */
+export const MAP_STYLE_PATH = '/map-style.json';
+
+/**
+ * 画面で使うスタイルを作る。bright を googleLikeMapStyle で変換し、
+ * 生成元・取得日・生成方法を metadata に残す（tiles・glyphs・sprite は OpenFreeMap のまま）。
+ */
+export function buildMapStyle(
+  bright: StyleSpecification,
+  fetchedOn: string,
+): StyleSpecification {
+  const styled = googleLikeMapStyle(bright);
+  const metadata =
+    styled.metadata && typeof styled.metadata === 'object'
+      ? (styled.metadata as Record<string, unknown>)
+      : {};
+  return {
+    ...styled,
+    metadata: {
+      ...metadata,
+      'lespot:source': MAP_STYLE_SOURCE_URL,
+      'lespot:fetchedOn': fetchedOn,
+      'lespot:generator':
+        'npm run map:style（scripts/map-style.ts が src/lib/roadMapStyle.ts の buildMapStyle で変換）。手で編集しない',
+    },
+  };
 }
