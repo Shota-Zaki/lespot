@@ -31,8 +31,11 @@ export interface LiveCheckOptions {
   today?: string;
 }
 
-/** 地図のスタイルと、スタイルが参照するベクタータイルの TileJSON（src/components/map/MapView.tsx） */
-export const TILE_STYLE_URL = 'https://tiles.openfreemap.org/styles/bright';
+/**
+ * 地図のスタイル（自サイトの public/map-style.json。src/lib/roadMapStyle.ts の MAP_STYLE_PATH）と、
+ * スタイルが参照するベクタータイルの TileJSON
+ */
+export const MAP_STYLE_PATH = '/map-style.json';
 export const TILE_JSON_URL = 'https://tiles.openfreemap.org/planet';
 
 /** 認証なしで開くと401になるべきAPI */
@@ -366,20 +369,120 @@ export async function runLiveChecks(
   }
 
   // ---- 外部（地図タイル）。止まっても一覧と外部地図リンクは使えるので WARN ----
-  for (const [name, url] of [
-    ['地図スタイル', TILE_STYLE_URL],
-    ['TileJSON', TILE_JSON_URL],
-  ] as const) {
-    await step('外部（タイル）', name, 'WARN', async () => {
-      const res = await get(url);
+  // 地図スタイルは自サイトから配信する。トップページに届かなければ通信しない
+  if (!topReached)
+    add(
+      '外部（タイル）',
+      '地図スタイル',
+      'WARN',
+      '省略（トップページに届かないため）',
+    );
+  else
+    await step('外部（タイル）', '地図スタイル', 'WARN', async () => {
+      const res = await get(`${base}${MAP_STYLE_PATH}`);
       if (res.status !== 200) {
-        add('外部（タイル）', name, 'WARN', `${url} が ${res.status}`);
+        add(
+          '外部（タイル）',
+          '地図スタイル',
+          'WARN',
+          `${MAP_STYLE_PATH} が ${res.status}`,
+        );
         return;
       }
-      await res.json();
-      add('外部（タイル）', name, 'OK', '200 JSON');
+      if (isHtml(res)) {
+        // 置いていないと SPA のフォールバックで画面の HTML が返る
+        add(
+          '外部（タイル）',
+          '地図スタイル',
+          'WARN',
+          `${MAP_STYLE_PATH} がなく、画面の HTML が返りました`,
+        );
+        return;
+      }
+      const style = (await res.json()) as {
+        version?: unknown;
+        layers?: unknown;
+        sprite?: unknown;
+      };
+      const ok = style.version === 8 && Array.isArray(style.layers);
+      add(
+        '外部（タイル）',
+        '地図スタイル',
+        ok ? 'OK' : 'WARN',
+        ok
+          ? `200、レイヤー ${(style.layers as unknown[]).length} 件`
+          : '200 ですが形式が違います（version 8 と layers を期待）',
+      );
+      if (!ok) return;
+
+      // 記号画像（sprite）は版を固定した URL（例：…/sprites/ofm_f384/ofm）なので、
+      // OpenFreeMap 側で消えていないかを確かめる。消えていたら npm run map:style で作り直す
+      if (
+        typeof style.sprite !== 'string' ||
+        !style.sprite.startsWith('https://')
+      ) {
+        add(
+          '外部（タイル）',
+          '記号画像（sprite）',
+          'WARN',
+          'スタイルに https の sprite の URL がありません',
+        );
+        return;
+      }
+      const spriteUrl = `${style.sprite}.json`;
+      await step('外部（タイル）', '記号画像（sprite）', 'WARN', async () => {
+        const sprite = await get(spriteUrl);
+        if (sprite.status !== 200 || isHtml(sprite)) {
+          add(
+            '外部（タイル）',
+            '記号画像（sprite）',
+            'WARN',
+            `${spriteUrl} が ${sprite.status}${isHtml(sprite) ? ' HTML' : ''}。npm run map:style で作り直す（docs/OPERATIONS.md）`,
+          );
+          return;
+        }
+        const body: unknown = await sprite.json();
+        const isObject =
+          !!body && typeof body === 'object' && !Array.isArray(body);
+        add(
+          '外部（タイル）',
+          '記号画像（sprite）',
+          isObject ? 'OK' : 'WARN',
+          isObject
+            ? `200、記号 ${Object.keys(body).length} 件`
+            : `${spriteUrl} は 200 ですが形式が違います。npm run map:style で作り直す（docs/OPERATIONS.md）`,
+        );
+      });
     });
-  }
+  await step('外部（タイル）', 'TileJSON', 'WARN', async () => {
+    const res = await get(TILE_JSON_URL);
+    if (res.status !== 200) {
+      add(
+        '外部（タイル）',
+        'TileJSON',
+        'WARN',
+        `${TILE_JSON_URL} が ${res.status}`,
+      );
+      return;
+    }
+    const tileJson = (await res.json()) as { vector_layers?: unknown };
+    const roads =
+      Array.isArray(tileJson.vector_layers) &&
+      tileJson.vector_layers.some(
+        (layer: unknown) =>
+          typeof layer === 'object' &&
+          layer !== null &&
+          (layer as { id?: unknown }).id === 'transportation',
+      );
+    add(
+      '外部（タイル）',
+      'TileJSON',
+      roads ? 'OK' : 'WARN',
+      roads
+        ? '200、道路（transportation）あり'
+        : '200 ですが道路のレイヤー（transportation）がありません',
+    );
+  });
 
   return results;
 }

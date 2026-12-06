@@ -10,7 +10,7 @@ AGENTS → AI_WORK_STATE → NEXT_WORK → TASKSと対象設計を読む。開�
 
 ## 実装・データ
 
-- React/Vite/TypeScript strict、MapLibre GL JS＋OpenFreeMapを使用。地図スタイルは道路レイヤーだけを残す。写真管理・解析SDKは追加しない。
+- React/Vite/TypeScript strict、MapLibre GL JS＋OpenFreeMapを使用。地図スタイルは自前の`public/map-style.json`（OpenFreeMap brightを`npm run map:style`で変換。地名・施設・建物・公園・水・陰影あり、駐車場とバス停なし。2026-12-06決定）。写真管理・解析SDKは追加しない。
 - 公開先・サーバーは Cloudflare Workers（画面配信とAPI）＋ D1、ログインは Better Auth 等で Google / LINE（2026-12-05決定）。移行完了までは現行の Vercel Functions ＋ Upstash Redis を維持し、移行時にスポットデータを D1 へ移す。
 - 運用は無料枠の範囲に限る。有料プランへの変更や課金が発生する設定は別承認。
 - ログイン・口コミ・利用者投稿（投稿者を除く3アカウントの確認、または運営者の承認1件で公開）・広告は要件書v3で採用済み。混み具合機能は削除する。チャット機能は作らない（2026-12-05決定。画面のボタンと関連コードは削除済み）。
@@ -48,4 +48,4 @@ AGENTS → AI_WORK_STATE → NEXT_WORK → TASKSと対象設計を読む。開�
 
 ## UI設計の正本（2026-10-24更新）
 
-デザイン、レイアウト、インタラクションはリポジトリ直下の`design.md`を正本とする。地図は道路中心のラベル・施設記号なし表示。GPSは許可制・非永続化。施設の唯一の正本は現行DB（移行完了まではUpstash Redis、移行後はCloudflare D1）とし、更新時にDBを初期スナップショットで上書きしない。管理APIの認証・入力検証を維持する。
+デザイン、レイアウト、インタラクションはリポジトリ直下の`design.md`を正本とする。地図は自前スタイル（bright ベース、駐車場・バス停なし。`docs/DECISIONS.md` 2026-12-06）。GPSは許可制・非永続化。施設の唯一の正本は現行DB（移行完了まではUpstash Redis、移行後はCloudflare D1）とし、更新時にDBを初期スナップショットで上書きしない。管理APIの認証・入力検証を維持する。

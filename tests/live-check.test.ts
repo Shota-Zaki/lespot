@@ -2,8 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   PROTECTED_PATHS,
+  MAP_STYLE_PATH,
   TILE_JSON_URL,
-  TILE_STYLE_URL,
   isAdminHtml,
   mainScriptPath,
   runLiveChecks,
@@ -12,6 +12,7 @@ import {
 import { spot } from './fixtures';
 
 const BASE = 'https://lespot.test';
+const SPRITE = 'https://tiles.openfreemap.org/sprites/ofm_test/ofm';
 const TODAY = '2026-12-06';
 const SCRIPT = '/assets/main-AAA111.js';
 const html = (script = SCRIPT) =>
@@ -60,8 +61,12 @@ function routes(overrides: Record<string, Route> = {}): Record<string, Route> {
     [`${BASE}/api/spots`]: () => json({ schemaVersion: 1, spots: [freshSpot] }),
     [`${BASE}/api/submissions`]: () => json({ submissions: [] }),
     [`${BASE}/api/auth-providers`]: () => json({ google: false, line: true }),
-    [TILE_STYLE_URL]: () => json({ version: 8 }),
-    [TILE_JSON_URL]: () => json({ tilejson: '3.0.0' }),
+    [`${BASE}${MAP_STYLE_PATH}`]: () =>
+      json({ version: 8, layers: [], sprite: SPRITE }),
+    [`${SPRITE}.json`]: () =>
+      json({ bus: { x: 0, y: 0, width: 16, height: 16, pixelRatio: 1 } }),
+    [TILE_JSON_URL]: () =>
+      json({ tilejson: '3.0.0', vector_layers: [{ id: 'transportation' }] }),
   };
   for (const path of PROTECTED_PATHS)
     base[`${BASE}${path}`] = () => json({ error: 'ログインが必要です' }, 401);
@@ -182,7 +187,7 @@ describe('runLiveChecks（公開中のサイトの稼働点検）', () => {
 
   it('地図タイルの失敗は WARN にとどめる', async () => {
     const { results } = await run({
-      [TILE_STYLE_URL]: () => json({}, 503),
+      [`${BASE}${MAP_STYLE_PATH}`]: () => json({}, 503),
       [TILE_JSON_URL]: () => {
         throw new TypeError('fetch failed');
       },
@@ -341,13 +346,77 @@ describe('runLiveChecks（公開中のサイトの稼働点検）', () => {
     }
   });
 
-  it('地図タイルが200でもJSONでなければ WARN にする', async () => {
+  it('地図スタイルが置かれていない（画面の HTML が返る）ときや、TileJSON に道路がないときは WARN にする', async () => {
     const { results } = await run({
-      [TILE_STYLE_URL]: () =>
+      [`${BASE}${MAP_STYLE_PATH}`]: () =>
         new Response('<html>', { headers: { 'content-type': 'text/html' } }),
+      [TILE_JSON_URL]: () =>
+        json({ tilejson: '3.0.0', vector_layers: [{ id: 'water' }] }),
     });
     expect(find(results, '地図スタイル')?.level).toBe('WARN');
+    expect(find(results, '地図スタイル')?.detail).not.toContain('<html>');
+    expect(find(results, 'TileJSON')?.level).toBe('WARN');
     expect(levels(results, 'FAIL')).toEqual([]);
+  });
+
+  it('地図スタイルと TileJSON が正しければ OK にする', async () => {
+    const { results } = await run();
+    expect(find(results, '地図スタイル')?.level).toBe('OK');
+    expect(find(results, 'TileJSON')?.level).toBe('OK');
+  });
+
+  it('スタイルの sprite に .json を付けた URL を GET し、200 の JSON なら OK にする', async () => {
+    const { results, fetchMock } = await run();
+    expect(find(results, '記号画像（sprite）')?.level).toBe('OK');
+    expect(fetchMock.mock.calls.map(([u]) => String(u))).toContain(
+      `${SPRITE}.json`,
+    );
+  });
+
+  it('sprite が 404・HTML・JSON でない・通信失敗・URL なしなら WARN にとどめ、作り直しを案内する', async () => {
+    const cases: Record<string, Route>[] = [
+      { [`${SPRITE}.json`]: () => json({ error: 'not found' }, 404) },
+      {
+        [`${SPRITE}.json`]: () =>
+          new Response('<html>', { headers: { 'content-type': 'text/html' } }),
+      },
+      {
+        [`${SPRITE}.json`]: () =>
+          new Response('not json', {
+            headers: { 'content-type': 'application/json' },
+          }),
+      },
+      { [`${SPRITE}.json`]: () => json([1, 2]) },
+      {
+        [`${SPRITE}.json`]: () => {
+          throw new TypeError('fetch failed');
+        },
+      },
+      { [`${BASE}${MAP_STYLE_PATH}`]: () => json({ version: 8, layers: [] }) },
+    ];
+    for (const overrides of cases) {
+      const { results } = await run(overrides);
+      const r = results.filter((x) => x.name === '記号画像（sprite）');
+      expect(r).toHaveLength(1);
+      expect(r[0]?.level).toBe('WARN');
+      expect(r[0]?.detail).not.toContain('<html>');
+      expect(levels(results, 'FAIL')).toEqual([]);
+      expect(find(results, '地図スタイル')?.level).toBe('OK');
+    }
+    const { results } = await run(cases[0]);
+    expect(find(results, '記号画像（sprite）')?.detail).toContain(
+      'npm run map:style',
+    );
+  });
+
+  it('地図スタイルが不正なら sprite は取りに行かない', async () => {
+    const { results, fetchMock } = await run({
+      [`${BASE}${MAP_STYLE_PATH}`]: () => json({}, 503),
+    });
+    expect(find(results, '記号画像（sprite）')).toBeUndefined();
+    expect(fetchMock.mock.calls.map(([u]) => String(u))).not.toContain(
+      `${SPRITE}.json`,
+    );
   });
 
   it('/admin.html でトップページの HTML が返ったら（SPA のフォールバック）FAIL にし、本文を出さない', async () => {
@@ -459,7 +528,9 @@ describe('runLiveChecks（公開中のサイトの稼働点検）', () => {
       expect(r?.level, name).toBe('FAIL');
       expect(r?.detail, name).toContain('省略');
     }
-    expect(find(results, '地図スタイル')?.level).toBe('OK');
+    // 地図スタイルは自サイトから配信するので、通信せずに省略（地図だけの問題なので WARN）
+    expect(find(results, '地図スタイル')?.level).toBe('WARN');
+    expect(find(results, '地図スタイル')?.detail).toContain('省略');
   });
 
   it('トップページの本文を読めなければ、トップページの行は FAIL の1行だけ', async () => {

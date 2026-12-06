@@ -50,9 +50,12 @@ npm run check:live   # 既定は https://lespot.zakkolab.com
 | 公開API        | `GET /api/submissions`                                                                                                      | 200、`submissions` の配列                                                                | FAIL                                                                                                            |
 | 公開API        | `GET /api/auth-providers`                                                                                                   | 200、`{google, line}` の真偽値                                                           | FAIL                                                                                                            |
 | 認証           | 認証なしの `/api/admin/spots`・`/api/admin/reviews`・`/api/admin/submissions`・`/api/submissions/pending`・`/api/favorites` | 401                                                                                      | 2xx の JSON などは【重大】FAIL。2xx の HTML は「API が応答していません」の FAIL。転送（3xx）・ほかの状態も FAIL |
-| 外部（タイル） | `https://tiles.openfreemap.org/styles/bright` と TileJSON `https://tiles.openfreemap.org/planet`                            | 200 の JSON                                                                              | WARN（画面は一覧で使える）                                                                                      |
+| 外部（タイル） | 自サイトの `/map-style.json` と TileJSON `https://tiles.openfreemap.org/planet`                                             | スタイルは version 8 の JSON、TileJSON は道路のレイヤー（`transportation`）あり          | WARN（画面は一覧で使える）                                                                                      |
+| 外部（タイル） | スタイルの `sprite` に `.json` を付けた URL                                                                                 | 200 の JSON（オブジェクト）                                                              | WARN（`npm run map:style` で作り直す）                                                                          |
 
-TileJSON の URL は、スタイル `bright` の `sources.openmaptiles.url` が指している先です（2026-12-06確認）。
+TileJSON の URL は、`public/map-style.json` の `sources.openmaptiles.url` が指している先です（2026-12-06確認）。
+
+あわせて、取得した `/map-style.json` の `sprite`（記号画像。版を固定した URL、例 `https://tiles.openfreemap.org/sprites/ofm_f384/ofm`）に `.json` を付けた URL を GET し、200 の JSON でなければ「記号画像（sprite）」の WARN を出します（スタイルの形式が正しいときだけ）。対応は下の「タイル（地図）の障害」を見てください。
 
 - `/api/*` は転送をたどりません（`redirect: 'manual'`）。3xx は FAIL です。
 - `/` に接続できない・10秒以内に応答がないときは、残りの自サイトの項目を通信せずに「省略（トップページに届かないため）」の FAIL として出します（応答のないホストで項目ごとに10秒待たないため）。
@@ -134,8 +137,15 @@ npx wrangler rollback             # 承認が要る
 ## タイル（地図）の障害
 
 - 点検：`npm run check:live` の「外部（タイル）」。失敗は WARN（サイトは使える）。ブラウザで `/` を開き、地図が出るかも見る。
-- 画面の動き：タイルを読めないと、地図の上に「地図を読み込めません。一覧と外部地図リンクをご利用ください。」を出す（`src/components/map/MapView.tsx` の `tileError`）。地図の部品が壊れたときは「地図を表示できません」の表示に切り替わり、一覧と外部地図リンクは使える（`src/components/ui/MapBoundary.tsx`）。
-- 確かめているE2E：タイルの通信を止めた状態で一覧・検索・外部地図リンクが使えることを `tests/e2e/published.spec.ts`・`tests/e2e/search.spec.ts`・`tests/e2e/features.spec.ts`・`tests/e2e/keyboard-sheets.spec.ts` で確かめている。**警告文そのもののE2Eはまだない（I-18 で足す）**。
+- スタイル：画面は自サイトの `/map-style.json`（`public/map-style.json`）を使う。タイル・フォント・記号画像は OpenFreeMap から取る。見た目を変えるとき、または OpenFreeMap 側の bright が変わって記号画像やフォントの参照先が古くなったときは、`src/lib/roadMapStyle.ts` を直してから `npm run map:style` で作り直し、`git diff public/map-style.json` で差分（バス停・駐車場の条件が残っているか、参照先が `https://tiles.openfreemap.org/` だけか）を確かめ、`npm run check` を通して PR にする。取得日と元の URL は JSON の `metadata` に入る。手で JSON を編集しない。
+- 記号画像の版：`sprite` は OpenFreeMap の版を固定した URL（2026-12-06 時点で `ofm_f384`）。OpenFreeMap が古い版を消すと、地図上の施設などの記号が出なくなる。`npm run check:live` で「記号画像（sprite）」の WARN が出たら、`npm run map:style` で再生成し、`git diff public/map-style.json` で `sprite`・`glyphs` の変化と、バス停・駐車場の条件が残っていることを確かめてから PR にする。
+- 画面の動き（`src/components/map/MapView.tsx` の `mapStatus`）：
+  - `ok`：表示できている（または読み込み中）。
+  - `tilesFailed`：スタイルやタイルを読めない（読み込み前でも後でも）。地図の上に「地図を読み込めません。一覧と外部地図リンクをご利用ください。」と「地図を再読み込み」ボタンを出す。ボタンはスタイルとタイルを最初から取り直し、エラーなく落ち着いたら警告を消す。
+  - `unavailable`：地図を作れない（WebGL が使えない等）。同じ警告を、ボタンなしで出す。
+  - 帰属表示（OpenFreeMap・OpenMapTiles・OpenStreetMap contributors）は、スタイルを読めなくても出る（`customAttribution`）。
+  - 地図の部品が壊れたときは「地図を表示できません」と、ページを読み直す「地図を再読み込み」ボタンに切り替わり、一覧と外部地図リンクは使える（`src/components/ui/MapBoundary.tsx`）。
+- 確かめているE2E：`tests/e2e/map-degraded.spec.ts` で、タイルやスタイルを止めた状態の警告・再読み込み・帰属表示・一覧・スポット選択・外部地図リンク・axe と、タイルが戻った後の再読み込みで警告が消えることを確かめている。ほかに `tests/e2e/published.spec.ts`・`tests/e2e/search.spec.ts`・`tests/e2e/features.spec.ts`・`tests/e2e/keyboard-sheets.spec.ts` もタイルを止めて動かしている。
 - 対応：OpenFreeMap の復旧を待つ。**有料の地図サービスへは切り替えない**（切り替えは別承認）。長く続くときはオーナーが判断する。
 
 ## 障害時の連絡・停止判断
