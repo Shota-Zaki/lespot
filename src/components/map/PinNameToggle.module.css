@@ -1,0 +1,48 @@
+/*
+ * ピンの名前の切り替え。一覧・詳細のパネルや一覧の小さい表示（peek）を開いても押せる場所に置く。
+ * - PC：右下の現在地ボタン（WhooBottomDock の .locateDock、右 16px・幅 58px）の左。パネルは左側なので重ならない
+ * - スマートフォン：左上。MapView.module.css の .topLeftStack（地図の警告と縦に並べる入れ物）の2段目に入る。
+ *   位置は .topLeftStack が決める
+ * 重なり順：地図の中の警告（z-index 900）より下。シート・パネルは App 側の別の重なりの層にあり、
+ * この値に関係なく上に重なる。
+ */
+.toggle {
+  position: absolute;
+  right: 84px;
+  bottom: max(26px, calc(env(safe-area-inset-bottom) + 12px));
+  z-index: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 9px #26323822;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.toggle:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 799px) {
+  .toggle {
+    position: static;
+    grid-row: 2;
+    justify-self: start;
+  }
+}

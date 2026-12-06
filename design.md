@@ -28,6 +28,7 @@ Feature parity with all of Google Maps (global POI index, turn-by-turn navigatio
 ## Place experience
 
 - Clicking any map marker opens a peek-size place sheet; it does not navigate to another page or hide the map.
+- Pin name labels are not tap targets, so they never block tapping another pin. A map button 「名前：自動／すべて／なし」 (>=44px; desktop: bottom right next to the locate button; mobile portrait: top left below the search and category row and below the map warning when shown, so it stays reachable with the list peek or the place sheet in peek size open) cycles three modes on each press, kept in memory only: 自動 (default) hides a name that would cover pins on both sides; すべて shows every name even if it overlaps; なし shows only the selected pin's name. Hidden names still appear on hover, focus or selection (owner decision 2026-12-06).
 - Peek shows name, category, straight-line distance, a safe walking-directions external link, and "詳細を見る" to reveal evidence/conditions. Closing returns to unobstructed map.
 - Place details expand within the same floating sheet. A deliberate "一覧で詳細を見る" returns to the matching result and focuses its title.
 - The source, verification date, usage conditions and externally opened map links remain available. Do not invent photos, star ratings, live availability, opening status or walking times.
