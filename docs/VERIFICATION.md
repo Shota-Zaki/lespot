@@ -2,6 +2,25 @@
 
 最終実施：2026-10-22。Node24.19.0、固定依存。本番公開前のローカル検証。
 
+## 地図の初回表示の計測（I-19、2026-12-06）
+
+地図の初回表示の転送量と待ち時間を、同じ条件で測る手順。結果と変更前後の比較は `docs/worklog/2026-12-06-zaki-map-performance.md`。
+
+```sh
+# 公開中のサイトを測る（既定。各条件5回、合計30回ほど読み込む）
+E2E_CHROMIUM_PATH=/path/to/chrome-headless-shell npm run perf:map -- --label before
+# 手元や別の URL、条件を絞るとき
+npm run perf:map -- --url http://127.0.0.1:8787/ --runs 3 --profiles mobile --modes cold --label local
+```
+
+- 条件：mobile は iPhone 13 相当（390px、タッチ）、遅延150ms・下り1.6Mbps・上り750kbps、CPU 4倍遅く。desktop は 1280×800、遅延40ms・下り10Mbps。cold は新しいブラウザで1回目の訪問、warm は同じブラウザで2回目の訪問（1回目は制限なしで読み、記録しない）。制限は Chromium の DevTools（CDP）でかける。
+- 測るもの：操作できるまで（「検索条件を開く」ボタンが出て押せる）、FCP、LCP、最初のベクタータイル（pbf）の受信完了、地図の load（`MapView` が付ける `performance.mark('lespot:map-load')`。この印が無い版では、地図の canvas が出た時刻と最初の pbf の遅い方で代える）、最初の idle（`lespot:map-idle`）、タイルが揃う（OpenFreeMap からの最後の受信完了）、longtask の合計、種類別の転送量（圧縮後・ヘッダー込み、件数、304、キャッシュ）。時刻はすべてナビゲーション開始からの ms。
+- 転送量は CDP の Network イベント（ページと worker の両方。`encodedDataLength`、キャッシュ・304 の別）から数える。Playwright の Request は worker のタイル取得を重複して報告し、大きさも分かれるので使わない。worker 本体のスクリプトは CDP が本文の大きさを報告しないため、ネットワークで取った回（`responseReceivedExtraInfo` が来た回）ごとに、同じ URL を br/gzip 付きで取り直した大きさで補う（表に「推定」と出る）。MapLibre は worker を3つ起こし、同じスクリプトを2回ネットワークで取る回がときどきある（約120kB 増える）。
+- 時間の制限は Chromium の DevTools のもので、リクエストごとに遅延を足す。TCP・TLS の接続の時間は再現しないので、`preconnect` の効果はこの計測には出ない。
+- 2026-12-06 に、ページにかけた通信制限が worker のタイル取得にも効くことを確かめた（`npm run perf:map -- --verify-throttle`。下り200kbps に制限すると、3本並列の pbf がそれぞれ約50kbps になった。worker に個別に制限を送っても同じ）。
+- 出力：OS の一時フォルダ（`lespot-perf`、`--out` で変更）に JSON・Markdown の表・各回のスクリーンショット。リポジトリには入れない。GPS の許可は与えない。
+- 公開中のサイトとタイル配信元（OpenFreeMap）に負荷をかけるので、1回の計測は数十回の読み込みに収める（既定の5回×2端末×cold/warm で30回）。値は回線やタイル配信元の混み具合で揺れるので、比べるときは同じ日・同じ端末で前後を続けて測る。
+
 ## 2026-11-14 最新mainのブラウザ検証
 
 - 基点：GitHub `main`の`1a7b055b000fcf35c05ddf1eb488914df5e3b53e`。Node.js 24.18.1、`npm ci`でlockfileから264 packagesを導入。npmは9件のmoderate advisoryを報告したが、このWork Unitでは依存を変更していない。

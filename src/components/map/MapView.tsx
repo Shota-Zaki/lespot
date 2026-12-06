@@ -46,6 +46,15 @@ function mapStyleUrl(): string {
   return new URL(MAP_STYLE_PATH, window.location.href).href;
 }
 
+/** 計測用の目印（Performance API）。使えない環境では何もしない */
+function markPerformance(name: string): void {
+  if (
+    typeof performance !== 'undefined' &&
+    typeof performance.mark === 'function'
+  )
+    performance.mark(name);
+}
+
 function estimateSpotLabelWidthPx(name: string): number {
   let units = 0;
   for (const ch of name) {
@@ -335,6 +344,15 @@ export default function MapView({
     const mapLoaded = () => {
       syncZoomAttr();
       updatePinLabelSides();
+      // 初回表示の計測（I-19、scripts/measure-map.ts）と E2E の待ち合わせに使う
+      if (wrapperRef.current) wrapperRef.current.dataset.mapState = 'loaded';
+      markPerformance('lespot:map-load');
+    };
+    let firstIdleSeen = false;
+    const firstIdle = () => {
+      if (firstIdleSeen) return;
+      firstIdleSeen = true;
+      markPerformance('lespot:map-idle');
     };
     m.on('dragstart', markUserMove);
     m.on('zoomstart', markUserMove);
@@ -344,6 +362,7 @@ export default function MapView({
     m.on('error', mapError);
     m.on('idle', mapIdle);
     m.on('load', mapLoaded);
+    m.on('idle', firstIdle);
 
     // whoo風のダブルタップ＆ホールド上下スライド拡大縮小（上＝拡大、下＝縮小）
     let lastTapTime = 0;
@@ -448,6 +467,7 @@ export default function MapView({
       m.off('error', mapError);
       m.off('idle', mapIdle);
       m.off('load', mapLoaded);
+      m.off('idle', firstIdle);
       markerStore.forEach((marker) => marker.remove());
       markerStore.clear();
       submissionStore.forEach((marker) => marker.remove());
@@ -650,7 +670,12 @@ export default function MapView({
   );
 
   return (
-    <div ref={wrapperRef} className={styles.wrapper} data-zoom="16">
+    <div
+      ref={wrapperRef}
+      className={styles.wrapper}
+      data-zoom="16"
+      data-map-state="loading"
+    >
       <div
         ref={container}
         className={styles.map}
