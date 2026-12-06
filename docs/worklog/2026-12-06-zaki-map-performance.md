@@ -1,6 +1,6 @@
 # 2026-12-06 ざき：地図の初回表示の計測と改善（I-19）
 
-状態：実装・ローカル検証済み、PR待ち。**I-19 は、デプロイ後に本番の変更後（after）を計測して下の表に追記するまで DONE にしない**（`TASKS.md` の I-19 も「実装・ローカル検証済み」のまま）。
+状態：DONE（2026-12-06、PR #23 をマージして本番へ反映、Version `2d99d235-db6f-4932-be82-fae87c849039`。本番の変更後を計測して下の表に記録）。残り：mobile 再訪で worker 本体を取り直す回がある件（下の「変更後」）。
 
 ## やったこと
 
@@ -91,16 +91,32 @@
 - **C（外す）**：二重取得にはならなかった（Chromium の CDP で、`/map-style.json` と TileJSON は preload の1回だけ。MapLibre の fetch は preload を使い回し、警告も出ない）。ただ最初の pbf・タイルが揃うまでは変わらず、mobile cold の操作できるまでが +4% になったので外した。
 - maplibre のチャンクは 1,069kB（gzip 290kB）で、500kB 超の警告は残る（仮の判断どおり設定を変えない）。
 
-## 変更後（本番。デプロイ後に追記する）
+## 変更後（本番、2026-12-06）
 
 <!-- デプロイ後に `npm run perf:map -- --label after` で、上と同じ条件（各5回）を測って表を貼る。地図の load は印（mark）で測るので、変更前の proxy とは比べず、最初の pbf・タイルが揃う・操作できるまで・転送量で比べる。 -->
 
-| 条件         | 回数 | 操作できるまで | FCP | LCP | 最初の pbf | 地図の load [mark] | 最初の idle | タイルが揃う | longtask 合計 | 転送量 |
-| ------------ | ---- | -------------- | --- | --- | ---------- | ------------------ | ----------- | ------------ | ------------- | ------ |
-| mobile cold  |      |                |     |     |            |                    |             |              |               |        |
-| mobile warm  |      |                |     |     |            |                    |             |              |               |        |
-| desktop cold |      |                |     |     |            |                    |             |              |               |        |
-| desktop warm |      |                |     |     |            |                    |             |              |               |        |
+| 条件         | 回数 | 操作できるまで | FCP  | LCP  | 最初の pbf | 地図の load [mark] | 最初の idle | タイルが揃う | longtask 合計 | 転送量            |
+| ------------ | ---- | -------------- | ---- | ---- | ---------- | ------------------ | ----------- | ------------ | ------------- | ----------------- |
+| mobile cold  | 5    | 1201           | 1464 | 5552 | 8273       | 9385               | 9436        | 9097         | 723           | 1603.4            |
+| mobile warm  | 5    | 218            | 228  | 272  | 665        | 1027               | 1150        | 731          | 328           | 150.1（最小 7.2） |
+| desktop cold | 5    | 291            | 356  | 384  | 1925       | 2270               | 2295        | 2080         | 139           | 2135.1            |
+| desktop warm | 5    | 79             | 92   | 108  | 225        | 577                | 603         | 314          | 119           | 7.2               |
+
+計測：2026-12-06 10:43（JST）ごろ、本番、各条件5回の中央値（ms / kB）。`npm run perf:map -- --label after`。
+
+変更前との比較（中央値）：
+
+| 条件         | 操作できるまで            | 最初の pbf        | タイルが揃う       | 転送量                 |
+| ------------ | ------------------------- | ----------------- | ------------------ | ---------------------- |
+| mobile cold  | 1191 → 1201（変わらない） | 8257 → 8273       | 9081 → 9097        | 1602.3 → 1603.4        |
+| mobile warm  | 391 → 218（-44%）         | 985 → 665（-32%） | 1202 → 731（-39%） | 14.0 → 150.1（下の注） |
+| desktop cold | 284 → 291（変わらない）   | 1906 → 1925       | 2071 → 2080        | 2132.5 → 2135.1        |
+| desktop warm | 123 → 79（-36%）          | 321 → 225（-30%） | 419 → 314（-25%）  | 12.5 → 7.2             |
+
+- 再訪（warm）は、`/assets/*` の 304 の確認がなくなり（JS・CSS・地図チャンクはキャッシュから）、待ち時間が 25〜44% 短くなった。初回（cold）は回線の太さで決まるので変わらない（想定どおり）。
+- 注：mobile warm の転送量の中央値が増えた。種類別では worker 本体（約143kB、推定値）がネットワークで取られている（5回中の多くで。最小の回は 7.2kB）。MapLibre が worker を3つ同時に起こすとき、immutable でもキャッシュから返らない回があるとみられる（desktop は worker 1つで 0kB）。時間は短くなっているが、転送量の点は未解決。次に調べる：worker の数（`workerCount`）を減らす・最初の1つの取得を待ってから起こす、または計測の推定方法の誤り。
+- 変更後の画面（`after-*-*.png`）を目視：道路・地名・駅が表示され、バス停の記号なし、警告なし。
+- 本番の curl：`/assets/main-*.js` は `public, max-age=31536000, immutable`、`/` は `no-cache`、`/map-style.json` は `max-age=0, must-revalidate`、無い `/assets/MapView-OLDHASH.js` は 404 `text/plain` `no-store`、`/some/path` は 200 `text/html` `no-cache`、`POST /some/path` は 404。`npm run check:live`：OK 18、WARN 0、FAIL 0。
 
 デプロイ後の確認：`curl -sI https://lespot.zakkolab.com/assets/<index.html の main の JS>` の `cache-control` が `public, max-age=31536000, immutable`、`curl -sI https://lespot.zakkolab.com/` が `no-cache`、`/map-style.json` が今までどおり。
 
@@ -130,7 +146,7 @@
 
 ## NOT_RUN・残り
 
-- 本番への反映（`npm run build && npx wrangler deploy`）と、変更後の本番計測（`npm run perf:map -- --label after`）・上の表への追記・本番での curl の確認（`/assets/*` の immutable、`/` の no-cache、無い `/assets/*` の 404 `no-store`、`/some/path` の `index.html`）：NOT_RUN（commit・デプロイしない指示のため。デプロイ後にオーナー側で行う）。
-- 変更後の道路表示の目視（本番のスクリーンショット）：NOT_RUN（デプロイ後）。
+- 本番への反映・変更後の本番計測・本番での curl・道路表示の目視：2026-12-06 に実施（上の「変更後」）。
+- mobile 再訪で worker 本体を取り直す回がある件：未解決（上の注）。
 - 実機（iOS Safari・Android Chrome）・実回線での体感：NOT_RUN。
 - 上の「計測中に見つけたこと」の CSP 違反（Cloudflare Web Analytics）：オーナー判断待ち。
