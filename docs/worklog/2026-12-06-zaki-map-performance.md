@@ -1,11 +1,11 @@
 # 2026-12-06 ざき：地図の初回表示の計測と改善（I-19）
 
-状態：実装・ローカル検証済み、PR待ち。**I-19 は、デプロイ後に本番の変更後（after）を計測して下の表に追記するまで DONE にしない**（`TASKS.md` の I-19 も「実装・ローカル検証済み」のまま）。
+状態：DONE（2026-12-06、PR #23 をマージして本番へ反映、Version `2d99d235-db6f-4932-be82-fae87c849039`。本番の変更後を計測して下の表に記録）。mobile 再訪で worker 本体を取り直すように見えた件は、計測の誤りだった（下の「訂正（2026-12-06）」で解決）。
 
 ## やったこと
 
 - **計測の仕組み**：`scripts/measure-map.ts`（`npm run perf:map`）。Playwright で mobile（iPhone 13 相当 390px、遅延150ms・下り1.6Mbps・上り750kbps、CPU 4倍）と desktop（1280×800、遅延40ms・下り10Mbps）、cold と warm（同じブラウザで2回目）を測り、中央値・最小・最大を JSON と Markdown に書く。各回の最後にスクリーンショット。手順は `docs/VERIFICATION.md` の「地図の初回表示の計測」。
-  - 転送量は CDP の Network イベント（ページと worker）から数える。Playwright の Request は worker のタイル取得を重複して報告し、ヘッダー・本文の大きさも分かれていたので使わない。worker 本体は CDP が本文の大きさを出さないので、同じ URL を br/gzip で取り直した大きさで補う（推定と表示）。
+  - 転送量は CDP の Network イベント（ページと worker）から数える。Playwright の Request は worker のタイル取得を重複して報告し、ヘッダー・本文の大きさも分かれていたので使わない。worker 本体は CDP が本文の大きさを出さないので、同じ URL を br/gzip で取り直した大きさで補う（推定と表示）。→ 計測の誤り。下の訂正（今は Resource Timing の `transferSize` で数える）
   - 通信制限が worker のタイル取得に効くかを確認：`--verify-throttle`（下り200kbps）で、ページだけに制限しても worker に個別に送っても、3本並列の pbf がそれぞれ約50kbps になった。効いている。
   - 途中で止まっても残るよう毎回書き出し、条件ごとに分けて測った結果を `--merge` で1つの表にする。
 - **MapView**（`src/components/map/MapView.tsx`）：`load` で `performance.mark('lespot:map-load')` と `data-map-state="loaded"`（最初は `loading`）、最初の `idle` で `performance.mark('lespot:map-idle')`。再読み込み（`mapIdle`）の扱いは変えていない。`prewarm()` は入れていない（worker 本体はキャッシュが効けば待ちにならず、下の計測で cold は帯域で決まっていたため）。
@@ -53,7 +53,7 @@
 
 - mobile cold は回線の太さで決まっている。合計 1,602kB ÷ 1.6Mbps（200kB/秒）≒ 8.0秒で、タイルが揃う 9.1秒とほぼ同じ。うち地図のタイル（pbf 636kB）・陰影 PNG（145kB）・sprite（@2x、121kB）・glyphs（89kB）で約 990kB、地図のコード（チャンク 307kB・worker 145kB）で約 450kB。タグの順番や事前接続では合計時間は縮まない。
 - warm は、`/assets/*` が毎回 304 の確認になっていて（mobile で 9件、worker は起こす数だけ）、HTML → main → 地図チャンク → worker と確認の往復が直列に並ぶ。D で無くせる。
-- mobile warm の転送量の最大 156.9kB は、MapLibre が起こす3つの worker のうち2つ目が同じスクリプトをネットワークで取り直した回（Chromium の挙動。2/5回）。
+- mobile warm の転送量の最大 156.9kB は、MapLibre が起こす3つの worker のうち2つ目が同じスクリプトをネットワークで取り直した回（Chromium の挙動。2/5回）。→ 計測の誤り。下の訂正
 
 ## 手元の A/B（変更の採否を決めた計測、2026-12-06）
 
@@ -81,7 +81,7 @@
 | desktop warm AE   | **72**         | 88   | 96   | **233**    | 613               | **324**      | 122      | 39.2      |
 | desktop warm ABE  | 79             | 90   | 98   | 252        | 598               | 338          | 120      | 39.2      |
 
-※ worker の取り直しが起きなかった回の値（起きた回は約120kB 増える。上の「読み取り」と同じ現象）。手元の API の応答は 38.8kB で、本番（5kB）より大きい。
+※ worker の取り直しが起きなかった回の値（起きた回は約120kB 増える。上の「読み取り」と同じ現象）→ 計測の誤り。下の訂正。手元の API の応答は 38.8kB で、本番（5kB）より大きい。
 
 採否：
 
@@ -91,18 +91,49 @@
 - **C（外す）**：二重取得にはならなかった（Chromium の CDP で、`/map-style.json` と TileJSON は preload の1回だけ。MapLibre の fetch は preload を使い回し、警告も出ない）。ただ最初の pbf・タイルが揃うまでは変わらず、mobile cold の操作できるまでが +4% になったので外した。
 - maplibre のチャンクは 1,069kB（gzip 290kB）で、500kB 超の警告は残る（仮の判断どおり設定を変えない）。
 
-## 変更後（本番。デプロイ後に追記する）
+## 変更後（本番、2026-12-06）
 
 <!-- デプロイ後に `npm run perf:map -- --label after` で、上と同じ条件（各5回）を測って表を貼る。地図の load は印（mark）で測るので、変更前の proxy とは比べず、最初の pbf・タイルが揃う・操作できるまで・転送量で比べる。 -->
 
-| 条件         | 回数 | 操作できるまで | FCP | LCP | 最初の pbf | 地図の load [mark] | 最初の idle | タイルが揃う | longtask 合計 | 転送量 |
-| ------------ | ---- | -------------- | --- | --- | ---------- | ------------------ | ----------- | ------------ | ------------- | ------ |
-| mobile cold  |      |                |     |     |            |                    |             |              |               |        |
-| mobile warm  |      |                |     |     |            |                    |             |              |               |        |
-| desktop cold |      |                |     |     |            |                    |             |              |               |        |
-| desktop warm |      |                |     |     |            |                    |             |              |               |        |
+| 条件         | 回数 | 操作できるまで | FCP  | LCP  | 最初の pbf | 地図の load [mark] | 最初の idle | タイルが揃う | longtask 合計 | 転送量            |
+| ------------ | ---- | -------------- | ---- | ---- | ---------- | ------------------ | ----------- | ------------ | ------------- | ----------------- |
+| mobile cold  | 5    | 1201           | 1464 | 5552 | 8273       | 9385               | 9436        | 9097         | 723           | 1603.4            |
+| mobile warm  | 5    | 218            | 228  | 272  | 665        | 1027               | 1150        | 731          | 328           | 150.1（最小 7.2） |
+| desktop cold | 5    | 291            | 356  | 384  | 1925       | 2270               | 2295        | 2080         | 139           | 2135.1            |
+| desktop warm | 5    | 79             | 92   | 108  | 225        | 577                | 603         | 314          | 119           | 7.2               |
+
+計測：2026-12-06 10:43（JST）ごろ、本番、各条件5回の中央値（ms / kB）。`npm run perf:map -- --label after`。
+
+変更前との比較（中央値）：
+
+| 条件         | 操作できるまで            | 最初の pbf        | タイルが揃う       | 転送量                 |
+| ------------ | ------------------------- | ----------------- | ------------------ | ---------------------- |
+| mobile cold  | 1191 → 1201（変わらない） | 8257 → 8273       | 9081 → 9097        | 1602.3 → 1603.4        |
+| mobile warm  | 391 → 218（-44%）         | 985 → 665（-32%） | 1202 → 731（-39%） | 14.0 → 150.1（下の注） |
+| desktop cold | 284 → 291（変わらない）   | 1906 → 1925       | 2071 → 2080        | 2132.5 → 2135.1        |
+| desktop warm | 123 → 79（-36%）          | 321 → 225（-30%） | 419 → 314（-25%）  | 12.5 → 7.2             |
+
+- 再訪（warm）は、`/assets/*` の 304 の確認がなくなり（JS・CSS・地図チャンクはキャッシュから）、待ち時間が 25〜44% 短くなった。初回（cold）は回線の太さで決まるので変わらない（想定どおり）。
+- 注：mobile warm の転送量の中央値が増えた。種類別では worker 本体（約143kB、推定値）がネットワークで取られている（5回中の多くで。最小の回は 7.2kB）。MapLibre が worker を3つ同時に起こすとき、immutable でもキャッシュから返らない回があるとみられる（desktop は worker 1つで 0kB）。時間は短くなっているが、転送量の点は未解決。次に調べる：worker の数（`workerCount`）を減らす・最初の1つの取得を待ってから起こす、または計測の推定方法の誤り。→ 計測の誤りだった（解決）。下の「訂正（2026-12-06）」
+- 変更後の画面（`after-*-*.png`）を目視：道路・地名・駅が表示され、バス停の記号なし、警告なし。
+- 本番の curl：`/assets/main-*.js` は `public, max-age=31536000, immutable`、`/` は `no-cache`、`/map-style.json` は `max-age=0, must-revalidate`、無い `/assets/MapView-OLDHASH.js` は 404 `text/plain` `no-store`、`/some/path` は 200 `text/html` `no-cache`、`POST /some/path` は 404。`npm run check:live`：OK 18、WARN 0、FAIL 0。
 
 デプロイ後の確認：`curl -sI https://lespot.zakkolab.com/assets/<index.html の main の JS>` の `cache-control` が `public, max-age=31536000, immutable`、`curl -sI https://lespot.zakkolab.com/` が `no-cache`、`/map-style.json` が今までどおり。
+
+## 訂正（2026-12-06）
+
+上の「mobile 再訪で worker 本体（約143kB）を取り直す回がある」は、計測の誤りだった。本番では warm で worker 本体を取り直していない。
+
+- 根拠（本番で確認）：warm の回の Resource Timing では、worker 本体の3件とも `transferSize` が 0（キャッシュから読んでいる）。worker 側の CDP のセッションは、キャッシュから読んだ回にも `responseReceived` を status 200・`fromDiskCache` false・大きさ 0 で出すことがあり、以前の `scripts/measure-map.ts` はこれを「ネットワークで取った」と数えて、同じ URL を取り直した圧縮後の大きさ（推定）を足していた。cold では Resource Timing の3件のうち1件だけが約151kB で、残りの2件は 0（ネットワークで取るのは1回だけ）。
+- 直したこと：`scripts/measure-map.ts` は worker 本体の転送量を Resource Timing の `transferSize` の合計で数える（取り直しの推定をやめた）。CDP の種類分けと Resource Timing の絞り込みは同じ規則（`/assets/` の下で、最後の部分が `maplibre-gl-worker` で始まる）を使う。CDP では worker の通信があったのに Resource Timing に見つからない回は、警告を出して印（`workerBytesMissing`）を付ける。表の worker の「c:」（キャッシュ）の列は CDP から数えており、信用できない。古い版の結果（`workerBytesEstimated` あり）をまとめた表には、推定だった旨の注を出す。手順の説明は `docs/VERIFICATION.md`。
+- 直したあとの再計測（本番、2026-12-06 21:12 JST、`npm run perf:map -- --label worker-fix --profiles mobile,desktop --modes warm --runs 5`、中央値（最小–最大））：
+
+| 条件         | 回数 | 操作できるまで | 最初の pbf | タイルが揃う  | 転送量 kB     | worker 本体 |
+| ------------ | ---- | -------------- | ---------- | ------------- | ------------- | ----------- |
+| mobile warm  | 5    | 236 (227–244)  | 727        | 841 (798–872) | 7.2 (7.2–7.3) | 0.0kB / 3件 |
+| desktop warm | 5    | 68             | 229        | 348           | 7.2 (7.2–7.3) | 0.0kB / 1件 |
+
+- 上の表の mobile warm の転送量（変更前の最大 156.9kB、変更後の中央値 150.1kB）は、この誤りで worker 本体の推定値が足された値。正しくは変更後の mobile warm も desktop warm と同じ約 7.2kB。
 
 ## 計測中に見つけたこと（今回は直していない）
 
@@ -130,7 +161,7 @@
 
 ## NOT_RUN・残り
 
-- 本番への反映（`npm run build && npx wrangler deploy`）と、変更後の本番計測（`npm run perf:map -- --label after`）・上の表への追記・本番での curl の確認（`/assets/*` の immutable、`/` の no-cache、無い `/assets/*` の 404 `no-store`、`/some/path` の `index.html`）：NOT_RUN（commit・デプロイしない指示のため。デプロイ後にオーナー側で行う）。
-- 変更後の道路表示の目視（本番のスクリーンショット）：NOT_RUN（デプロイ後）。
+- 本番への反映・変更後の本番計測・本番での curl・道路表示の目視：2026-12-06 に実施（上の「変更後」）。
+- mobile 再訪で worker 本体を取り直す回がある件：解決（計測の誤り。取り直していなかった。上の「訂正（2026-12-06）」）。
 - 実機（iOS Safari・Android Chrome）・実回線での体感：NOT_RUN。
 - 上の「計測中に見つけたこと」の CSP 違反（Cloudflare Web Analytics）：オーナー判断待ち。

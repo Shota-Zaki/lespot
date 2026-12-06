@@ -9,8 +9,6 @@
  * 出力先は既定で OS の一時フォルダ（リポジトリには入れない）。GPS の許可は与えない。
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { get as httpGet } from 'node:http';
-import { get as httpsGet } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -93,6 +91,13 @@ const CATEGORIES: Category[] = [
 
 const TILE_HOST = 'tiles.openfreemap.org';
 
+/** MapLibre の worker 本体のスクリプトか（/assets/ の下で、最後の部分が maplibre-gl-worker で始まる）。CDP と Resource Timing で同じ規則を使う */
+function isWorkerScript(url: URL): boolean {
+  if (!url.pathname.startsWith('/assets/')) return false;
+  const file = url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
+  return file.startsWith('maplibre-gl-worker');
+}
+
 /** URL から種類を決める */
 function categorize(rawUrl: string, isNavigation: boolean): Category {
   if (isNavigation) return 'document';
@@ -107,9 +112,9 @@ function categorize(rawUrl: string, isNavigation: boolean): Category {
   }
   if (url.pathname === '/map-style.json') return 'mapStyle';
   if (url.pathname.startsWith('/api/')) return 'api';
+  if (isWorkerScript(url)) return 'worker';
   if (url.pathname.startsWith('/assets/')) {
     const file = url.pathname.slice('/assets/'.length);
-    if (file.startsWith('maplibre-gl-worker')) return 'worker';
     if (file.startsWith('MapView-') || file.startsWith('maplibre'))
       return 'mapChunk';
     return 'app';
@@ -144,8 +149,10 @@ interface RunResult {
   categories: Record<Category, CategoryStat>;
   mapStyleRequests: number;
   tileJsonRequests: number;
-  /** worker 本体の大きさを、別に取り直した圧縮後の大きさで補ったか（CDP が本文の大きさを報告しないため） */
-  workerBytesEstimated: boolean;
+  /** CDP では worker 本体の通信があったのに、Resource Timing に見つからなかった（worker の転送量は 0 のままで、信用できない） */
+  workerBytesMissing?: boolean;
+  /** 古い版の結果だけにある：worker 本体の大きさを、同じ URL を取り直した大きさで補った（推定） */
+  workerBytesEstimated?: boolean;
   consoleWarnings: string[];
   screenshot: string;
 }
@@ -241,7 +248,8 @@ class NetworkLog {
       if (response.fromDiskCache || response.fromPrefetchCache)
         entry.fromCache = true;
     } else if (method === 'Network.responseReceivedExtraInfo') {
-      // ネットワークで受けた応答だけに来る。worker 本体は responseReceived が来ないので、ここで状態を取る
+      // ネットワークで受けた応答だけに来る。worker 本体は responseReceived が来ない回があるので、ここでも状態を取る
+      // （逆に responseReceived は、キャッシュから読んだ回にも status 200・大きさ 0 で来ることがある）
       entry.status ??= Number(params.statusCode);
     } else if (method === 'Network.dataReceived') {
       entry.received += Number(params.encodedDataLength ?? 0);
@@ -387,24 +395,6 @@ function emptyStats(): Record<Category, CategoryStat> {
   ) as Record<Category, CategoryStat>;
 }
 
-const compressedSizes = new Map<string, Promise<number>>();
-/** URL を br/gzip 付きで取り、圧縮されたままの本文の大きさを返す（展開しない） */
-function compressedSize(url: string): Promise<number> {
-  const cached = compressedSizes.get(url);
-  if (cached) return cached;
-  const result = new Promise<number>((resolve) => {
-    const get = url.startsWith('https:') ? httpsGet : httpGet;
-    get(url, { headers: { 'accept-encoding': 'br, gzip' } }, (res) => {
-      let size = 0;
-      res.on('data', (chunk: Buffer) => (size += chunk.length));
-      res.on('end', () => resolve(size));
-      res.on('error', () => resolve(0));
-    }).on('error', () => resolve(0));
-  });
-  compressedSizes.set(url, result);
-  return result;
-}
-
 async function summarizeRun(
   page: Page,
   log: NetworkLog,
@@ -417,7 +407,6 @@ async function summarizeRun(
   let tilesSettled: number | null = null;
   let mapStyleRequests = 0;
   let tileJsonRequests = 0;
-  let workerBytesEstimated = false;
   for (const entry of log.list()) {
     let category: Category;
     try {
@@ -433,19 +422,10 @@ async function summarizeRun(
     if (category === 'tileJson') tileJsonRequests += 1;
     if (entry.status === 304) stat.notModified += 1;
     if (entry.fromCache) stat.cached += 1;
-    let bytes = entry.bytes;
-    // worker 本体は CDP が本文の大きさを報告しない（ヘッダーの分だけ）。ネットワークから取った
-    // ときは、同じ URL を圧縮付きで取り直した大きさで補う（推定と明記する）
-    if (
-      category === 'worker' &&
-      entry.status === 200 &&
-      !entry.fromCache &&
-      bytes < 2048
-    ) {
-      bytes += await compressedSize(entry.url);
-      workerBytesEstimated = true;
-    }
-    stat.bytes += bytes;
+    // worker 本体は CDP が本文の大きさを報告せず、キャッシュから読んだ回も status 200 で来ることがある。
+    // そのため大きさは CDP では数えず、下でページの Resource Timing の transferSize から数える。
+    // 件数・304・キャッシュの列は、ほかの種類と同じく CDP の記録（requestId ごと）から数える
+    if (category !== 'worker') stat.bytes += entry.bytes;
     if (entry.monoEnd !== null && entry.status !== null) {
       const end =
         (entry.wallStart + (entry.monoEnd - entry.monoStart)) * 1000 -
@@ -456,7 +436,32 @@ async function summarizeRun(
         tilesSettled = Math.max(tilesSettled ?? 0, end);
     }
   }
-  // 文字列で渡す（tsx が関数に足す __name がページ側に無いため）
+  // 文字列で渡す（tsx が関数に足す __name がページ側に無いため）。
+  // worker 本体の転送量：ネットワークで取った回だけ transferSize が正になり、キャッシュから読んだ回は 0。
+  // MapLibre は worker を3つ起こすが、ネットワークで取るのは1回で、残りは同じ取得を分け合う（0 になる）
+  const resources = await page.evaluate<
+    { name: string; transferSize: number }[]
+  >(
+    `performance.getEntriesByType('resource')
+      .map((e) => ({ name: e.name, transferSize: e.transferSize }))`,
+  );
+  const workerEntries = resources.filter((e) => {
+    try {
+      return isWorkerScript(new URL(e.name));
+    } catch {
+      return false;
+    }
+  });
+  categories.worker.bytes = workerEntries.reduce(
+    (sum, e) => sum + e.transferSize,
+    0,
+  );
+  const workerBytesMissing =
+    categories.worker.count > 0 && workerEntries.length === 0;
+  if (workerBytesMissing)
+    console.warn(
+      `警告：CDP では worker 本体の通信が ${categories.worker.count}件あったが、Resource Timing に見つからない。この回の worker の転送量は 0 のままで、信用できない`,
+    );
   const page_ = await page.evaluate<{
     interactive: number | null;
     canvas: number | null;
@@ -492,7 +497,7 @@ async function summarizeRun(
     categories,
     mapStyleRequests,
     tileJsonRequests,
-    workerBytesEstimated,
+    ...(workerBytesMissing ? { workerBytesMissing } : {}),
   };
 }
 
@@ -557,9 +562,17 @@ function markdown(label: string, url: string, results: RunResult[]): string {
     '',
     `- 1回の訪問での /map-style.json の取得回数：${styleCounts.join(', ')}、TileJSON：${tileJsonCounts.join(', ')}`,
   );
+  lines.push(
+    '- worker 本体の転送量は、CDP が本文の大きさを報告しないため、ページの Resource Timing の transferSize（キャッシュから読んだものは 0）の合計から数えた。worker の「c:」（キャッシュ）の列は CDP の記録から数えており、キャッシュから読んだ回を数えないことがあるので信用できない',
+  );
+  const missing = results.filter((r) => r.workerBytesMissing).length;
+  if (missing > 0)
+    lines.push(
+      `- ${missing}回で、CDP では worker 本体の通信があったのに Resource Timing に見つからなかった。その回の worker の転送量は 0 のままで、信用できない`,
+    );
   if (results.some((r) => r.workerBytesEstimated))
     lines.push(
-      '- worker 本体の転送量は、CDP が本文の大きさを報告しないため、ネットワークで取った回（responseReceivedExtraInfo が来た回）ごとに、同じ URL を br/gzip 付きで取り直した大きさで補った（推定）。MapLibre は複数の worker を起こすので、同じスクリプトを2回以上ネットワークで取る回がある',
+      '- 古い版で測った結果を含む。その結果の worker 本体の転送量は、同じ URL を取り直した大きさで補った推定で、warm でも取り直したように多く出ていた（誤り。2026-12-06 に確認）',
     );
   return lines.join('\n') + '\n';
 }
