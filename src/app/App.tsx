@@ -26,6 +26,12 @@ import { mapLinks } from '../lib/mapLinks';
 import type { Coordinates, Spot } from '../lib/validation';
 import { isSpotInViewport, type MapViewport } from '../lib/mapViewport';
 import {
+  buildShareUrl,
+  readSpotParam,
+  withSpotParam,
+  type SpotLink,
+} from '../lib/spotLink';
+import {
   clearTelemetryStore,
   loadTelemetryStore,
   recordTelemetryEvent,
@@ -133,6 +139,58 @@ export default function App() {
   const [submitOnPreview, setSubmitOnPreview] = useState(false);
   /** 書きかけの投稿を残してシートを閉じている（地図の中心に目印を出す） */
   const [draftWaiting, setDraftWaiting] = useState(false);
+  /**
+   * 共有URL（/?spot=<スポットID>、I-22）のうち、まだ処理していない分。null は処理済み。
+   * スポットの読み込みが終わるまで持っておき、終わったら1回だけ処理する。
+   */
+  const [pendingLink, setPendingLink] = useState<SpotLink | null>(() =>
+    readSpotParam(window.location.search),
+  );
+  /** 共有URLから開いたスポット。その詳細を出している間は、現在地の取得で起点・カメラ・選択を変えない */
+  const [linkedId, setLinkedId] = useState<string | null>(null);
+  const linkedOpen =
+    linkedId !== null && selected === linkedId && panel === 'place';
+  // ほかのスポットを開く・閉じるなどで共有URLの詳細でなくなったら、ふつうの動きへ戻す
+  if (linkedId !== null && !linkedOpen) setLinkedId(null);
+  /**
+   * 現在地のコールバックが読む、いまの linkedOpen。画面の更新と同時に書く（useLayoutEffect）。
+   * コールバックに閉じ込めた値だと、詳細を開いた直後に届いた現在地が古い値を見て詳細を閉じてしまう。
+   */
+  const linkedOpenRef = useRef(false);
+  useLayoutEffect(() => {
+    linkedOpenRef.current = linkedOpen;
+  });
+
+  /**
+   * 共有URLの spot を処理する。スポットがあれば詳細（peek）を開いて地図をそこへ動かす。
+   * 検索語・絞り込みは変えない。無い・形が不正なら開かずに知らせる（URLの値は画面に描かない）。
+   * URLから spot を外すのは、下の「URLへの反映」が行う。
+   */
+  function applySpotLink(link: SpotLink, spots: Spot[]): void {
+    if (link.kind === 'none') return;
+    const spot =
+      link.kind === 'spot'
+        ? spots.find((item) => item.id === link.id)
+        : undefined;
+    if (!spot) {
+      setToastMessage('共有されたスポットが見つかりませんでした');
+      return;
+    }
+    setOrigin({ lat: spot.lat, lon: spot.lon });
+    setMapBounds(null);
+    setPendingViewport(null);
+    setCameraKey((n) => n + 1);
+    setSelected(spot.id);
+    setExpanded(false);
+    setPanel('place');
+    setLinkedId(spot.id);
+  }
+  // 読み込みが終わったら、起動時のURLを1回だけ処理する（読み込み中・失敗の間は何もしない）
+  if (pendingLink !== null && data.status === 'ready') {
+    setPendingLink(null);
+    applySpotLink(pendingLink, data.spots);
+  }
+  const linkSettled = pendingLink === null && data.status === 'ready';
 
   useEffect(() => {
     let cancelled = false;
@@ -172,6 +230,9 @@ export default function App() {
 
   const geo = useGeolocation((point, meta) => {
     setUserLocation(point);
+    // 共有URLで開いた詳細を出している間は、現在地の印と徒歩の目安だけを更新する。
+    // 起点を現在地へ移すと、3kmより離れた利用者ではそのスポットが結果から外れて詳細が消える。
+    if (linkedOpenRef.current) return;
     setOrigin({ lat: point.lat, lon: point.lon });
     setArea('current');
     if (meta.shouldFocusCamera) {
@@ -282,6 +343,59 @@ export default function App() {
           : activePanel === 'info'
             ? 'info'
             : null;
+
+  // URLへの反映（I-22）：実際に描いている詳細パネルのスポットを spot に書き、閉じたら外す。
+  // 履歴は増やさない（replaceState）。書くのはスポットIDだけで、ほかのクエリとハッシュは変えない。
+  // 利用者の投稿・一覧・情報パネルでは spot を付けない。読み込み中・失敗の間は触らない。
+  const shownSpotId = renderedPanel === 'place' ? selectedId : null;
+  function writeSpotParam(id: string | null): void {
+    const next = withSpotParam(window.location.href, id);
+    if (next !== window.location.href)
+      window.history.replaceState(window.history.state, '', next);
+  }
+  useEffect(() => {
+    if (linkSettled) writeSpotParam(shownSpotId);
+  });
+  // 戻る・進むでURLが変わったら読み直す。spot があればそのスポットを開き、無ければ詳細を閉じる
+  const handlePopState = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    handlePopState.current = () => {
+      const link = readSpotParam(window.location.search);
+      if (!linkSettled) {
+        // 読み込みが終わっていなければ、終わったときに処理する
+        setPendingLink(link);
+        return;
+      }
+      // ページ内リンク（「地図へスキップ」）を押しても popstate が届く。URLの spot が
+      // いま描いているスポットと同じなら何もしない（展開・起点・現在地の追従を変えない）
+      if (link.kind === 'spot' && link.id === shownSpotId) return;
+      const spot =
+        link.kind === 'spot'
+          ? data.spots.find((item) => item.id === link.id)
+          : undefined;
+      // 起点をそのスポットへ移しても、いまの絞り込みで結果に入らなければ詳細を描けない
+      const drawable =
+        spot !== undefined &&
+        searchSpots(data.spots, spot, filters, today).some(
+          (result) => result.spot.id === spot.id,
+        );
+      if (!drawable && panel === 'place') closePanel();
+      // 描けないスポットは開かない（選択と共有URLの印だけが残り、現在地で起点が動かなくなるため）。
+      // 絞り込みは変えない。詳細を出していなければ画面が変わらず「URLへの反映」が走らないので、
+      // spot はここで外す
+      if (spot && !drawable) {
+        writeSpotParam(null);
+        return;
+      }
+      applySpotLink(link, data.spots);
+    };
+  });
+  useEffect(() => {
+    const listener = (): void => handlePopState.current();
+    window.addEventListener('popstate', listener);
+    return () => window.removeEventListener('popstate', listener);
+  }, []);
+
   const panelRef = useRef<HTMLElement | null>(null);
   const listButtonRef = useRef<HTMLButtonElement | null>(null);
   const infoButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -547,7 +661,41 @@ export default function App() {
       if (error) showToast(error);
     });
   }
+  /**
+   * スポットの共有（I-22）。共有するのはスポット名と `/?spot=<ID>` のURLだけで、
+   * 現在地・起点・絞り込みは含めない。
+   */
+  async function shareSpot(spot: Spot): Promise<void> {
+    const url = buildShareUrl(window.location.origin, spot.id);
+    const failed =
+      'リンクをコピーできませんでした。アドレスバーのURLを共有してください';
+    if (!url) {
+      showToast(failed);
+      return;
+    }
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: spot.name, url });
+        return;
+      } catch (error) {
+        // 利用者が共有をやめたとき（AbortError）と、共有シートを開いている間の
+        // 二度押し（InvalidStateError）は何も出さない
+        const name = (error as { name?: unknown } | null)?.name;
+        if (name === 'AbortError' || name === 'InvalidStateError') return;
+        // それ以外の失敗は、下のコピーを試す
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('リンクをコピーしました');
+    } catch {
+      // クリップボードが無い・許可されていない
+      showToast(failed);
+    }
+  }
   function handleLocateReturn(): void {
+    // 現在地ボタンは利用者が現在地へ戻る操作なので、共有URLの詳細を出していても現在地を優先する
+    setLinkedId(null);
     if (userLocation) {
       setOrigin({ lat: userLocation.lat, lon: userLocation.lon });
       setCameraKey((n) => n + 1);
@@ -885,6 +1033,12 @@ export default function App() {
               onClick={() => toggleFavorite(selectedResult.spot.id)}
             >
               {favorites.has(selectedResult.spot.id) ? '保存済み' : '保存'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void shareSpot(selectedResult.spot)}
+            >
+              共有
             </button>
             <button type="button" onClick={openSelectedInList}>
               一覧で詳細を見る

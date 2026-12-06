@@ -143,9 +143,12 @@ export function normalizeLegacySpot(input: unknown): unknown {
   return out;
 }
 
+/** スポットIDの形。URLから読んだ値（共有URLの spot）もこの形だけを受け付ける */
+export const SPOT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
 const spotObjectSchema = z
   .strictObject({
-    id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+    id: z.string().regex(SPOT_ID_PATTERN),
     name: text,
     category: categorySchema,
     lat: z.number().min(34.8).max(35.5),
