@@ -72,3 +72,10 @@ E2E の新しい spec（`tests/e2e/map-degraded.spec.ts`）は、タイルを止
 - 画面を見たオーナーの判断で、バスターミナル（`class: bus`／`subclass: bus_station`。オアシス21など）も消す。`src/lib/roadMapStyle.ts` の `HIDDEN_POI` に `['class', 'bus']` を足し、`npm run map:style` で `public/map-style.json` を作り直した。`class: bus` をまとめて外すため、オアシス21などの名前も地図から消える（了承済み）。駅（`class: railway`）は残す。
 - `tests/roadMapStyle.test.ts` の期待値を合わせた（`poi_transit` に `class: bus` を外す条件が入る）。`docs/DECISIONS.md`・`TASKS.md`（I-18）・`docs/TEST_PLAN.md` を更新。
 - 上の「バス停の判定」の節で「バスターミナルは残した」とある部分は、この決定で置き換え。
+
+## 本番反映（2026-12-06）
+
+- PR #22（I-18・I-21・I-35 と docs をまとめたもの）を CI 緑でマージ（`a9448e2`）。新しいマイグレーションは無し（`wrangler d1 migrations list lespot --remote` で「No migrations to apply」）。`npm run build && npx wrangler deploy` で Version `08d68e20-cca3-469b-9eea-93cc65b9ffbb`。
+- `npm run check:live`：OK 18件、WARN 0件、FAIL 0件（地図スタイル 123 レイヤー、sprite 264 記号、TileJSON に transportation、手元のビルドと同じ版）。
+- 公開URLの画面：栄周辺の初期表示でバス停・バスターミナルの記号なし、駅は表示、警告なし、帰属表示1回。コンソールのエラーは Cloudflare Web Analytics の `beacon.min.js` が CSP（`script-src 'self'`）で止められる件だけ（反映前からあるもの。計測を使うかはオーナー判断）。
+- NOT_RUN：実機（iOS・Android）、本物の OAuth。
