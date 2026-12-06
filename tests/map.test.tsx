@@ -402,6 +402,32 @@ it('keeps the warning for tile errors after load until the map is reloaded', () 
   ).toBeInTheDocument();
 });
 
+it('marks the first load and idle for measurement without breaking the reload flow', () => {
+  performance.clearMarks();
+  const { container } = renderMap();
+  const m = mapState.map as MockMap;
+  const wrapper = container.querySelector('[data-map-state]');
+  expect(wrapper).toHaveAttribute('data-map-state', 'loading');
+  expect(performance.getEntriesByName('lespot:map-load')).toHaveLength(0);
+
+  act(() => m.fire('load'));
+  expect(wrapper).toHaveAttribute('data-map-state', 'loaded');
+  expect(performance.getEntriesByName('lespot:map-load')).toHaveLength(1);
+  expect(performance.getEntriesByName('lespot:map-idle')).toHaveLength(0);
+
+  // 最初の idle だけを記録する
+  act(() => {
+    m.fire('idle');
+    m.fire('idle');
+  });
+  expect(performance.getEntriesByName('lespot:map-idle')).toHaveLength(1);
+  // 再試行の扱い（idle で警告を消す）は変わらない
+  act(() => m.fire('error'));
+  expect(screen.getByText(WARNING)).toBeInTheDocument();
+  expect(wrapper).toHaveAttribute('data-map-state', 'loaded');
+  performance.clearMarks();
+});
+
 it('shows the warning without a reload button when the map cannot be created', async () => {
   mapState.failConstructor = true;
   try {

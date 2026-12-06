@@ -6,7 +6,7 @@ import {
   enabledProviders,
 } from './auth';
 import type { Env } from './d1';
-import { authorized, json } from './http';
+import { apiHeaders, authorized, json } from './http';
 import { getSessionUser, type GetUser } from './session';
 import { loadStored, replaceStored } from './spotStore';
 import { handleSubmissionApi } from './submissionApi';
@@ -140,7 +140,45 @@ export async function handleRequest(
       (await handleUserApi(request, env, getUser));
     return response ?? json({ error: '見つかりません' }, 404);
   }
-  return env.ASSETS.fetch(request);
+  return serveAsset(request, env, pathname);
+}
+
+/**
+ * 静的ファイル。Worker に来るのは、dist/ に無いファイルへの要求と、GET・HEAD 以外の要求（ある静的ファイルは
+ * Cloudflare が Worker を通さずに返す。wrangler.jsonc の not_found_handling: "none"）。
+ * - 無い /assets/*（デプロイ前から開いていたタブが古いハッシュのファイルを取りに行くときなど）は、
+ *   保存しない 404。index.html を返すと public/_headers の /assets/* の1年キャッシュ（immutable）が付き、
+ *   そのURLに HTML が残って、同じハッシュに戻したとき（rollback）にも読めなくなる。
+ * - それ以外（画面の URL）は今までの SPA の設定と同じく index.html（/ の no-cache が付く）。
+ */
+async function serveAsset(
+  request: Request,
+  env: Env,
+  pathname: string,
+): Promise<Response> {
+  const asset = await env.ASSETS.fetch(request);
+  if (pathname.startsWith('/assets/'))
+    return asset.status === 404 ||
+      asset.headers.get('content-type')?.includes('text/html')
+      ? missingAsset()
+      : asset;
+  if (asset.status !== 404) return asset;
+  // index.html を返すのは GET・HEAD だけ。それ以外は 1回目の応答（404 など）をそのまま返す。
+  // 1回目で本文を読み終えているため、取り直しには本文を渡さない（渡すと disturbed で 500 になる）。
+  if (request.method !== 'GET' && request.method !== 'HEAD') return asset;
+  return env.ASSETS.fetch(
+    new Request(new URL('/', request.url), {
+      method: request.method,
+      headers: request.headers,
+    }),
+  );
+}
+
+function missingAsset(): Response {
+  return new Response('Not Found', {
+    status: 404,
+    headers: { ...apiHeaders, 'Content-Type': 'text/plain; charset=utf-8' },
+  });
 }
 
 export default {
