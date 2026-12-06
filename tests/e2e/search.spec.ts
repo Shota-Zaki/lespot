@@ -53,6 +53,9 @@ test('keyboard, location denial, empty and retry', async ({ page }) => {
     });
   });
   await page.goto('/');
+  await expect(
+    page.getByRole('link', { name: '地図へスキップ' }),
+  ).toBeAttached();
   await page.keyboard.press('Tab');
   await expect(
     page.getByRole('link', { name: '地図へスキップ' }),
