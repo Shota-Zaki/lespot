@@ -1,5 +1,7 @@
 # データ運用
 
+> 2026-12-07 注記：下の「Upstash Redisを正本」は旧サイトの話です。現行の正本は Cloudflare D1 で、スポットの追加は [ADDING_SPOTS.md](ADDING_SPOTS.md)、バックアップ・復旧は [OPERATIONS.md](OPERATIONS.md) です。
+
 2026-10-24からLeSpotは**CSV管理を廃止し、Upstash Redisを正本**とします。
 
 現行の管理・バックアップ・復旧手順は

@@ -1,8 +1,55 @@
 # LeSpot — next work
 
-Source repository: `Shota-Zaki/lespot`, branch `main`（旧 `suzaking/lespot` から移転済み。移転後のVercelのGit連携の状態は未確認）.
-Live: https://lespot.zakkolab.com/ （Cloudflare Workers ＋ D1、2026-12-05公開。旧：https://lespot.ai.studio/ 、https://lespot-lac.vercel.app/ ）
+Source repository: `Shota-Zaki/lespot`。変更は人ごとの固定ブランチ（ざき：`suzaki`、rikNoda2525：`noda`）から `main` への Pull Request で入れる（[CONTRIBUTING.md](CONTRIBUTING.md)）。旧 `suzaking/lespot` から移転済み。移転後のVercelのGit連携の状態は未確認。
+Live: https://lespot.zakkolab.com/ （Cloudflare Workers ＋ D1、2026-12-05公開。旧サイト（停止はオーナーの判断待ち）：https://lespot.ai.studio/ （Google AI Studio）、https://lespot-lac.vercel.app/ （Vercel））
 Design authority: [design.md](design.md).
+
+## いまの状態と次の作業 — 2026-12-07（ざき担当分）
+
+公開の状態（2026-12-07 に GET だけで確認。`npm run check:live` は OK 18件・WARN 0件・FAIL 0件）：
+
+- 公開サイトは Cloudflare Workers ＋ D1 の https://lespot.zakkolab.com/ （2026-12-05 公開）。構成は [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)、運用は [docs/OPERATIONS.md](docs/OPERATIONS.md)。
+- `/api/spots` は25件（`data/spots/` と一致。確認期限は全件 2027-01-04）。認証なしの `/api/admin/spots` は401。
+- ログインは Google・LINE とも未設定（`/api/auth-providers` はどちらも false）。
+- PR #25（I-22）まで main へマージし、本番へ反映済み（2026-12-07）。
+
+終わったもの（中身は `TASKS.md` の各節）：
+
+- DONE：I-15・I-18・I-19・I-20・I-22・I-24・I-25・I-27。
+- 実装済みで残りあり：I-21・I-26・I-28〜I-32・I-35。
+- I-23（文書整合）は1本目を実施（`docs/worklog/2026-12-07-zaki-docs-sync.md`）。
+
+次の作業の候補（ざき。オーナーの判断なしで進められるもの。**候補であり、台帳 `TASKS.md` に無いものを含む。タスク番号は振っていない**）：
+
+1. I-23 の2本目：設計の文書（`docs/ARCHITECTURE.md`・`docs/API.md`・`docs/DATA_MODEL.md`・`docs/DETAILED_DESIGN.md` の本文、`design.md`・`docs/TEST_PLAN.md` ほかの旧構成の記述、`docs/DECISIONS.md` への 2026-12-05 の決定の追記）。
+2. 公開前の画面の文言を要件書v3に合わせる（情報パネル、`index.html` の説明）。
+3. CI で E2E を動かす（I-35 の残り）。
+4. スマートフォンでの重なりの残り（`docs/worklog/2026-12-06-zaki-pin-label-overlap.md`）。
+5. 現在地の更新で遠くのスポットの詳細が消える件（`TASKS.md` I-22 の「残り」）。
+
+オーナー待ち：
+
+- I-26：管理キー `LESPOT_ADMIN_TOKEN` の登録（登録済みかは未確認）、旧サイト2つを止める時期（止める前に Upstash Redis のバックアップを取るか）、旧サイトにだけあるスポット1件の扱い。
+- I-26 の後：旧構成のファイル（`api/`・`server/`・`server.ts`・`vercel.json`・`.vercelignore`・`docs/VERCEL_DEPLOYMENT.md`・`docs/DB_OPERATIONS.md`）を消すか。消すなら `npm run dev` と `tests/database.test.ts` も変わり、`allow-removal` が要る。
+- I-28：Google の OAuth クライアント、LINE Login チャネル、シークレットの登録。
+- I-21：無料枠の5割・8割の目安の確定、ダッシュボードの使用量確認、`wrangler d1 export`。
+- I-29：規約・ポリシーの文面の確認、運営窓口の記載。
+- I-31・I-32：口コミ・投稿の仮の件数、公開済みスポットの修正を3人確認で反映する件。
+- I-34：AdSense の申請。
+- 番号なし：Cloudflare Web Analytics を使うか、検索画面の仮ボタンを残すか、`task-progress.html` が読む節（下の `## Current handoff`）を今の節に変えるか。
+
+公開前に必ず行うもの：I-11 実機QA（NOT_RUN）。
+
+rikNoda2525 の担当（I-33・I-36）：状態は `TASKS.md` の各節と `origin/noda` を見る。
+
+未確認：
+
+- 旧サイト2つを今後も動かし続ける予定か（分かっているのは、2026-12-07 に GET で 200 が返り、Vercel の `/api/spots` が2件だったことだけ）。`lespot.ai.studio` のいまの件数（8件は 2026-12-05 の記録）。
+- Upstash Redis の中身（公開APIの2件以外）、Vercel の環境変数・Blob ストアの状態、移転後の Vercel の Git 連携。
+- I-25 の「API の処理が1回10msに収まることの計測」が行われたか（記録が見つからない）。
+- `noda` 側の手元の作業（`origin/noda` に無いもの）。
+
+これより下は 2026-11-14 以前の記録です（Vercel ＋ Upstash Redis で公開していた時期。「Redis が正本」「次は I-15→I-14/I-12」「道路だけの地図」は当時の内容で、いまの構成・予定ではありません）。経緯として残しています。
 
 ## 最新登録状況 — 2026-11-14（街中ベンチ15件追加）
 

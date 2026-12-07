@@ -84,3 +84,13 @@
 - E2E の `signed-in.spec.ts:372` がレビュー時に1回だけ失敗した件は、再現せず原因未特定。
 - E2E の `search.spec.ts:46` は、描画の前に Tab が届くと失敗していた（全件14回中1回。変更前のビルドでも調査用のスクリプトで900回中2回起きる）。今回の PR で、Tab の前にスキップリンクが出るのを待つ1行を入れた。入れた後は、このファイルの `--repeat-each=20`（120件）と全件3回で失敗なし。元の頻度が低いので、この回数で再発しないとまでは言えない。
 - スマートフォンの縦向き（390px・320px）では「共有」が増えた分、詳細パネルのボタンの折り返しが増えることがある（E2E の横はみ出し・ピンの名前ボタンの確認は成功）。
+
+## 本番反映（2026-12-07）
+
+- PR #25（https://github.com/Shota-Zaki/lespot/pull/25）：CI（`npm run check`、削除・巻き戻し・ブランチの確認）が成功したのでマージした。
+- D1 マイグレーションなし。`npm run build && npx wrangler deploy` で反映（Version ID `eab8dfd9-4953-49e9-b71a-22b48a064009`）。
+- `npm run check:live`：OK 18件、WARN 0件、FAIL 0件。
+- 公開URLで確認（アプリ内ブラウザ）
+  - `https://lespot.zakkolab.com/?spot=tsuruma-park`：見出し「鶴舞公園」の詳細が開き、「共有」ボタンがある。URLはそのまま。
+  - `https://lespot.zakkolab.com/?spot=does-not-exist`：「共有されたスポットが見つかりませんでした」が出て、URLが `/` に戻る。
+- NOT_RUN：本番での「共有」ボタンの押下（共有シート・クリップボード）、iOS Safari・Android Chrome の実機。

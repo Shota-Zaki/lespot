@@ -178,6 +178,11 @@ npx wrangler rollback             # 承認が要る
 - `npm run check:live` は本文を出さない。結果を作業記録に貼ってよい。
 - `wrangler tail`（本番のログをその場で見る）は普段使わない。障害の調査で使うときはオーナーが行い、出力をファイルや Git に残さない。
 
-## 旧サイト（Vercel ＋ Upstash Redis）
+## 旧サイト
 
-`lespot.ai.studio`（Vercel Hobby ＋ Upstash Redis）は止めずに残しています。止める時期は**オーナーが決めます**。それまでの手順は [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md) と [DB_OPERATIONS.md](DB_OPERATIONS.md) にあります（Vercel 時代の記述の整理は I-23）。
+- 旧サイトは2つあります。Vercel Hobby ＋ Upstash Redis の `https://lespot-lac.vercel.app/`（2026-12-07 時点でスポット2件）と、Google AI Studio から公開された別の版 `https://lespot.ai.studio/`（2026-12-05 時点で8件）です。
+- 2026-12-07 時点でどちらも GET に 200 を返します。止める時期は**オーナーが決めます**（未定）。
+- Vercel 側の手順は [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md) と [DB_OPERATIONS.md](DB_OPERATIONS.md) にあります（どちらも旧サイトの記録）。
+- リポジトリの `api/`・`server/`・`server.ts`・`vercel.json` は旧構成用のコードです（`npm run dev` と `tests/database.test.ts` でも使います）。停止の判断が出るまで消しません。消すときは PR に理由を書き `allow-removal` ラベルを付けます。
+- Upstash Redis のバックアップは取っていません（`docs/worklog/2026-12-05-zaki-cloudflare-launch.md`）。旧サイト（Vercel）の公開APIが返す2件は、公開中の25件に含まれます。
+- 未確認：移転後の Vercel の Git 連携の状態、Upstash Redis の中身（公開APIの2件以外）、`lespot.ai.studio` をどこで止めるか。

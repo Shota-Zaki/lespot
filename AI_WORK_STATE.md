@@ -1,5 +1,16 @@
 # 作業状態 — 2026-10-24
 
+## 2026-12-07 現在の状態（ざき／Claude）
+
+- 対象：`Shota-Zaki/lespot`、作業ブランチ `suzaki`（`main` へは Pull Request）。ルールは `AGENTS.md`・`CONTRIBUTING.md`。
+- 公開の状態（2026-12-07 に GET だけで確認）：Cloudflare Workers ＋ D1 の https://lespot.zakkolab.com/ （2026-12-05 公開）。`/api/spots` は25件（確認期限は全件 2027-01-04）、認証なしの `/api/admin/spots` は401、ログインは Google・LINE とも未設定。PR #25（I-22）まで main へマージし、本番へ反映済み（2026-12-07）。
+- 直近の検証（2026-12-06〜07、I-22。`TASKS.md` の I-22 の「検証」）：ユニットテスト 25ファイル 309件は成功、E2E は全165件（3件は既存のスキップ）を14回実行し、13回は162件成功、1回は既存の `tests/e2e/search.spec.ts:46` が1件失敗（待ちを1行入れた後の7回は失敗0件）、本番への `check:live` は FAIL 0件。
+- 今回（2026-12-07、I-23 の1本目。文書だけ）の検証：整形（`.claude/` を除く）・型・Lint・ユニットテスト 25ファイル 309件・ビルドは成功、本番への `check:live` は OK 18件・WARN 0件・FAIL 0件。NOT_RUN：`npm ci`、E2E（画面・コードを変えていないため）、今回の変更を含めた `pr:guard`（commit の後に行う）。記録は `docs/worklog/2026-12-07-zaki-docs-sync.md`。
+- 未検証（どれも NOT_RUN）：I-11 実機（iOS Safari・Android Chrome）、本物の Google／LINE ログイン、実物の共有シート・クリップボード。
+- 記録の場所：作業記録は `docs/worklog/`（PRごと）、次の作業は `NEXT_WORK.md` の先頭の節、台帳は `TASKS.md`。
+
+これより下は 2026-11-14 以前の記録です。「`suzaking/lespot`」「main 直接 Commit 方針」「Vercel」「Upstash Redis が正本」「Leaflet／地理院タイル」は当時の内容で、いまのルール・構成ではありません。経緯として残しています。
+
 ## 2026-11-14 OSM個別ベンチ15件追加／bootstrap 25件
 
 - `suzaking/lespot` / `main` で名古屋市中心部の個別ベンチ15件を初期登録候補へ追加。データ元Mobility Sim Labの都市別OSM PBF（2025-06-30更新、2026-11-14取得）、`amenity=bench`ノード164件から位置間隔・重複・アクセス制限タグを基準に選別。出典/ODbL/ノード一覧は`docs/DATA_EVIDENCE.md`。ユーザー指定の「スポットを増やす」を優先したWork Unit。
