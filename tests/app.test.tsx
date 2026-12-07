@@ -105,7 +105,9 @@ it('supports filtering and safe walking links in contextual panels', async () =>
   render(<App />);
   await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
   expect(
-    screen.getByText('掲載スポットはすべて無料対象（プロトタイプ版）'),
+    screen.getByText(
+      '屋根・座れる人数・電源・料金が分かっていないスポットは「？」と表示します',
+    ),
   ).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByLabelText('カテゴリ'), 'cafe');
   await userEvent.click(screen.getByRole('button', { name: /この条件で探す/ }));
@@ -226,9 +228,7 @@ it('renders always-visible 1-tap quick chips below search bar and filters withou
   });
   render(<App />);
   await screen.findByRole('button', { name: /スポット一覧を開く/ });
-  expect(
-    screen.getByPlaceholderText('今すぐ無料で休める場所を探そう'),
-  ).toBeInTheDocument();
+  expect(screen.getByPlaceholderText('休める場所を探す')).toBeInTheDocument();
 
   const quickGroup = screen.getByRole('group', { name: 'ワンタップ絞り込み' });
   const chipLabels = Array.from(quickGroup.querySelectorAll('button')).map(
@@ -409,12 +409,8 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   await userEvent.click(screen.getByRole('button', { name: '詳細を見る' }));
 
   // 横スライド写真ギャラリー（プレースホルダー2枚）と席数詳細・行き方ボックス
-  expect(
-    screen.getByText('場所の写真（現地撮影後に反映）'),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText('目印の写真（出口・店舗目印を反映）'),
-  ).toBeInTheDocument();
+  expect(screen.getByText('場所の写真はまだありません')).toBeInTheDocument();
+  expect(screen.getByText('目印の写真はまだありません')).toBeInTheDocument();
   expect(screen.getByText('約12席（ベンチ4台）')).toBeInTheDocument();
 
   // スポット詳細内のフェイクドア（滞在しやすさ評価・口コミ）
@@ -433,7 +429,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   // 右上「使い方・情報」パネルで3ステップガイド・LINE再訪導線・需要計測集計を確認
   await userEvent.click(screen.getByRole('button', { name: '使い方・情報' }));
   expect(
-    screen.getByRole('heading', { name: '迷わず休める3ステップ' }),
+    screen.getByRole('heading', { name: '使い方（3ステップ）' }),
   ).toBeInTheDocument();
   await userEvent.click(
     screen.getByRole('button', {
