@@ -26,7 +26,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request(
+/** スポット投稿の API（submissionApi.ts）でも使う */
+export async function request(
   url: string,
   method = 'GET',
   body?: unknown,

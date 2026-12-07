@@ -1,0 +1,74 @@
+.body {
+  padding: 0 18px 16px;
+  overflow-y: auto;
+}
+
+.warning {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #d9cdf2;
+  border-radius: 10px;
+  background: #f4effc;
+  color: #3d2a78;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.facts {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: #20282b;
+}
+
+.facts div {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.facts dt {
+  flex: none;
+  width: 4em;
+  color: #4a5a5e;
+  font-weight: 700;
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  white-space: pre-wrap;
+}
+
+.small {
+  margin: 10px 0 0;
+  color: #4a5a5e;
+  font-size: 0.74rem;
+  line-height: 1.6;
+}
+
+.report {
+  margin-top: 10px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1px solid #d5dddb;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #344447;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.report:disabled {
+  opacity: 0.6;
+}
+
+.error {
+  margin: 8px 0 0;
+  color: #b3261e;
+  font-size: 0.78rem;
+}

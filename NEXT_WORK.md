@@ -1,8 +1,57 @@
 # LeSpot — next work
 
-Source repository: `Shota-Zaki/lespot`, branch `main`（旧 `suzaking/lespot` から移転済み。移転後のVercelのGit連携の状態は未確認）.
-Live: https://lespot-lac.vercel.app/
+Source repository: `Shota-Zaki/lespot`。変更は人ごとの固定ブランチ（ざき：`suzaki`、rikNoda2525：`noda`）から `main` への Pull Request で入れる（[CONTRIBUTING.md](CONTRIBUTING.md)）。旧 `suzaking/lespot` から移転済み。移転後のVercelのGit連携の状態は未確認。
+Live: https://lespot.zakkolab.com/ （Cloudflare Workers ＋ D1、2026-12-05公開。旧サイト（停止はオーナーの判断待ち）：https://lespot.ai.studio/ （Google AI Studio）、https://lespot-lac.vercel.app/ （Vercel））
 Design authority: [design.md](design.md).
+
+## いまの状態と次の作業 — 2026-12-07（ざき担当分）
+
+公開の状態（2026-12-07 に GET だけで確認。`npm run check:live` は OK 18件・WARN 0件・FAIL 0件）：
+
+- 公開サイトは Cloudflare Workers ＋ D1 の https://lespot.zakkolab.com/ （2026-12-05 公開）。構成は [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)、運用は [docs/OPERATIONS.md](docs/OPERATIONS.md)。
+- `/api/spots` は25件（`data/spots/` と一致。確認期限は全件 2027-01-04）。認証なしの `/api/admin/spots` は401。
+- ログインは Google・LINE とも未設定（`/api/auth-providers` はどちらも false）。
+- PR #27（画面の文言の事実合わせ）まで main へマージし、本番へ反映済み（2026-12-07）。
+
+終わったもの（中身は `TASKS.md` の各節）：
+
+- DONE：I-15・I-18・I-19・I-20・I-22・I-24・I-25・I-27。
+- 実装済みで残りあり：I-21・I-26・I-28〜I-32・I-35。
+- I-23（文書整合）は1本目を実施（`docs/worklog/2026-12-07-zaki-docs-sync.md`）。
+
+次の作業の候補（ざき。オーナーの判断なしで進められるもの。**候補であり、台帳 `TASKS.md` に無いものを含む。タスク番号は振っていない**）：
+
+1. I-23 の2本目：設計の文書（`docs/ARCHITECTURE.md`・`docs/API.md`・`docs/DATA_MODEL.md`・`docs/DETAILED_DESIGN.md` の本文、`design.md`・`docs/TEST_PLAN.md` ほかの旧構成の記述、`docs/DECISIONS.md` への 2026-12-05 の決定の追記）。
+2. 公開前の画面の文言を要件書v3に合わせる（情報パネル、`index.html` の説明）。→ 実施済み（2026-12-07。情報パネル・`index.html` の説明・検索・詳細・現在地の知らせの24か所と、詳細の見出し「確認済み設備：」→「設備（出典の記載）：」。検索条件の選択中のボタンの配色（コントラスト不足）も直した。`docs/worklog/2026-12-07-zaki-ui-copy-facts.md`）。検索画面などの仮ボタン（近日公開の案内・LINE の案内・押した回数の計測を含む）は、オーナーの決定で 2026-12-07 に削除（`docs/worklog/2026-12-07-zaki-remove-fake-doors.md`）。
+3. CI で E2E を動かす（I-35 の残り）。
+4. スマートフォンでの重なりの残り（`docs/worklog/2026-12-06-zaki-pin-label-overlap.md`）。
+5. 現在地の更新で遠くのスポットの詳細が消える件（`TASKS.md` I-22 の「残り」）。検索候補・保存済み・共有URLからスポットを開くと、起点はそのスポットへ移るのに一覧の見出しが「栄から近い順」のままになる件も、同じ状態（`area`・`origin`）の話なので一緒に扱う。
+6. （候補）「？」と表示されたスポットが「充電」「屋内」の条件で結果に出る場合がある件（絞り込みとバッジの判定をそろえる。`src/lib/search.ts`。公開中の25件では起きていない。`docs/worklog/2026-12-07-zaki-ui-copy-facts.md`）。
+7. （候補）管理画面の入力欄の名前「確認済み設備テキスト」を、利用者向けの表示（設備（出典の記載））に合わせる（`src/admin/Admin.tsx`）。
+
+オーナー待ち：
+
+- I-26：管理キー `LESPOT_ADMIN_TOKEN` の登録（登録済みかは未確認）、旧サイト2つを止める時期（止める前に Upstash Redis のバックアップを取るか）、旧サイトにだけあるスポット1件の扱い。
+- I-26 の後：旧構成のファイル（`api/`・`server/`・`server.ts`・`vercel.json`・`.vercelignore`・`docs/VERCEL_DEPLOYMENT.md`・`docs/DB_OPERATIONS.md`）を消すか。消すなら `npm run dev` と `tests/database.test.ts` も変わり、`allow-removal` が要る。
+- I-28：Google の OAuth クライアント、LINE Login チャネル、シークレットの登録。
+- I-21：無料枠の5割・8割の目安の確定、ダッシュボードの使用量確認、`wrangler d1 export`。
+- I-29：規約・ポリシーの文面の確認、運営窓口の記載。（ポリシー4章の「準備中の機能を押した回数」は、オーナーの承認で 2026-12-07 に外し、以前の版の記録が端末に残る場合の消し方を足した。）
+- I-31・I-32：口コミ・投稿の仮の件数、公開済みスポットの修正を3人確認で反映する件。
+- I-34：AdSense の申請。
+- 番号なし：Cloudflare Web Analytics を使うか、`task-progress.html` が読む節（下の `## Current handoff`）を今の節に変えるか。
+
+公開前に必ず行うもの：I-11 実機QA（NOT_RUN）。
+
+rikNoda2525 の担当（I-33・I-36）：状態は `TASKS.md` の各節と `origin/noda` を見る。
+
+未確認：
+
+- 旧サイト2つを今後も動かし続ける予定か（分かっているのは、2026-12-07 に GET で 200 が返り、Vercel の `/api/spots` が2件だったことだけ）。`lespot.ai.studio` のいまの件数（8件は 2026-12-05 の記録）。
+- Upstash Redis の中身（公開APIの2件以外）、Vercel の環境変数・Blob ストアの状態、移転後の Vercel の Git 連携。
+- I-25 の「API の処理が1回10msに収まることの計測」が行われたか（記録が見つからない）。
+- `noda` 側の手元の作業（`origin/noda` に無いもの）。
+
+これより下は 2026-11-14 以前の記録です（Vercel ＋ Upstash Redis で公開していた時期。「Redis が正本」「次は I-15→I-14/I-12」「道路だけの地図」は当時の内容で、いまの構成・予定ではありません）。経緯として残しています。
 
 ## 最新登録状況 — 2026-11-14（街中ベンチ15件追加）
 
@@ -27,7 +76,7 @@ Design authority: [design.md](design.md).
 - 調査時点の`data/bootstrap-spots.json`は7件。ベンチ5件の`validUntil`が2026-11-09/10で期限切れ、元の2地点は2026-11-21が期限。現時点の本番Redis件数は改めて公開APIで確認する必要がある。
 - **次のWork Unit 1（P0）：I-15**。出典・座標・rights・現況の確認可能な範囲を調査し、確認した事実だけで`docs/DATA_EVIDENCE.md`とデータを更新する。期限を自動延長しない。
 - **Work Unit 2（P0）：I-14 → I-12**。公開APIとbootstrapの差分を読み取り専用で可視化し、管理者がバックアップ・revision検証・プレビュー後に本番反映する。認証情報がなくても報告側は進められる。本番Redisの変更は管理者の明示操作が前提。
-- **並行検証：I-11**。iOS Safari/Android Chrome、実GPS許可/拒否、道路のみの実タイル・帰属、ピン・タッチ・読み上げを実機で確認。モックE2Eの成功をもって代替しない。
+- **並行検証：I-11**。iOS Safari/Android Chrome、実GPS許可/拒否、実タイル（2026-12-06以降は自前スタイル `public/map-style.json`。bright ベース、駐車場・バス停なし。旧：道路のみ。docs/DECISIONS.md）・帰属、ピン・タッチ・読み上げを実機で確認。モックE2Eの成功をもって代替しない。
 - **次段階：I-16/I-17** ベンチ絞り込みと実地点拡充。**品質・運用：I-18〜I-21** 障害耐性・速度・CI・稼働/コスト点検。**後続：I-22/I-23** 共有URL・文書整合。
 - 本タスク登録で変更するのはタスク/引継ぎ文書のみ。アプリコード、Vercelデプロイ、Redis、依存、課金設定は未変更。GitHub APIからの文書更新のみなので`npm run check`・E2EはNOT_RUNと記録する。
 
@@ -37,11 +86,11 @@ The latest main UI browser pass is complete. `npm run check` passed, followed by
 
 The run fixed stale two-spot expectations, blocked controls caused by overlay hit testing, the search input's combobox semantics, active filter contrast, and the browse button's accessible name. Prettier now uses `endOfLine: auto` so the check works with Windows CRLF checkouts.
 
-Next work is manual device QA: iOS Safari and Android Chrome, allowed/denied real GPS, real OpenFreeMap roads-only rendering and attribution, touch/keyboard/screen-reader behavior. Do not report these as complete until tested. Keep production Redis unchanged; its staged bench records still need the separately documented administrator backup/import step.
+Next work is manual device QA: iOS Safari and Android Chrome, allowed/denied real GPS, real OpenFreeMap rendering (roads-only at the time; since 2026-12-06 the self-hosted Bright-based style, see docs/DECISIONS.md) and attribution, touch/keyboard/screen-reader behavior. Do not report these as complete until tested. Keep production Redis unchanged; its staged bench records still need the separately documented administrator backup/import step.
 
 ## 2026-10-24 Google Maps-style map refinement
 
-- Main screen is a full-viewport, edge-to-edge road-only OpenFreeMap/MapLibre map without any header or persistent results panel.
+- Main screen is a full-viewport, edge-to-edge OpenFreeMap/MapLibre map (road-only at the time; replaced on 2026-12-06 by the self-hosted Bright-based style without parking or bus stops, see docs/DECISIONS.md) without any header or persistent results panel.
 - Floating search top left, minimal information/geolocation controls top right.
 - Search/filters open contextual results; clicking a pin or row opens a place peek with optional detailed sheet.
 - Upstash Redis remains the only live data source; management remains `/admin.html`. Vercel Blob connected for future binary storage but unused. No additional paid map APIs.

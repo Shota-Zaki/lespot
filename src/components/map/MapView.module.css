@@ -104,7 +104,8 @@
     0 1.6px 0 #ffffff,
     1.6px 1.6px 0 #ffffff,
     0 2px 4px rgba(255, 255, 255, 0.92);
-  pointer-events: auto;
+  /* 名前は押せる範囲にしない。近くのピンに重なってもそのピンを押せるよう、押せるのはアイコン（ボタン本体）だけにする */
+  pointer-events: none;
   user-select: none;
 }
 
@@ -112,6 +113,26 @@
   left: auto;
   right: calc(100% + 5px);
   text-align: right;
+}
+
+/* 左右とも別のピンに重なる名前は隠す。offsetWidth を測り続けられるよう display ではなく visibility を使う */
+.pin[data-label-side='hidden'] .pinLabel {
+  visibility: hidden;
+}
+
+.pin[data-label-side='hidden']:hover .pinLabel,
+.pin[data-label-side='hidden']:focus-visible .pinLabel {
+  visibility: visible;
+}
+
+/* 「名前なし」：選択中のピンの名前だけ出す。hover・フォーカスでは「自動」と同じく出す */
+.wrapper[data-pin-names='none'] .pin:not(.active) .pinLabel {
+  visibility: hidden;
+}
+
+.wrapper[data-pin-names='none'] .pin:not(.active):hover .pinLabel,
+.wrapper[data-pin-names='none'] .pin:not(.active):focus-visible .pinLabel {
+  visibility: visible;
 }
 
 .active,
@@ -216,6 +237,55 @@
   background: #fff7e6;
   border: 1px solid #e7c890;
   font-size: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/*
+ * 警告とピンの名前のボタン（PinNameToggle）の入れ物。PC では箱を作らず、それぞれの位置に置く。
+ * スマートフォンでは左上に縦に並べ、ボタンを警告の高さ（文字の大きさや折り返しで変わる）に関係なく、その下に置く。
+ * 1段目の最低の高さ 84px は、ボタンの上端を 176px（= 84 + 84 + 間 8）より下にするため。
+ * 176px は、検索欄とカテゴリの列、App.module.css の .searchHere（縦向きで上 124px・高さ 44px）の下端 168px に
+ * 間 8px を足した値。これらの位置を変えたら合わせる。
+ */
+.topLeftStack {
+  display: contents;
+}
+
+@media (max-width: 799px) {
+  .topLeftStack {
+    position: absolute;
+    top: 84px;
+    left: 16px;
+    right: 16px;
+    z-index: 900;
+    display: grid;
+    grid-template-rows: minmax(84px, auto) auto;
+    row-gap: 8px;
+    align-items: start;
+    /* 入れ物の空いた所では地図を操作できるようにする（中の警告とボタンは押せる） */
+    pointer-events: none;
+  }
+
+  .topLeftStack > .warning {
+    position: static;
+    grid-row: 1;
+    pointer-events: auto;
+  }
+}
+
+.warningText {
+  flex: 1 1 14em;
+  margin: 0;
+}
+
+/* 大きさ・フォーカス表示は global.css の button のまま。色だけ合わせる */
+.warningButton {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
 }
 
 @media (max-width: 799px) {
@@ -223,4 +293,50 @@
     bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px));
     left: 4px;
   }
+}
+
+/* 利用者の投稿のピン。運営者のスポット（赤いしずく形）と取り違えないよう、紫の四角にする */
+.submissionPin {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px dashed #5b3fa8;
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(24, 32, 34, 0.3);
+  cursor: pointer;
+  z-index: 4;
+}
+
+.submissionPin:hover {
+  background: #f1ecfb;
+  z-index: 8;
+}
+
+.submissionPinDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #5b3fa8;
+}
+
+.submissionPinActive,
+.submissionPinActive:hover {
+  border-style: solid;
+  background: #e4dbf7;
+  z-index: 12;
+}
+
+/* 確認待ちの投稿の場所を示す目印（押せない） */
+.previewMark {
+  width: 34px;
+  height: 34px;
+  border: 3px dashed #5b3fa8;
+  border-radius: 50%;
+  background: rgba(91, 63, 168, 0.16);
+  pointer-events: none;
 }

@@ -125,6 +125,10 @@
   background: #e5f3f1;
 }
 
+.conditionBadge::after {
+  content: attr(data-count);
+}
+
 .conditionBadge {
   position: absolute;
   top: 3px;
@@ -291,80 +295,6 @@
   background: #ffffff;
 }
 
-.mobileSavedRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  overflow: visible;
-  padding: 10px 12px 14px;
-  flex: none;
-}
-
-.mobileSavedItem {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  padding: 4px 3px;
-  text-align: left;
-  color: #20282b;
-  cursor: pointer;
-}
-
-.mobileSavedItem:hover,
-.mobileSavedItem:active {
-  background: #f4f8f7;
-}
-
-.mobileSavedIcon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #edf2f1;
-  color: #293638;
-  flex: none;
-}
-
-.mobileSavedIconAccent {
-  background: #08796f;
-  color: #ffffff;
-}
-
-.mobileSavedText {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.mobileSavedText strong {
-  font-size: 0.78rem;
-  font-weight: 750;
-  line-height: 1.2;
-  color: #1c2427;
-  white-space: nowrap;
-}
-
-.mobileSavedText small {
-  font-size: 0.66rem;
-  line-height: 1.2;
-  color: #667278;
-  white-space: nowrap;
-}
-
-.mobileSectionDivider {
-  height: 8px;
-  background: #f1f3f4;
-  flex: none;
-}
-
 .mobileHistorySection {
   flex: 1;
   display: flex;
@@ -389,22 +319,6 @@
   color: #08796f;
   font-size: 0.76rem;
   font-weight: 700;
-}
-
-.mobileHistoryInfo {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  min-height: 24px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1.5px solid #5f6c70;
-  background: transparent;
-  color: #5f6c70;
-  font-size: 0.75rem;
-  font-weight: 800;
-  font-style: italic;
 }
 
 .mobileResultList {
@@ -557,7 +471,7 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: #e5f3f1;
   color: #08796f;
   font-size: 0.71rem;
@@ -619,7 +533,7 @@
 }
 
 .chips button[aria-pressed='true'] {
-  background: #dcefeb;
+  background: var(--accent-soft);
   border-color: #08796f;
   color: #08796f;
 }
@@ -643,7 +557,7 @@
 }
 
 .seatingRow button[aria-pressed='true'] {
-  background: #dcefeb;
+  background: var(--accent-soft);
   border-color: #08796f;
   color: #08796f;
 }

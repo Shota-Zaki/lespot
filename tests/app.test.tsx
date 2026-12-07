@@ -4,7 +4,6 @@ import { afterEach, it, expect, vi } from 'vitest';
 import App from '../src/app/App';
 import Admin from '../src/admin/Admin';
 import { loadSpots } from '../src/data/spotRepository';
-import { loadTelemetryStore } from '../src/lib/telemetry';
 import { spots } from './fixtures';
 
 vi.mock('../src/data/spotRepository', () => ({ loadSpots: vi.fn() }));
@@ -16,12 +15,13 @@ afterEach(() => {
 it('starts with the map, without an open information sheet', async () => {
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  // 件数は読み上げ用の名前に入れる（バッジは飾りとして描く）
+  await screen.findByRole('button', { name: 'スポット一覧を開く（3件）' });
   expect(
     screen.queryByRole('heading', { name: /休憩スポット.*件/ }),
   ).not.toBeInTheDocument();
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   expect(screen.getAllByRole('article')).toHaveLength(3);
   await userEvent.click(
@@ -30,12 +30,83 @@ it('starts with the map, without an open information sheet', async () => {
   expect(screen.queryByRole('article')).not.toBeInTheDocument();
 });
 
+it('closes the list and spot details with Escape and returns to the list button without trapping', async () => {
+  vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
+  render(<App />);
+  const listButton = await screen.findByRole('button', {
+    name: 'スポット一覧を開く（3件）',
+  });
+  await userEvent.click(listButton);
+  const results = screen.getByRole('region', { name: /休憩スポット\s*3件/ });
+  // 開いてもフォーカスは動かさず（地図を操作しながら見る）、外の画面は inert にしない
+  expect(listButton).toHaveFocus();
+  expect(document.querySelector('[inert]')).toBeNull();
+  // パネルの先頭から Shift+Tab でパネルの外へ出られる
+  within(results)
+    .getByRole('button', { name: 'シートを拡大または縮小' })
+    .focus();
+  await userEvent.tab({ shift: true });
+  expect(results).not.toContainElement(document.activeElement as HTMLElement);
+
+  // パネルの中で Escape を押すと閉じ、一覧ボタンへ戻る
+  within(results).getByRole('button', { name: spots[0]!.name }).focus();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  expect(listButton).toHaveFocus();
+
+  // 一覧からスポットを選び、展開した詳細でも Escape 1回で閉じて一覧ボタンへ戻る
+  await userEvent.click(listButton);
+  await userEvent.click(screen.getByRole('button', { name: spots[0]!.name }));
+  await userEvent.click(screen.getByRole('button', { name: '詳細を見る' }));
+  expect(screen.getByRole('button', { name: '詳細を閉じる' })).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  expect(
+    screen.queryByRole('region', { name: spots[0]!.name }),
+  ).not.toBeInTheDocument();
+  expect(listButton).toHaveFocus();
+
+  // × で閉じたときも一覧ボタンへ戻る
+  await userEvent.click(listButton);
+  await userEvent.click(
+    screen.getByRole('button', { name: '結果一覧を閉じる' }),
+  );
+  expect(listButton).toHaveFocus();
+});
+
+it('moves the focus to the details heading when the card that opened them is gone', async () => {
+  vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
+  render(<App />);
+  const listButton = await screen.findByRole('button', {
+    name: 'スポット一覧を開く（3件）',
+  });
+  await userEvent.click(listButton);
+  // カードを押すと一覧ごと消える。フォーカスを body に落とさず、詳細の見出しへ移す
+  await userEvent.click(screen.getByRole('button', { name: spots[0]!.name }));
+  expect(
+    screen.getByRole('heading', { name: spots[0]!.name, level: 2 }),
+  ).toHaveFocus();
+  // 開いた元（一覧ボタン）は、一覧を開いたときに覚えたまま
+  await userEvent.keyboard('{Escape}');
+  expect(
+    screen.queryByRole('button', { name: 'スポット詳細を閉じる' }),
+  ).not.toBeInTheDocument();
+  expect(listButton).toHaveFocus();
+
+  // 使い方は i ボタンへ戻る
+  const info = screen.getByRole('button', { name: '使い方・情報' });
+  await userEvent.click(info);
+  await userEvent.click(screen.getByRole('button', { name: '情報を閉じる' }));
+  expect(info).toHaveFocus();
+});
+
 it('supports filtering and safe walking links in contextual panels', async () => {
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
   expect(
-    screen.getByText('掲載スポットはすべて無料対象（プロトタイプ版）'),
+    screen.getByText(
+      '屋根・座れる人数・電源・料金が分かっていないスポットは「？」と表示します',
+    ),
   ).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByLabelText('カテゴリ'), 'cafe');
   await userEvent.click(screen.getByRole('button', { name: /この条件で探す/ }));
@@ -51,7 +122,7 @@ it('supports filtering and safe walking links in contextual panels', async () =>
     screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
   );
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   await userEvent.click(
     screen.getByRole('button', { name: '絞り込みをリセット' }),
@@ -66,7 +137,7 @@ it('requests geolocation on mount and keeps manual area usable after denial', as
   render(<App />);
   expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/位置情報が許可されていません/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
   await userEvent.selectOptions(screen.getByLabelText('検索する地域'), 'yaba');
   expect(screen.getByText(/矢場町から近い順/)).toBeInTheDocument();
 });
@@ -111,13 +182,13 @@ it('auto-locates on mount with high-to-low accuracy fallback, sorts nearest firs
   });
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
 
   expect(getCurrentPosition).toHaveBeenCalledTimes(2);
   expect(watchPosition).toHaveBeenCalledTimes(1);
 
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   const articles = screen.getAllByRole('article');
   expect(articles[0]).toHaveTextContent(spots[1]!.name);
@@ -155,10 +226,8 @@ it('renders always-visible 1-tap quick chips below search bar and filters withou
     ],
   });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
-  expect(
-    screen.getByPlaceholderText('今すぐ無料で休める場所を探そう'),
-  ).toBeInTheDocument();
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
+  expect(screen.getByPlaceholderText('休める場所を探す')).toBeInTheDocument();
 
   const quickGroup = screen.getByRole('group', { name: 'ワンタップ絞り込み' });
   const chipLabels = Array.from(quickGroup.querySelectorAll('button')).map(
@@ -182,7 +251,7 @@ it('renders always-visible 1-tap quick chips below search bar and filters withou
 
   // Opening results shows 1 filtered spot
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   expect(screen.getAllByRole('article')).toHaveLength(1);
 
@@ -233,8 +302,8 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
     ],
   });
   render(<App />);
-  await screen.findByRole('button', { name: '検索条件を開く' });
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await screen.findByRole('button', { name: /検索条件を開く/ });
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
 
   const seatingGroup = screen.getByRole('group', { name: '席のタイプ' });
   const unspecifiedBtn = seatingGroup.querySelector('button')!;
@@ -274,8 +343,8 @@ it('supports multi-select OR and mutual exclusivity with 指定なし across det
 it('suggests verified DB places and opens their details from search', async () => {
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
-  const search = screen.getByRole('searchbox', { name: 'スポット名・場所' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
+  const search = screen.getByRole('combobox', { name: 'スポット名・場所' });
   await userEvent.type(search, 'カフェB');
   const option = screen.getByRole('option', { name: /架空テスト用のカフェB/ });
   await userEvent.click(option);
@@ -284,7 +353,7 @@ it('suggests verified DB places and opens their details from search', async () =
   ).toBeInTheDocument();
 });
 
-it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with demand telemetry, and LINE revisit guide', async () => {
+it('renders whoo-style bottom dock, spot detail photo gallery, and the usage guide', async () => {
   window.localStorage.clear();
   vi.mocked(loadSpots).mockResolvedValue({
     schemaVersion: 1,
@@ -306,7 +375,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
     ],
   });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
 
   const dock = screen.getByRole('navigation', { name: 'メインアクション' });
   const dockButtons = Array.from(dock.querySelectorAll('button')).map((btn) =>
@@ -315,16 +384,20 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   // 左から 投稿 → 保存済みの場所（チャットは作らない）
   expect(dockButtons).toEqual(['投稿', '保存済みの場所']);
 
-  // 下部ドックは近日公開（フェイクドア）モーダルを開き、クリック需要を記録する
+  // 「投稿」はスポット投稿のシートを開く（ログインの API が無い環境では「準備中」と出す）
   await userEvent.click(screen.getByRole('button', { name: '投稿' }));
+  const submitSheet = screen.getByRole('dialog', { name: 'スポットを投稿' });
   expect(
-    screen.getByRole('heading', { name: 'この機能は近日公開予定です' }),
+    await within(submitSheet).findByText(/ログインは準備中です/),
   ).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'マップに戻る' }));
-
-  // スポット一覧からスポットを選択し、Peek表示・詳細表示（横スライドギャラリー・行き方・席数・フェイクドア）を確認
   await userEvent.click(
-    screen.getByRole('button', { name: 'スポット一覧を開く' }),
+    within(submitSheet).getByRole('button', { name: 'スポットの投稿を閉じる' }),
+  );
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  // スポット一覧からスポットを選択し、Peek表示・詳細表示（横スライドギャラリー・行き方・席数）を確認
+  await userEvent.click(
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
   expect(screen.getByText('10人以上座れる')).toBeInTheDocument();
   expect(
@@ -335,40 +408,28 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   await userEvent.click(screen.getByRole('button', { name: '詳細を見る' }));
 
   // 横スライド写真ギャラリー（プレースホルダー2枚）と席数詳細・行き方ボックス
-  expect(
-    screen.getByText('場所の写真（現地撮影後に反映）'),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText('目印の写真（出口・店舗目印を反映）'),
-  ).toBeInTheDocument();
+  expect(screen.getByText('場所の写真はまだありません')).toBeInTheDocument();
+  expect(screen.getByText('目印の写真はまだありません')).toBeInTheDocument();
   expect(screen.getByText('約12席（ベンチ4台）')).toBeInTheDocument();
 
-  // スポット詳細内のフェイクドア（滞在しやすさ評価・口コミ）
-  await userEvent.click(screen.getByRole('button', { name: '評価する' }));
+  // スポット詳細に、評価の仮ボタンは無い（2026-12-07 に削除）
   expect(
-    screen.getByRole('heading', { name: 'この機能は近日公開予定です' }),
-  ).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole('button', { name: '近日公開案内を閉じる' }),
-  );
+    screen.queryByRole('button', { name: '評価する' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(/近日公開/)).not.toBeInTheDocument();
 
   await userEvent.click(
     screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
   );
 
-  // 右上「使い方・情報」パネルで3ステップガイド・LINE再訪導線・需要計測集計を確認
+  // 右上「使い方・情報」パネルで3ステップガイドを確認。LINE の案内は無い
   await userEvent.click(screen.getByRole('button', { name: '使い方・情報' }));
   expect(
-    screen.getByRole('heading', { name: '迷わず休める3ステップ' }),
+    screen.getByRole('heading', { name: '使い方（3ステップ）' }),
   ).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole('button', {
-      name: 'LINE公式アカウントを友だち追加（無料）',
-    }),
-  );
   expect(
-    screen.getByText('LINE公式アカウントURL準備中（近日連携）'),
-  ).toBeInTheDocument();
+    screen.queryByRole('button', { name: /LINE/ }),
+  ).not.toBeInTheDocument();
 });
 
 it('shows an account button above the info icon that opens the account sheet', async () => {
@@ -452,22 +513,23 @@ it('opens full-screen search view on mobile portrait focus and toggles between s
   );
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
 
-  const search = screen.getByRole('searchbox', { name: 'スポット名・場所' });
+  const search = screen.getByRole('combobox', { name: 'スポット名・場所' });
   await userEvent.click(search);
 
   expect(
     screen.getByRole('region', { name: '全画面検索' }),
   ).toBeInTheDocument();
-  expect(screen.getByText('保存済みスポット')).toBeInTheDocument();
+  // 仮ボタンの行は無い（2026-12-07 に削除）
+  expect(screen.queryByText('保存済みスポット')).not.toBeInTheDocument();
   expect(
-    screen.getAllByText('ログインしてスポットを保存').length,
-  ).toBeGreaterThanOrEqual(1);
+    screen.queryByText('ログインしてスポットを保存'),
+  ).not.toBeInTheDocument();
   expect(screen.getByText('検索履歴')).toBeInTheDocument();
 
   // スマホ検索中に詳細検索ボタンを押すと、地図には戻らず検索履歴の部分が丸ごと詳細検索ページになる
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
   expect(
     screen.queryByRole('region', { name: '全画面検索' }),
   ).not.toBeInTheDocument();
@@ -480,7 +542,7 @@ it('opens full-screen search view on mobile portrait focus and toggles between s
 
   // もう一度詳細検索ボタンを押すと、詳細検索が消えて再び検索履歴画面が表示される
   await userEvent.click(
-    screen.getByRole('button', { name: '検索条件を閉じる' }),
+    screen.getByRole('button', { name: /検索条件を閉じる/ }),
   );
   expect(
     screen.queryByRole('region', { name: 'こだわり条件メニュー' }),
@@ -500,19 +562,20 @@ it('shows search history on PC search focus and replaces it with detailed filter
   window.localStorage.clear();
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
   render(<App />);
-  await screen.findByRole('button', { name: 'スポット一覧を開く' });
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
 
-  const search = screen.getByRole('searchbox', { name: 'スポット名・場所' });
+  const search = screen.getByRole('combobox', { name: 'スポット名・場所' });
   await userEvent.click(search);
 
   expect(
     screen.getByRole('region', { name: '全画面検索' }),
   ).toBeInTheDocument();
-  expect(screen.getByText('保存済みスポット')).toBeInTheDocument();
+  // 仮ボタンの行は無い（2026-12-07 に削除）
+  expect(screen.queryByText('保存済みスポット')).not.toBeInTheDocument();
   expect(screen.getByText('検索履歴')).toBeInTheDocument();
 
   // PC検索中に詳細検索ボタンを押すと、検索履歴だったところが詳細検索ページに切り替わる
-  await userEvent.click(screen.getByRole('button', { name: '検索条件を開く' }));
+  await userEvent.click(screen.getByRole('button', { name: /検索条件を開く/ }));
   expect(
     screen.queryByRole('region', { name: '全画面検索' }),
   ).not.toBeInTheDocument();
@@ -522,7 +585,7 @@ it('shows search history on PC search focus and replaces it with detailed filter
 
   // もう一度押すと検索履歴に戻る
   await userEvent.click(
-    screen.getByRole('button', { name: '検索条件を閉じる' }),
+    screen.getByRole('button', { name: /検索条件を閉じる/ }),
   );
   expect(
     screen.queryByRole('region', { name: 'こだわり条件メニュー' }),
@@ -532,7 +595,7 @@ it('shows search history on PC search focus and replaces it with detailed filter
   ).toBeInTheDocument();
 });
 
-it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin', async () => {
+it('supports extended 30-spot fields in Admin, without a demand-count section', async () => {
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce({
@@ -558,11 +621,14 @@ it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin'
   vi.stubGlobal('fetch', fetchMock);
 
   render(<Admin />);
+  // ログイン前：需要計測の節は無い（2026-12-07 に削除）
   expect(
-    screen.getByRole('heading', {
-      name: 'フェイクドア需要計測ログ（この端末のクリック集計）',
-    }),
-  ).toBeInTheDocument();
+    screen.queryByRole('heading', { name: /需要計測/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: '計測カウントをリセット' }),
+  ).not.toBeInTheDocument();
+  expect(document.body.textContent).not.toContain('需要計測');
 
   await userEvent.type(screen.getByLabelText('管理キー'), 'secret-key');
   await userEvent.click(screen.getByRole('button', { name: 'ログイン' }));
@@ -617,22 +683,11 @@ it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin'
     ).toBeInTheDocument(),
   );
   expect(screen.getByText('栄広場ベンチ')).toBeInTheDocument();
-});
-
-it('ignores telemetry entries of removed features left in localStorage', () => {
-  window.localStorage.setItem(
-    'lespot.telemetry.v1',
-    JSON.stringify({
-      fake_door_dock_chat: {
-        count: 3,
-        lastClickedAt: '2026-11-01T00:00:00.000Z',
-      },
-      fake_door_dock_post: {
-        count: 1,
-        lastClickedAt: '2026-11-02T00:00:00.000Z',
-      },
-    }),
-  );
-  expect(Object.keys(loadTelemetryStore())).toEqual(['fake_door_dock_post']);
-  window.localStorage.clear();
+  // ログイン後も、需要計測の節は無い
+  expect(
+    screen.queryByRole('heading', { name: /需要計測/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: '計測カウントをリセット' }),
+  ).not.toBeInTheDocument();
 });

@@ -13,7 +13,7 @@ Feature parity with all of Google Maps (global POI index, turn-by-turn navigatio
 - Map takes 100% of viewport width and height, edge-to-edge, no header, footer, left dock, or permanent white sidebar.
 - The only always-present controls are a compact search field at top left, information + opt-in geolocation at top right, accessible zoom controls, and OpenFreeMap/OpenMapTiles/OpenStreetMap attribution.
 - An unobtrusive "スポットを見る · N件" action appears near the bottom only when no other panel is open.
-- The map is interactive immediately and requests OpenFreeMap vector tiles after the user opens the map. Render only a quiet background and road layers; remove place labels, POI symbols, buildings, and non-road features. User location permission is requested **only** on an explicit control click, never automatically.
+- The map is interactive immediately and requests OpenFreeMap vector tiles after the user opens the map. Render the self-hosted style `public/map-style.json` (OpenFreeMap Bright converted by `npm run map:style`: place labels, POIs, buildings, parks, water and relief shading stay; parking and bus stops are removed; railway/subway stations stay; owner decision 2026-12-06, see `docs/DECISIONS.md`). If tiles fail, show the warning with a "地図を再読み込み" button while the list and external map links keep working. User location permission is requested **only** on an explicit control click, never automatically.
 - White background overlays are not framed in permanent surrounding containers; all surfaces float above the same map. Use subtle depth only for legibility.
 
 ## Search experience
@@ -28,14 +28,17 @@ Feature parity with all of Google Maps (global POI index, turn-by-turn navigatio
 ## Place experience
 
 - Clicking any map marker opens a peek-size place sheet; it does not navigate to another page or hide the map.
+- Pin name labels are not tap targets, so they never block tapping another pin. A map button 「名前：自動／すべて／なし」 (>=44px; desktop: bottom right next to the locate button; mobile portrait: top left below the search and category row and below the map warning when shown, so it stays reachable with the list peek or the place sheet in peek size open) cycles three modes on each press, kept in memory only: 自動 (default) hides a name that would cover pins on both sides; すべて shows every name even if it overlaps; なし shows only the selected pin's name. Hidden names still appear on hover, focus or selection (owner decision 2026-12-06).
 - Peek shows name, category, straight-line distance, a safe walking-directions external link, and "詳細を見る" to reveal evidence/conditions. Closing returns to unobstructed map.
 - Place details expand within the same floating sheet. A deliberate "一覧で詳細を見る" returns to the matching result and focuses its title.
 - The source, verification date, usage conditions and externally opened map links remain available. Do not invent photos, star ratings, live availability, opening status or walking times.
+- Shareable spot URL (I-22, 2026-12-06): `/?spot=<spot id>` opens that spot's peek sheet directly and moves the map there, without filling the search box or changing filters. The URL carries the spot id only — never the current location, map centre, search origin, filters or the admin key. The value is used only after it matches the spot id pattern and is never rendered. An unknown or malformed id falls back to the normal screen, removes `spot` from the URL and shows 「共有されたスポットが見つかりませんでした」. While the place sheet is shown the URL follows it with `history.replaceState` (no extra history entries; other query parameters and the hash are kept); closing removes `spot`. User posts, the result list and the information panel do not set `spot`. While a sheet opened from a shared URL is shown, a location fix updates only the location marker and walking estimate (it does not move the search origin or camera or close the sheet).
+- The place sheet has a text button 「共有」 next to 「保存」 (not on list cards). It calls the system share sheet with the spot name and `<origin>/?spot=<id>` only; without one it copies that URL and shows 「リンクをコピーしました」; if neither works it shows 「リンクをコピーできませんでした。アドレスバーのURLを共有してください」. Cancelling the share sheet shows nothing.
 - Desktop place detail appears at the lower left. Mobile place sheet rests at the bottom above the map, respecting safe-area insets.
 
 ## Design tokens and motion
 
-- Functional teal #08796f; white overlay surfaces; dark #20282b text; subdued #667278 metadata; light neutral road-only map base.
+- Functional teal #08796f; white overlay surfaces; dark #20282b text; subdued #667278 metadata; self-hosted OpenFreeMap Bright map base without parking or bus stops (2026-12-06, replaces the earlier light neutral road-only base; see `docs/DECISIONS.md`).
 - System Japanese typography, 14-16px UI and 16-18px titles. Controls >=44px touch targets.
 - Floating search: corner radius ~13px, 54px height. Sheets: 12px desktop, 18px upper mobile corners. Tiny soft shadows only for map readability.
 - No marketing hero, no badges for decorative emphasis, no fake cartographic background, no bento layout, no large ornamental text, no fixed white frame.
@@ -72,9 +75,18 @@ The handle at the top of results and place panels supports vertical drag via poi
 
 ### Limitations
 
-This is a functional approximation of familiar map interaction patterns, not Google Maps itself. No Google imagery, proprietary listings, transit, traffic, routing engine, offline downloads or reviews. MapLibre GL JS + OpenFreeMap public tiles keep the road-only style keyless; Spot CRUD remains on the existing Upstash Redis API.
+This is a functional approximation of familiar map interaction patterns, not Google Maps itself. No Google imagery, proprietary listings, transit, traffic, routing engine, offline downloads or reviews. MapLibre GL JS + OpenFreeMap public tiles keep the self-hosted style keyless; Spot CRUD remains on the existing Upstash Redis API.
 
-## 2026-10-27 road-only map
+## 2026-12-06 self-hosted bright map (replaces the 2026-10-27 road-only map)
+
+- Owner decision 2026-12-06 (`docs/DECISIONS.md`): the current Bright-based look is the reference, not a road-only map.
+- Use MapLibre GL JS with OpenFreeMap public tiles and the self-hosted style `public/map-style.json` (generated from OpenFreeMap Bright by `npm run map:style` / `scripts/map-style.ts`; not transformed at runtime). Tiles, glyphs and sprite stay on `https://tiles.openfreemap.org/`.
+- Keep place labels, POI symbols, buildings, boundaries, parks, water, relief shading and railway/subway stations. Remove parking and bus stops (bus terminals stay). LeSpot spot markers remain available.
+- Show OpenFreeMap, OpenMapTiles and OpenStreetMap attribution, even when the style fails (`customAttribution`). Keep zoom controls accessible. No provider API key or account is required.
+
+## 2026-10-27 road-only map (replaced on 2026-12-06, see `docs/DECISIONS.md`)
+
+Kept as history. Superseded by the section above.
 
 - Use MapLibre GL JS with the public OpenFreeMap Positron vector style, transformed at runtime to retain only the neutral background and road lines.
 - Remove map labels, POI symbols, buildings, boundaries, parks, water and transit layers. LeSpot spot markers remain available.

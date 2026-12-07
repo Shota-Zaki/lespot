@@ -124,6 +124,10 @@
   border: 2px solid #ffffff;
 }
 
+.railCount::after {
+  content: attr(data-count);
+}
+
 .railIconActive .railCount {
   background: #ffffff;
   color: #08796f;
@@ -218,6 +222,46 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* 書きかけの投稿の場所（地図の中心）を示す十字。押せない飾り */
+.submitCrosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 3;
+  background:
+    linear-gradient(#5b3fa8, #5b3fa8) center / 3px 100% no-repeat,
+    linear-gradient(#5b3fa8, #5b3fa8) center / 100% 3px no-repeat;
+  filter: drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 2px #ffffff);
+}
+
+/* 十字のすぐ下に置く、投稿シートを開き直すボタン（十字と同じ基準で置く。.searchHere と同じ作り） */
+.submitHere {
+  position: absolute;
+  top: calc(50% + 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  min-height: 40px;
+  padding: 7px 14px;
+  border: 1px solid #5b3fa8;
+  border-radius: 999px;
+  background: #5b3fa8;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 750;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(20, 31, 33, 0.26);
+}
+
+/* 共通の button:hover（薄い背景）に負けると、白い文字が読めなくなる */
+.submitHere:hover {
+  background: #4a3290;
 }
 
 .placePanel {
@@ -347,34 +391,6 @@
   background: #eaf4f2;
 }
 
-.peekLineBar {
-  padding: 0 18px 14px;
-}
-
-.peekLineBtn {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 5px 10px;
-  border-radius: 9px;
-  border: 1px solid #d2e4e0;
-  background: #f3faf8;
-  color: #243835;
-  font-size: 0.73rem;
-}
-
-.peekLineBtn strong {
-  color: #08796f;
-  font-weight: 800;
-}
-
-.peekLineBtn:hover {
-  background: #e5f4f1;
-}
-
 .expandedDetails {
   max-height: min(48dvh, 460px);
   overflow-y: auto;
@@ -458,46 +474,6 @@
   color: #526165;
 }
 
-.lineCard {
-  background: linear-gradient(155deg, #eef9f6 0%, #e1f3ef 100%);
-  border-color: #b7ddd5;
-}
-
-.lineCardBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  margin-bottom: 5px;
-  border-radius: 999px;
-  background: #08796f;
-  color: #ffffff;
-  font-size: 0.67rem;
-  font-weight: 800;
-}
-
-.infoCardText {
-  margin: 0 0 10px;
-  font-size: 0.75rem;
-  line-height: 1.55;
-  color: #354745;
-}
-
-.lineCtaButton {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 11px;
-  border: 1px solid #08796f;
-  background: #08796f;
-  color: #ffffff;
-  font-size: 0.78rem;
-  font-weight: 750;
-}
-
-.lineCtaButton:hover {
-  background: #06635b;
-}
-
 .homeGuideGrid {
   display: flex;
   flex-direction: column;
@@ -533,47 +509,6 @@
 
 .infoFooterSection p {
   margin: 0 0 8px;
-}
-
-.telemetryDetails {
-  margin: 10px 0;
-  padding: 8px 11px;
-  border-radius: 10px;
-  background: #f4f8f7;
-  border: 1px solid #dce7e5;
-  font-size: 0.73rem;
-}
-
-.telemetryDetails summary {
-  font-weight: 700;
-  color: #2c3e40;
-  cursor: pointer;
-}
-
-.telemetryList {
-  margin: 8px 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.telemetryList li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.telemetryReset {
-  min-height: 28px;
-  padding: 3px 9px;
-  border-radius: 7px;
-  border: 1px solid #cbd9d6;
-  background: #ffffff;
-  color: #48585b;
-  font-size: 0.7rem;
 }
 
 .operatorLinks {
@@ -620,6 +555,10 @@
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
   font-size: 0.95rem;
+}
+
+.toastClose:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 @media (max-width: 799px) {

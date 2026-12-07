@@ -1,10 +1,14 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
-  areas,
-  categories,
-  defaultFilters,
-  LINE_OFFICIAL_URL,
-} from '../lib/config';
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { areas, categories, defaultFilters } from '../lib/config';
 import {
   searchSpots,
   distanceMeters,
@@ -17,14 +21,11 @@ import { mapLinks } from '../lib/mapLinks';
 import type { Coordinates, Spot } from '../lib/validation';
 import { isSpotInViewport, type MapViewport } from '../lib/mapViewport';
 import {
-  clearTelemetryStore,
-  loadTelemetryStore,
-  recordTelemetryEvent,
-  TELEMETRY_EVENT_LABELS,
-  TELEMETRY_EVENT_ORDER,
-  type TelemetryEventId,
-  type TelemetryStore,
-} from '../lib/telemetry';
+  buildShareUrl,
+  readSpotParam,
+  withSpotParam,
+  type SpotLink,
+} from '../lib/spotLink';
 import { useSpots } from '../hooks/useSpots';
 import { useGeolocation, type LocatedPoint } from '../hooks/useGeolocation';
 import { SearchControls } from '../components/search/SearchControls';
@@ -38,10 +39,14 @@ import {
   WhooBottomDock,
   type DockTab,
 } from '../components/dock/WhooBottomDock';
-import { FakeDoorSheet } from '../components/sheets/FakeDoorSheet';
 import { AccountSheet } from '../components/sheets/AccountSheet';
 import { SavedSheet } from '../components/sheets/SavedSheet';
+import { hasSubmitDraft, SubmitSheet } from '../components/sheets/SubmitSheet';
+import { SubmissionDetail } from '../components/spots/SubmissionDetail';
+import { fetchPublishedSubmissions } from '../lib/submissionApi';
+import type { PublicSubmission } from '../lib/submissionRules';
 import { useFavorites } from '../hooks/useFavorites';
+import { isPlainEscape } from '../hooks/useModalSheet';
 import {
   hasSignInHint,
   loadAuthState,
@@ -50,12 +55,14 @@ import {
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
-type Panel = 'closed' | 'results' | 'place' | 'info';
-
-interface FakeDoorModalState {
-  eventId: TelemetryEventId;
-  targetName?: string;
-}
+/** 仮：投稿の場所が現在地からこの距離以内なら、公開してよいかをもう一度確かめる */
+const NEAR_CURRENT_LOCATION_METERS = 30;
+/**
+ * 仮：投稿シートを開くときの地図の中心が、「地図で見る」で目印を出した投稿の場所から
+ * この距離以内なら、その中心では投稿させない（ほかの人の投稿の場所で送らないため）
+ */
+const NEAR_PREVIEWED_METERS = 10;
+type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
 
 export default function App() {
   const data = useSpots();
@@ -75,13 +82,7 @@ export default function App() {
   const [cameraKey, setCameraKey] = useState(0);
   const [userLocation, setUserLocation] = useState<LocatedPoint | null>(null);
 
-  const [fakeDoorModal, setFakeDoorModal] = useState<FakeDoorModalState | null>(
-    null,
-  );
   const [activeDockTab, setActiveDockTab] = useState<DockTab | null>(null);
-  const [telemetry, setTelemetry] = useState<TelemetryStore>(() =>
-    loadTelemetryStore(),
-  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // ログイン状態。null は「まだ確かめていない」。
   // ログインしたことがある端末だけ起動時に確かめ、それ以外はアカウント画面を開いたときに確かめる。
@@ -90,6 +91,90 @@ export default function App() {
   const [savedOpen, setSavedOpen] = useState(false);
   const signedIn = auth?.status === 'signedIn';
   const favorites = useFavorites(signedIn);
+  // 利用者の投稿（I-32）。公開済みの分は起動時に1回だけ読む。API が無い環境では空のまま。
+  const [submissions, setSubmissions] = useState<PublicSubmission[]>([]);
+  const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const [submitOpen, setSubmitOpen] = useState(false);
+  /** 地図の中心（投稿の場所に使う。現在地ではない）。地図が報告するまでは null */
+  const [mapCenter, setMapCenter] = useState<Coordinates | null>(null);
+  /** 確認待ちの投稿の「地図で見る」で示す場所 */
+  const [preview, setPreview] = useState<Coordinates | null>(null);
+  /**
+   * 投稿シートを開いた時点の地図の中心。開いている間に地図が動いても
+   * （起動時の現在地の取得で地図が現在地へ動くなど）、送る場所は変えない。
+   */
+  const [submitCenter, setSubmitCenter] = useState<Coordinates | null>(null);
+  /**
+   * 最後に「地図で見る」で目印を出した投稿の座標。目印（preview）を消した後も覚えておき、
+   * 地図の中心がここから動いていなければ投稿させない。メモリだけに持つ（URL・ストレージに書かない）。
+   */
+  const previewedAt = useRef<Coordinates | null>(null);
+  /** 投稿シートを開いたとき、地図の中心が目印の場所のままだった（submitCenter は null） */
+  const [submitOnPreview, setSubmitOnPreview] = useState(false);
+  /** 書きかけの投稿を残してシートを閉じている（地図の中心に目印を出す） */
+  const [draftWaiting, setDraftWaiting] = useState(false);
+  /**
+   * 共有URL（/?spot=<スポットID>、I-22）のうち、まだ処理していない分。null は処理済み。
+   * スポットの読み込みが終わるまで持っておき、終わったら1回だけ処理する。
+   */
+  const [pendingLink, setPendingLink] = useState<SpotLink | null>(() =>
+    readSpotParam(window.location.search),
+  );
+  /** 共有URLから開いたスポット。その詳細を出している間は、現在地の取得で起点・カメラ・選択を変えない */
+  const [linkedId, setLinkedId] = useState<string | null>(null);
+  const linkedOpen =
+    linkedId !== null && selected === linkedId && panel === 'place';
+  // ほかのスポットを開く・閉じるなどで共有URLの詳細でなくなったら、ふつうの動きへ戻す
+  if (linkedId !== null && !linkedOpen) setLinkedId(null);
+  /**
+   * 現在地のコールバックが読む、いまの linkedOpen。画面の更新と同時に書く（useLayoutEffect）。
+   * コールバックに閉じ込めた値だと、詳細を開いた直後に届いた現在地が古い値を見て詳細を閉じてしまう。
+   */
+  const linkedOpenRef = useRef(false);
+  useLayoutEffect(() => {
+    linkedOpenRef.current = linkedOpen;
+  });
+
+  /**
+   * 共有URLの spot を処理する。スポットがあれば詳細（peek）を開いて地図をそこへ動かす。
+   * 検索語・絞り込みは変えない。無い・形が不正なら開かずに知らせる（URLの値は画面に描かない）。
+   * URLから spot を外すのは、下の「URLへの反映」が行う。
+   */
+  function applySpotLink(link: SpotLink, spots: Spot[]): void {
+    if (link.kind === 'none') return;
+    const spot =
+      link.kind === 'spot'
+        ? spots.find((item) => item.id === link.id)
+        : undefined;
+    if (!spot) {
+      setToastMessage('共有されたスポットが見つかりませんでした');
+      return;
+    }
+    setOrigin({ lat: spot.lat, lon: spot.lon });
+    setMapBounds(null);
+    setPendingViewport(null);
+    setCameraKey((n) => n + 1);
+    setSelected(spot.id);
+    setExpanded(false);
+    setPanel('place');
+    setLinkedId(spot.id);
+  }
+  // 読み込みが終わったら、起動時のURLを1回だけ処理する（読み込み中・失敗の間は何もしない）
+  if (pendingLink !== null && data.status === 'ready') {
+    setPendingLink(null);
+    applySpotLink(pendingLink, data.spots);
+  }
+  const linkSettled = pendingLink === null && data.status === 'ready';
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPublishedSubmissions().then((list) => {
+      if (!cancelled) setSubmissions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasSignInHint()) return;
@@ -119,6 +204,9 @@ export default function App() {
 
   const geo = useGeolocation((point, meta) => {
     setUserLocation(point);
+    // 共有URLで開いた詳細を出している間は、現在地の印と徒歩の目安だけを更新する。
+    // 起点を現在地へ移すと、3kmより離れた利用者ではそのスポットが結果から外れて詳細が消える。
+    if (linkedOpenRef.current) return;
     setOrigin({ lat: point.lat, lon: point.lon });
     setArea('current');
     if (meta.shouldFocusCamera) {
@@ -205,8 +293,115 @@ export default function App() {
       )
     : undefined;
 
+  const selectedSubmission =
+    panel === 'submission'
+      ? submissions.find((item) => item.id === submissionId)
+      : undefined;
+  // 開いていた投稿が一覧から消えた（非公開・取り消し）ときは、閉じたものとして扱う
+  const openPanel: Panel =
+    panel === 'submission' && !selectedSubmission ? 'closed' : panel;
   const activePanel =
-    data.status === 'error' && panel === 'closed' ? 'results' : panel;
+    data.status === 'error' && openPanel === 'closed' ? 'results' : openPanel;
+
+  /**
+   * 実際に描いているパネル。activePanel が 'place' でも、スポットが結果に無ければ描かない。
+   * 同時に描くのは1つだけ。
+   */
+  const renderedPanel: Exclude<Panel, 'closed'> | null =
+    activePanel === 'results'
+      ? 'results'
+      : activePanel === 'place' && selectedResult
+        ? 'place'
+        : selectedSubmission
+          ? 'submission'
+          : activePanel === 'info'
+            ? 'info'
+            : null;
+
+  // URLへの反映（I-22）：実際に描いている詳細パネルのスポットを spot に書き、閉じたら外す。
+  // 履歴は増やさない（replaceState）。書くのはスポットIDだけで、ほかのクエリとハッシュは変えない。
+  // 利用者の投稿・一覧・情報パネルでは spot を付けない。読み込み中・失敗の間は触らない。
+  const shownSpotId = renderedPanel === 'place' ? selectedId : null;
+  function writeSpotParam(id: string | null): void {
+    const next = withSpotParam(window.location.href, id);
+    if (next !== window.location.href)
+      window.history.replaceState(window.history.state, '', next);
+  }
+  useEffect(() => {
+    if (linkSettled) writeSpotParam(shownSpotId);
+  });
+  // 戻る・進むでURLが変わったら読み直す。spot があればそのスポットを開き、無ければ詳細を閉じる
+  const handlePopState = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    handlePopState.current = () => {
+      const link = readSpotParam(window.location.search);
+      if (!linkSettled) {
+        // 読み込みが終わっていなければ、終わったときに処理する
+        setPendingLink(link);
+        return;
+      }
+      // ページ内リンク（「地図へスキップ」）を押しても popstate が届く。URLの spot が
+      // いま描いているスポットと同じなら何もしない（展開・起点・現在地の追従を変えない）
+      if (link.kind === 'spot' && link.id === shownSpotId) return;
+      const spot =
+        link.kind === 'spot'
+          ? data.spots.find((item) => item.id === link.id)
+          : undefined;
+      // 起点をそのスポットへ移しても、いまの絞り込みで結果に入らなければ詳細を描けない
+      const drawable =
+        spot !== undefined &&
+        searchSpots(data.spots, spot, filters, today).some(
+          (result) => result.spot.id === spot.id,
+        );
+      if (!drawable && panel === 'place') closePanel();
+      // 描けないスポットは開かない（選択と共有URLの印だけが残り、現在地で起点が動かなくなるため）。
+      // 絞り込みは変えない。詳細を出していなければ画面が変わらず「URLへの反映」が走らないので、
+      // spot はここで外す
+      if (spot && !drawable) {
+        writeSpotParam(null);
+        return;
+      }
+      applySpotLink(link, data.spots);
+    };
+  });
+  useEffect(() => {
+    const listener = (): void => handlePopState.current();
+    window.addEventListener('popstate', listener);
+    return () => window.removeEventListener('popstate', listener);
+  }, []);
+
+  const panelRef = useRef<HTMLElement | null>(null);
+  const listButtonRef = useRef<HTMLButtonElement | null>(null);
+  const infoButtonRef = useRef<HTMLButtonElement | null>(null);
+  const accountButtonRef = useRef<HTMLButtonElement | null>(null);
+  /**
+   * パネルを開いた元（一覧ボタン・ピンなど）。× と Escape で閉じたとき、ここへフォーカスを戻す。
+   * パネルは地図を操作しながら見るものなので、開いてもフォーカスは動かさず、閉じ込めない。
+   */
+  const panelOpener = useRef<HTMLElement | null>(null);
+  const shownPanel = useRef<typeof renderedPanel>(null);
+  useLayoutEffect(() => {
+    const previous = shownPanel.current;
+    shownPanel.current = renderedPanel;
+    if (!renderedPanel || renderedPanel === previous) return;
+    const active = document.activeElement;
+    const lost = !active || active === document.body;
+    // 描いていない状態から出たときだけ、開いた元を覚え直す（パネル同士の切り替えでは覚えたまま）
+    if (!previous)
+      panelOpener.current =
+        !lost &&
+        active instanceof HTMLElement &&
+        !panelRef.current?.contains(active)
+          ? active
+          : null;
+    // 開いた元（一覧のカード・検索の候補・「このエリアを検索」・保存済みのシート）が消えて
+    // フォーカスが body に落ちたときだけ、パネルの見出しへ移す。ほかの要素にあるときは奪わない。
+    // 読み込みの失敗で自動で出した結果パネル（panel は 'closed'）では動かさない。
+    if (lost && panel !== 'closed')
+      panelRef.current
+        ?.querySelector<HTMLElement>('h2[tabindex="-1"]')
+        ?.focus({ preventScroll: true });
+  }, [renderedPanel, panel]);
 
   function showToast(msg: string): void {
     setToastMessage(msg);
@@ -215,27 +410,6 @@ export default function App() {
   function dismissActiveToast(): void {
     setToastMessage(null);
     geo.dismissToast();
-  }
-
-  function openFakeDoor(eventId: TelemetryEventId, targetName?: string): void {
-    const updated = recordTelemetryEvent(eventId, targetName);
-    setTelemetry(updated);
-    setFakeDoorModal({ eventId, targetName });
-  }
-
-  function closeFakeDoor(): void {
-    setFakeDoorModal(null);
-    setActiveDockTab(null);
-  }
-
-  function handleLineAction(): void {
-    const updated = recordTelemetryEvent('line_official_add');
-    setTelemetry(updated);
-    if (LINE_OFFICIAL_URL.trim().length > 0) {
-      window.location.assign(LINE_OFFICIAL_URL);
-      return;
-    }
-    showToast('LINE公式アカウントURL準備中（近日連携）');
   }
 
   function chooseArea(id: string): void {
@@ -265,6 +439,13 @@ export default function App() {
     setSelected(id);
     setExpanded(false);
     setPanel('place');
+  }
+  function selectSubmission(id: string): void {
+    setPendingViewport(null);
+    setSelected(null);
+    setExpanded(false);
+    setSubmissionId(id);
+    setPanel('submission');
   }
   function openResults(): void {
     setSheetExtent('half');
@@ -315,6 +496,61 @@ export default function App() {
     setSelected(null);
     setExpanded(false);
   }
+  /**
+   * × や Escape で利用者がパネルを閉じる。開いた元がまだあれば、そこへフォーカスを戻す。
+   * 絞り込みの変更など、ほかの経路で閉じるときは closePanel だけを使い、フォーカスを動かさない。
+   */
+  function dismissPanel(): void {
+    const closing = shownPanel.current;
+    closePanel();
+    const opener = panelOpener.current;
+    panelOpener.current = null;
+    (
+      (opener && findOpener(opener)) ??
+      (closing ? panelFallback(closing) : null)
+    )?.focus({ preventScroll: true });
+  }
+  /**
+   * 開いた元がまだあればそれを、ピンが作り直されていれば（現在地の更新などで全ピンを作り直す）
+   * 同じスポット・投稿の新しいピンを返す。
+   */
+  function findOpener(opener: HTMLElement): HTMLElement | null {
+    if (opener.isConnected) return opener;
+    const { spotId, submissionId } = opener.dataset;
+    const [attribute, id] = spotId
+      ? (['data-spot-id', spotId] as const)
+      : submissionId
+        ? (['data-submission-id', submissionId] as const)
+        : [null, null];
+    if (!attribute) return null;
+    return (
+      Array.from(document.querySelectorAll<HTMLElement>(`[${attribute}]`)).find(
+        (element) => element.getAttribute(attribute) === id,
+      ) ?? null
+    );
+  }
+  /** 開いた元が無いときの戻り先（パネルごとに決める） */
+  function panelFallback(kind: Exclude<Panel, 'closed'>): HTMLElement | null {
+    if (kind === 'info') return infoButtonRef.current;
+    // 地図の入れ物は、MapLibre がキーボード操作用に Tab で移れるようにしている canvas。
+    // 地図を読み込めなかったときは一覧ボタンへ戻す
+    const mapTarget = document.querySelector<HTMLElement>(
+      '#spot-map .maplibregl-canvas[tabindex="0"]',
+    );
+    if (kind === 'submission') return mapTarget ?? listButtonRef.current;
+    return listButtonRef.current ?? mapTarget;
+  }
+  function handlePanelKeyDown(event: KeyboardEvent<HTMLElement>): void {
+    if (event.defaultPrevented || !isPlainEscape(event)) return;
+    // 入力欄の Escape では閉じない（口コミの書きかけを消さない）
+    if (
+      event.target instanceof Element &&
+      event.target.closest('input, textarea, select')
+    )
+      return;
+    event.preventDefault();
+    dismissPanel();
+  }
   function openSelectedInList(): void {
     if (!selectedId) return;
     openResults();
@@ -325,18 +561,38 @@ export default function App() {
     });
   }
   function handleDockTab(tab: DockTab): void {
-    if (activeDockTab === tab && fakeDoorModal) {
-      closeFakeDoor();
-      return;
-    }
+    setActiveDockTab(tab);
     if (tab === 'saved') {
-      closeFakeDoor();
-      setActiveDockTab('saved');
       setSavedOpen(true);
       return;
     }
-    setActiveDockTab(tab);
-    openFakeDoor('fake_door_dock_post');
+    setPreview(null);
+    setDraftWaiting(false);
+    // 目印を消した後でも、地図を動かしていなければ、ほかの人の投稿の場所では送らせない
+    const onPreviewed = Boolean(
+      mapCenter &&
+      previewedAt.current &&
+      distanceMeters(mapCenter, previewedAt.current) <= NEAR_PREVIEWED_METERS,
+    );
+    setSubmitOnPreview(onPreviewed);
+    setSubmitCenter(onPreviewed ? null : mapCenter);
+    setSubmitOpen(true);
+    // 投稿にはログインが必要なので、まだ確かめていなければここで確かめる
+    if (auth === null) {
+      setAuth({ status: 'loading' });
+      void loadAuthState().then(setAuth);
+    }
+  }
+  function closeSubmit(): void {
+    setSubmitOpen(false);
+    setActiveDockTab(null);
+    setDraftWaiting(hasSubmitDraft());
+  }
+  function reloadSubmissions(): void {
+    void fetchPublishedSubmissions(true).then(setSubmissions);
+  }
+  function dockButton(tab: DockTab): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`[data-dock-tab="${tab}"]`);
   }
   function closeSaved(): void {
     setSavedOpen(false);
@@ -347,7 +603,41 @@ export default function App() {
       if (error) showToast(error);
     });
   }
+  /**
+   * スポットの共有（I-22）。共有するのはスポット名と `/?spot=<ID>` のURLだけで、
+   * 現在地・起点・絞り込みは含めない。
+   */
+  async function shareSpot(spot: Spot): Promise<void> {
+    const url = buildShareUrl(window.location.origin, spot.id);
+    const failed =
+      'リンクをコピーできませんでした。アドレスバーのURLを共有してください';
+    if (!url) {
+      showToast(failed);
+      return;
+    }
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: spot.name, url });
+        return;
+      } catch (error) {
+        // 利用者が共有をやめたとき（AbortError）と、共有シートを開いている間の
+        // 二度押し（InvalidStateError）は何も出さない
+        const name = (error as { name?: unknown } | null)?.name;
+        if (name === 'AbortError' || name === 'InvalidStateError') return;
+        // それ以外の失敗は、下のコピーを試す
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('リンクをコピーしました');
+    } catch {
+      // クリップボードが無い・許可されていない
+      showToast(failed);
+    }
+  }
   function handleLocateReturn(): void {
+    // 現在地ボタンは利用者が現在地へ戻る操作なので、共有URLの詳細を出していても現在地を優先する
+    setLinkedId(null);
     if (userLocation) {
       setOrigin({ lat: userLocation.lat, lon: userLocation.lon });
       setCameraKey((n) => n + 1);
@@ -379,10 +669,30 @@ export default function App() {
               onSelect={selectSpot}
               onViewportChange={setPendingViewport}
               cameraKey={cameraKey}
+              submissions={submissions}
+              selectedSubmission={selectedSubmission?.id ?? null}
+              onSelectSubmission={selectSubmission}
+              onCenterChange={setMapCenter}
+              preview={preview}
             />
           </Suspense>
         </MapBoundary>
+        {draftWaiting && mapCenter && !preview && (
+          // 書きかけの投稿がどこに投稿されるか（地図の中心）を示す飾り
+          <span className={styles.submitCrosshair} aria-hidden="true" />
+        )}
       </section>
+
+      {draftWaiting && mapCenter && !preview && (
+        <button
+          className={styles.submitHere}
+          type="button"
+          data-submit-resume=""
+          onClick={() => handleDockTab('post')}
+        >
+          投稿の続きを書く
+        </button>
+      )}
 
       {pendingViewport && (
         <button
@@ -421,13 +731,13 @@ export default function App() {
           onShowResults={openResults}
           spots={data.spots}
           onChooseSuggestion={chooseSuggestion}
-          onOpenFakeDoor={openFakeDoor}
         />
       </div>
 
       {/* 右上ユーティリティ（アカウント + 使い方・情報ボタン + スポット一覧クイックアクセス） */}
       <div className={styles.utilityDock}>
         <button
+          ref={accountButtonRef}
           className={styles.accountButton}
           type="button"
           aria-label="アカウント"
@@ -450,6 +760,7 @@ export default function App() {
           </svg>
         </button>
         <button
+          ref={infoButtonRef}
           className={styles.utilityButton}
           type="button"
           aria-label="使い方・情報"
@@ -460,9 +771,15 @@ export default function App() {
           i
         </button>
         <button
+          ref={listButtonRef}
           className={`${styles.railIconButton} ${activePanel === 'results' ? styles.railIconActive : ''}`}
           type="button"
-          aria-label="スポット一覧を開く"
+          // 見えている件数を名前にも含める（表示と読み上げを一致させる）
+          aria-label={
+            data.status === 'ready'
+              ? `スポット一覧を開く（${results.length}件）`
+              : 'スポット一覧を開く'
+          }
           aria-pressed={activePanel === 'results'}
           title="スポット一覧"
           onClick={() =>
@@ -485,9 +802,13 @@ export default function App() {
             <circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none" />
           </svg>
           {data.status === 'ready' && (
-            <span className={styles.railCount} aria-hidden="true">
-              {results.length}
-            </span>
+            // 件数は飾りとして描く（文字として置くと、ボタンの名前と表示が食い違う扱いになる）。
+            // 読み上げには aria-label の件数を使う。
+            <span
+              className={styles.railCount}
+              data-count={results.length}
+              aria-hidden="true"
+            />
           )}
         </button>
       </div>
@@ -506,13 +827,15 @@ export default function App() {
       {activePanel === 'results' && (
         <section
           id="results"
+          ref={panelRef}
           className={`${styles.overlayPanel} ${styles.resultsPanel} ${sheetExtent === 'peek' ? styles.sheetPeek : sheetExtent === 'full' ? styles.sheetFull : ''}`}
           aria-labelledby="results-title"
+          onKeyDown={handlePanelKeyDown}
         >
           <SheetGrip onUp={extendResults} onDown={reduceResults} />
           <header className={styles.panelHeader}>
             <div>
-              <h2 id="results-title">
+              <h2 id="results-title" tabIndex={-1}>
                 休憩スポット{' '}
                 <span aria-live="polite">
                   {data.status === 'ready' ? `${results.length}件` : ''}
@@ -522,7 +845,7 @@ export default function App() {
             </div>
             <button
               className={styles.closeButton}
-              onClick={closePanel}
+              onClick={dismissPanel}
               aria-label="結果一覧を閉じる"
             >
               ×
@@ -583,13 +906,17 @@ export default function App() {
 
       {activePanel === 'place' && selectedResult && (
         <section
+          ref={panelRef}
           className={`${styles.overlayPanel} ${styles.placePanel} ${expanded ? styles.placeExpanded : ''}`}
           aria-labelledby="selected-place-title"
+          onKeyDown={handlePanelKeyDown}
         >
           <SheetGrip onUp={() => setExpanded(true)} onDown={reducePlace} />
           <header className={styles.placeHeader}>
             <div className={styles.placeHeaderBody}>
-              <h2 id="selected-place-title">{selectedResult.spot.name}</h2>
+              <h2 id="selected-place-title" tabIndex={-1}>
+                {selectedResult.spot.name}
+              </h2>
               <div className={styles.placeMetaRow}>
                 <span>{categories[selectedResult.spot.category]}</span>
                 {selectedWalkingLabel && (
@@ -616,7 +943,7 @@ export default function App() {
             </div>
             <button
               className={styles.closeButton}
-              onClick={closePanel}
+              onClick={dismissPanel}
               aria-label="スポット詳細を閉じる"
             >
               ×
@@ -648,21 +975,16 @@ export default function App() {
             >
               {favorites.has(selectedResult.spot.id) ? '保存済み' : '保存'}
             </button>
+            <button
+              type="button"
+              onClick={() => void shareSpot(selectedResult.spot)}
+            >
+              共有
+            </button>
             <button type="button" onClick={openSelectedInList}>
               一覧で詳細を見る
             </button>
           </div>
-          {!expanded && (
-            <div className={styles.peekLineBar}>
-              <button
-                type="button"
-                className={styles.peekLineBtn}
-                onClick={handleLineAction}
-              >
-                次回もすぐ開くなら <strong>→ LINEで常備</strong>
-              </button>
-            </div>
-          )}
           {expanded && (
             <div className={styles.expandedDetails}>
               <SpotCard
@@ -674,8 +996,6 @@ export default function App() {
                 onSelect={() => setExpanded(false)}
                 onShowMap={() => setExpanded(false)}
                 today={today}
-                onOpenFakeDoor={openFakeDoor}
-                onLineAction={handleLineAction}
                 signedIn={signedIn}
                 {...(auth?.status === 'signedIn'
                   ? { userName: auth.user.name }
@@ -687,19 +1007,60 @@ export default function App() {
         </section>
       )}
 
-      {activePanel === 'info' && (
-        <aside
-          className={`${styles.overlayPanel} ${styles.infoPanel}`}
-          aria-labelledby="info-title"
+      {selectedSubmission && (
+        <section
+          ref={panelRef}
+          className={`${styles.overlayPanel} ${styles.placePanel}`}
+          aria-labelledby="selected-submission-title"
+          onKeyDown={handlePanelKeyDown}
         >
-          <header className={styles.panelHeader}>
-            <div>
-              <h2 id="info-title">使い方・再訪ガイド</h2>
-              <p>栄・久屋大通・矢場町の無料休憩スポット検索</p>
+          <header className={styles.placeHeader}>
+            <div className={styles.placeHeaderBody}>
+              <h2 id="selected-submission-title" tabIndex={-1}>
+                {selectedSubmission.name}
+              </h2>
+              <div className={styles.placeMetaRow}>
+                <span>{categories[selectedSubmission.category]}</span>
+                <span>利用者の投稿</span>
+              </div>
             </div>
             <button
               className={styles.closeButton}
-              onClick={closePanel}
+              onClick={dismissPanel}
+              aria-label="投稿の詳細を閉じる"
+            >
+              ×
+            </button>
+          </header>
+          <SubmissionDetail
+            key={selectedSubmission.id}
+            submission={selectedSubmission}
+            signedIn={signedIn}
+            onHidden={(id) => {
+              setSubmissions((list) => list.filter((item) => item.id !== id));
+              closePanel();
+            }}
+          />
+        </section>
+      )}
+
+      {activePanel === 'info' && (
+        <aside
+          ref={panelRef}
+          className={`${styles.overlayPanel} ${styles.infoPanel}`}
+          aria-labelledby="info-title"
+          onKeyDown={handlePanelKeyDown}
+        >
+          <header className={styles.panelHeader}>
+            <div>
+              <h2 id="info-title" tabIndex={-1}>
+                使い方・情報
+              </h2>
+              <p>名古屋の休憩できる場所を、地図と一覧で探せます</p>
+            </div>
+            <button
+              className={styles.closeButton}
+              onClick={dismissPanel}
               aria-label="情報を閉じる"
             >
               ×
@@ -713,61 +1074,40 @@ export default function App() {
               aria-labelledby="guide-steps-title"
             >
               <h3 id="guide-steps-title" className={styles.infoSectionTitle}>
-                迷わず休める3ステップ
+                使い方（3ステップ）
               </h3>
               <ol className={styles.stepList}>
                 <li>
                   <span className={styles.stepNum}>1</span>
                   <div>
-                    <strong>「屋内・トイレ・充電」で絞る</strong>
+                    <strong>条件で絞る</strong>
                     <p>
-                      検索バー下のワンタップチップやこだわり条件から、今の気分に合う無料スポットを絞り込みます。
+                      検索欄の近くのボタン（無料・屋内・トイレ・充電など）や、検索条件（カテゴリ、屋根、電源、座れる人数など）で絞り込めます。
                     </p>
                   </div>
                 </li>
                 <li>
                   <span className={styles.stepNum}>2</span>
                   <div>
-                    <strong>場所と目印の写真・席数を見る</strong>
+                    <strong>ピンを押して詳細を見る</strong>
                     <p>
-                      ピンをタップして、パッと見の席数感（少なめ／普通／多め）や出口・店舗目印を確認します。
+                      屋根、座れる人数の目安（1〜2人／3〜5人／6〜10人／10人以上）、電源、料金を確認できます。この4つは、分かっていないとき「？」と表示します。
                     </p>
                   </div>
                 </li>
                 <li>
                   <span className={styles.stepNum}>3</span>
                   <div>
-                    <strong>Googleマップで迷わず到着</strong>
+                    <strong>Googleマップで道順を見る</strong>
                     <p>
-                      「Googleマップで徒歩ルート」を押すと、現在地から目的地まで迷わずナビを開始できます。
+                      「Googleマップで徒歩ルート」を押すと、Googleマップが開き、そのスポットまでの徒歩の道順を調べられます。LeSpotからGoogleマップへ現在地は送りません。
                     </p>
                   </div>
                 </li>
               </ol>
             </section>
 
-            {/* 2. LINE公式アカウントでマップを常備するカード（メイン再訪導線） */}
-            <section
-              className={`${styles.infoCard} ${styles.lineCard}`}
-              aria-labelledby="line-card-title"
-            >
-              <span className={styles.lineCardBadge}>おすすめ再訪導線</span>
-              <h3 id="line-card-title" className={styles.infoSectionTitle}>
-                LINE公式アカウントでマップを常備
-              </h3>
-              <p className={styles.infoCardText}>
-                栄や矢場町で歩き疲れたとき、ブラウザで検索し直さなくてもLINEのトーク画面から1秒で無料休憩マップを開けます。
-              </p>
-              <button
-                type="button"
-                className={styles.lineCtaButton}
-                onClick={handleLineAction}
-              >
-                LINE公式アカウントを友だち追加（無料）
-              </button>
-            </section>
-
-            {/* 3. ホーム画面に追加する手順ガイド（補助導線） */}
+            {/* 2. ホーム画面に追加する手順ガイド（補助導線） */}
             <section
               className={styles.infoCard}
               aria-labelledby="homescreen-title"
@@ -789,7 +1129,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* 4. このアプリについて・運営者向けリンク・需要計測確認 */}
+            {/* 3. このアプリについて・運営者向けリンク */}
             <section
               className={styles.infoFooterSection}
               aria-labelledby="about-app-title"
@@ -798,30 +1138,11 @@ export default function App() {
                 このアプリについて
               </h3>
               <p>
-                距離は直線距離、ピンは施設の代表位置です。入口・休憩席・空席・営業状況を保証しません。出典・確認日は各スポットの詳細で確認できます。
+                距離は直線距離です。ピンは施設の代表位置、または個別のベンチの記録上の位置です。利用者の投稿のピンは、投稿した人が選んだ位置です。入口・休憩席・空席・営業状況を保証しません。出典・確認日は各スポットの詳細で確認できます。
               </p>
               <p>
-                現在地は許可した場合だけ取得し、保存しません。地図表示ではOpenFreeMapにIPアドレスと表示範囲が伝わります。現在地座標は送信しません。
+                現在地は許可した場合だけ取得し、保存しません。現在地の座標を自動で送信することはありません。地図を表示すると、表示している範囲（現在地を表示しているときは、その周辺）とIPアドレスがOpenFreeMapに伝わります。スポットを投稿するときは、地図の中心の位置が送られます。現在地を地図の中心に表示したまま投稿すると、その位置が投稿の場所として保存され、公開されます。
               </p>
-
-              <details className={styles.telemetryDetails}>
-                <summary>近日公開機能の需要計測（テスト集計）</summary>
-                <ul className={styles.telemetryList}>
-                  {TELEMETRY_EVENT_ORDER.map((key) => (
-                    <li key={key}>
-                      <span>{TELEMETRY_EVENT_LABELS[key]}</span>
-                      <strong>{telemetry[key]?.count ?? 0}回</strong>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className={styles.telemetryReset}
-                  onClick={() => setTelemetry(clearTelemetryStore())}
-                >
-                  集計をリセット
-                </button>
-              </details>
 
               <div className={styles.operatorLinks}>
                 <a href="/terms.html">利用規約</a>
@@ -853,15 +1174,42 @@ export default function App() {
           }}
           onRemove={toggleFavorite}
           onClose={closeSaved}
+          fallbackFocus={() => dockButton('saved')}
         />
       )}
 
-      {fakeDoorModal && (
-        <FakeDoorSheet
-          eventId={fakeDoorModal.eventId}
-          targetName={fakeDoorModal.targetName}
-          onClose={closeFakeDoor}
-          onLineAction={handleLineAction}
+      {submitOpen && (
+        <SubmitSheet
+          auth={auth}
+          center={submitCenter}
+          // 現在地はメモリの中の値と比べるだけ（保存も送信もしない）
+          centerIsCurrentLocation={Boolean(
+            userLocation &&
+            submitCenter &&
+            distanceMeters(userLocation, submitCenter) <=
+              NEAR_CURRENT_LOCATION_METERS,
+          )}
+          openedOnPreview={submitOnPreview}
+          // 「投稿の続きを書く」から開くとそのボタンは消えるので、閉じたら出し直したボタンか「投稿」へ戻す
+          fallbackFocus={() =>
+            document.querySelector<HTMLElement>('[data-submit-resume]') ??
+            dockButton('post')
+          }
+          onRequestLogin={() => {
+            closeSubmit();
+            openAccount();
+          }}
+          onShowOnMap={(item) => {
+            closeSubmit();
+            closePanel();
+            previewedAt.current = { lat: item.lat, lon: item.lon };
+            setPreview(previewedAt.current);
+            showToast(
+              '目印を出しました。投稿するときは、地図を動かしてから「投稿」を開いてください',
+            );
+          }}
+          onPublishedChange={reloadSubmissions}
+          onClose={closeSubmit}
         />
       )}
     </main>

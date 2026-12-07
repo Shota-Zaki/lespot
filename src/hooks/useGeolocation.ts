@@ -150,8 +150,7 @@ export function useGeolocation(
         lon: pos.coords.longitude,
       });
       if (!result.success) {
-        const msg =
-          '現在地を取得できなかったため栄周辺を表示しています。地域を選んで探せます。';
+        const msg = '現在地を取得できませんでした。地域を選んで探せます。';
         setMessage(msg);
         showTransientToast(msg);
         return;
@@ -184,9 +183,9 @@ export function useGeolocation(
       setPending(false);
       clearStatusTimer();
       const deniedMsg =
-        '位置情報が許可されていません（オフのため栄周辺を表示しています。ブラウザ設定から許可すると現在地から探せます）';
+        '位置情報が許可されていません。ブラウザの設定で許可すると、現在地から探せます。';
       const unavailableMsg =
-        '現在地を取得できませんでした（栄周辺を表示しています。もう一度お試しいただくか地域を選択してください）';
+        '現在地を取得できませんでした。もう一度試すか、地域を選んでください。';
       const nextMsg = error.code === 1 ? deniedMsg : unavailableMsg;
       setMessage(nextMsg);
       showTransientToast(nextMsg);
@@ -199,7 +198,7 @@ export function useGeolocation(
       if (typeof navigator === 'undefined' || !navigator.geolocation) {
         if (options?.silentIfUnsupported) return;
         const msg =
-          'この環境は位置情報に対応していないため栄周辺を表示しています。';
+          'この環境は位置情報に対応していません。地域を選んで探せます。';
         setMessage(msg);
         showTransientToast(msg);
         return;

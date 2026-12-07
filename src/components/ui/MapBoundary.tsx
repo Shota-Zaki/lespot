@@ -11,7 +11,12 @@ export class MapBoundary extends Component<
   render() {
     return this.state.failed ? (
       <StatusPanel error title="地図を表示できません">
-        一覧と外部地図リンクは引き続き利用できます。再読み込みで地図を再試行できます。
+        <p>
+          一覧と外部地図リンクは引き続き利用できます。再読み込みで地図を再試行できます。
+        </p>
+        <button type="button" onClick={() => window.location.reload()}>
+          地図を再読み込み
+        </button>
       </StatusPanel>
     ) : (
       this.props.children

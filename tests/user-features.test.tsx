@@ -37,6 +37,9 @@ function stubApi(initial: { signedIn?: boolean } = {}) {
     const body = init?.body
       ? (JSON.parse(String(init.body)) as Record<string, unknown>)
       : {};
+    // 公開済みの利用者の投稿は、ログインと関係なく起動時に1回だけ読む（calls には数えない）
+    if (url.pathname === '/api/submissions' && method === 'GET')
+      return Response.json({ submissions: [] });
     state.calls.push(`${method} ${url.pathname}`);
     const needLogin = () =>
       Response.json({ error: 'ログインが必要です' }, { status: 401 });
@@ -104,7 +107,7 @@ function stubApi(initial: { signedIn?: boolean } = {}) {
 
 async function openFirstSpot() {
   await userEvent.click(
-    await screen.findByRole('button', { name: 'スポット一覧を開く' }),
+    await screen.findByRole('button', { name: /スポット一覧を開く/ }),
   );
   await userEvent.click(screen.getByRole('button', { name: spots[0]!.name }));
 }
@@ -132,7 +135,9 @@ it('saves places on the device without login and never calls the account API', a
   // ログインしていない閲覧では、ログイン・お気に入りのAPIを呼ばない（D1を読まない）
   expect(api.calls).toEqual([]);
 
-  await userEvent.click(screen.getByRole('button', { name: '保存済みの場所' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: /^保存済みの場所/ }),
+  );
   const sheet = screen.getByRole('dialog', { name: '保存済みの場所' });
   expect(
     within(sheet).getByText(/この端末に保存しています/),
@@ -163,7 +168,7 @@ it('carries device favorites over to the account after login', async () => {
     expect(window.localStorage.getItem(FAVORITES_KEY)).toBeNull(),
   );
   await userEvent.click(
-    await screen.findByRole('button', { name: '保存済みの場所' }),
+    await screen.findByRole('button', { name: /^保存済みの場所/ }),
   );
   const sheet = screen.getByRole('dialog', { name: '保存済みの場所' });
   expect(
@@ -330,6 +335,24 @@ it('lets a signed-in user post, report and delete reviews', async () => {
   ).toBeInTheDocument();
 });
 
+it('keeps the spot details open on Escape in the review box', async () => {
+  window.localStorage.setItem(HINT_KEY, '1');
+  stubApi({ signedIn: true });
+  render(<App />);
+  await openFirstSpot();
+  await userEvent.click(screen.getByRole('button', { name: '詳細を見る' }));
+  await userEvent.click(screen.getByRole('button', { name: '口コミを見る' }));
+  const box = await screen.findByRole('textbox', { name: '口コミを書く' });
+  await userEvent.type(box, '書きかけ');
+  // 入力欄の Escape では閉じない（書きかけを消さない）
+  await userEvent.keyboard('{Escape}');
+  expect(
+    screen.getByRole('region', { name: spots[0]!.name }),
+  ).toBeInTheDocument();
+  expect(box).toHaveValue('書きかけ');
+  expect(box).toHaveFocus();
+});
+
 it('shows the public name before posting and lets the author delete a hidden review', async () => {
   window.localStorage.setItem(HINT_KEY, '1');
   const api = stubApi({ signedIn: true });
@@ -399,6 +422,123 @@ it('deletes the account only after a confirmation step', async () => {
   ).toBeInTheDocument();
   expect(api.calls).toContain('DELETE /api/account');
   await waitFor(() => expect(window.localStorage.getItem(HINT_KEY)).toBeNull());
+});
+
+it('moves the focus through the account deletion question and back', async () => {
+  window.localStorage.setItem(HINT_KEY, '1');
+  const api = stubApi({ signedIn: true });
+  render(<App />);
+  const opener = await screen.findByRole('button', { name: 'アカウント' });
+  await userEvent.click(opener);
+  const sheet = screen.getByRole('dialog', { name: 'アカウント' });
+  expect(
+    within(sheet).getByRole('heading', { name: 'アカウント' }),
+  ).toHaveFocus();
+
+  // 確認を開くと「やめる」へ、「やめる」で「アカウントを削除する」へ戻る
+  await userEvent.click(
+    await within(sheet).findByRole('button', { name: 'アカウントを削除する' }),
+  );
+  const cancel = within(sheet).getByRole('button', { name: 'やめる' });
+  expect(cancel).toHaveFocus();
+  expect(cancel).toHaveAccessibleDescription(/元に戻すことはできません/);
+  await userEvent.click(cancel);
+  expect(
+    within(sheet).getByRole('button', { name: 'アカウントを削除する' }),
+  ).toHaveFocus();
+
+  // Escape も同じ。1回目は確認だけを閉じ、2回目でシートを閉じて「アカウント」へ戻る
+  await userEvent.click(
+    within(sheet).getByRole('button', { name: 'アカウントを削除する' }),
+  );
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'アカウント' })).toBe(sheet);
+  expect(
+    within(sheet).getByRole('button', { name: 'アカウントを削除する' }),
+  ).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  expect(
+    screen.queryByRole('dialog', { name: 'アカウント' }),
+  ).not.toBeInTheDocument();
+  expect(opener).toHaveFocus();
+  expect(api.calls).not.toContain('DELETE /api/account');
+});
+
+it('moves the focus to the next row after removing a saved place', async () => {
+  stubApi();
+  window.localStorage.setItem(
+    FAVORITES_KEY,
+    JSON.stringify([spots[0]!.id, spots[1]!.id, spots[2]!.id]),
+  );
+  render(<App />);
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
+  await userEvent.click(
+    screen.getByRole('button', { name: /^保存済みの場所/ }),
+  );
+  const sheet = screen.getByRole('dialog', { name: '保存済みの場所' });
+  const removeOf = (index: number) =>
+    within(sheet).getByRole('button', {
+      name: `${spots[index]!.name}の保存をやめる`,
+    });
+  // 真ん中の行を消すと、次の行の「保存をやめる」へ
+  await userEvent.click(removeOf(1));
+  expect(removeOf(2)).toHaveFocus();
+  // 最後の行を消すと、前の行へ
+  await userEvent.click(removeOf(2));
+  expect(removeOf(0)).toHaveFocus();
+  // 最後の1件を消すと、シートの見出しへ
+  await userEvent.click(removeOf(0));
+  expect(
+    within(sheet).getByRole('heading', { name: '保存済みの場所' }),
+  ).toHaveFocus();
+  expect(within(sheet).getByText(/まだ保存した場所はありません/)).toBeVisible();
+});
+
+it('moves the focus to the spot details chosen from the saved places', async () => {
+  stubApi();
+  window.localStorage.setItem(FAVORITES_KEY, JSON.stringify([spots[0]!.id]));
+  render(<App />);
+  const listButton = await screen.findByRole('button', {
+    name: /スポット一覧を開く/,
+  });
+  await userEvent.click(
+    screen.getByRole('button', { name: /^保存済みの場所/ }),
+  );
+  await userEvent.click(
+    within(screen.getByRole('dialog', { name: '保存済みの場所' })).getByRole(
+      'button',
+      { name: new RegExp(`^${spots[0]!.name}(?!の保存をやめる)`) },
+    ),
+  );
+  // シートが閉じても body に落とさず、開いたスポット詳細の見出しへ
+  expect(
+    screen.getByRole('heading', { name: spots[0]!.name, level: 2 }),
+  ).toHaveFocus();
+  expect(document.querySelector('[inert]')).toBeNull();
+  // 詳細を閉じると、代わりの戻り先（一覧ボタン）へ
+  await userEvent.keyboard('{Escape}');
+  expect(listButton).toHaveFocus();
+});
+
+it('closes the saved places with Escape and returns to the dock button', async () => {
+  stubApi();
+  render(<App />);
+  await screen.findByRole('button', { name: /スポット一覧を開く/ });
+  const opener = screen.getByRole('button', { name: /^保存済みの場所/ });
+  await userEvent.click(opener);
+  const sheet = screen.getByRole('dialog', { name: '保存済みの場所' });
+  expect(
+    within(sheet).getByRole('heading', { name: '保存済みの場所' }),
+  ).toHaveFocus();
+  // シートの外（地図・検索・下のボタン）は操作できない
+  expect(opener.closest('[inert]')).not.toBeNull();
+  expect(sheet.closest('[inert]')).toBeNull();
+  await userEvent.keyboard('{Escape}');
+  expect(
+    screen.queryByRole('dialog', { name: '保存済みの場所' }),
+  ).not.toBeInTheDocument();
+  expect(document.querySelector('[inert]')).toBeNull();
+  expect(opener).toHaveFocus();
 });
 
 it('lets the operator hide, restore and delete reported reviews', async () => {

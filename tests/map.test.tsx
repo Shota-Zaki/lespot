@@ -1,24 +1,33 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { it, expect, vi } from 'vitest';
-import type { StyleSpecification } from 'maplibre-gl';
 import MapView from '../src/components/map/MapView';
 import { spot } from './fixtures';
+import type { PublicSubmission } from '../src/lib/submissionRules';
+import { ATTRIBUTION } from '../src/lib/roadMapStyle';
 
 const mapState = vi.hoisted(() => ({
   options: null as unknown,
   map: null as unknown,
   markers: [] as { element: HTMLElement; removed: boolean }[],
+  attributionOptions: null as unknown,
+  /** true のとき、地図のコンストラクタが例外を投げる（WebGL が使えない状態） */
+  failConstructor: false,
 }));
 
 vi.mock('maplibre-gl', () => ({
   setWorkerUrl: vi.fn(),
-  AttributionControl: class {},
+  AttributionControl: class {
+    constructor(options: unknown) {
+      mapState.attributionOptions = options;
+    }
+  },
   Map: class {
     listeners = new globalThis.Map<string, Set<() => void>>();
     container: HTMLElement;
 
     constructor(options: unknown) {
+      if (mapState.failConstructor) throw new Error('WebGL is not supported');
       mapState.options = options;
       mapState.map = this;
       this.container = (options as { container: HTMLElement }).container;
@@ -63,6 +72,10 @@ vi.mock('maplibre-gl', () => ({
     });
     jumpTo() {}
     panTo() {}
+    setStyle = vi.fn();
+    fire(event: string) {
+      this.listeners.get(event)?.forEach((fn) => fn());
+    }
     zoomIn = vi.fn();
     zoomOut = vi.fn();
     remove() {}
@@ -185,6 +198,126 @@ it('switches pin label to the left side only when space on the right is constrai
   expect(edgePin).toHaveAttribute('data-label-side', 'left');
 });
 
+it('hides a pin label that would cover pins on both sides, and shows it when selected', () => {
+  mapState.options = null;
+  mapState.map = null;
+  mapState.markers = [];
+  const results = [
+    {
+      spot: { ...spot, id: 'p-left', name: '左のスポット', lon: 136.9 },
+      distance: 10,
+    },
+    {
+      spot: { ...spot, id: 'p-mid', name: '真ん中のスポット', lon: 136.91 },
+      distance: 20,
+    },
+    {
+      spot: { ...spot, id: 'p-right', name: '右のスポット', lon: 136.92 },
+      distance: 30,
+    },
+  ];
+  const xs: Record<string, number> = {
+    '136.9': 400,
+    '136.91': 451,
+    '136.92': 502,
+  };
+  const { rerender } = render(
+    <MapView
+      results={results}
+      origin={spot}
+      selected={null}
+      onSelect={vi.fn()}
+    />,
+  );
+  const mapInstance = mapState.map as {
+    project?: (lngLat: [number, number]) => { x: number; y: number };
+    listeners: globalThis.Map<string, Set<() => void>>;
+  };
+  mapInstance.project = ([lng]) => ({ x: xs[String(lng)] ?? 0, y: 300 });
+  mapInstance.listeners.get('move')?.forEach((fn) => fn());
+
+  const midPin = screen.getByRole('button', { name: '真ん中のスポットを選択' });
+  expect(midPin).toHaveAttribute('data-label-side', 'hidden');
+  expect(midPin).toHaveTextContent('真ん中のスポット');
+  expect(midPin).toHaveAttribute('aria-pressed', 'false');
+
+  rerender(
+    <MapView
+      results={results}
+      origin={spot}
+      selected="p-mid"
+      onSelect={vi.fn()}
+    />,
+  );
+  const selectedPin = screen.getByRole('button', {
+    name: '真ん中のスポットを選択',
+  });
+  expect(selectedPin).toHaveAttribute('aria-pressed', 'true');
+  expect(selectedPin).not.toHaveAttribute('data-label-side', 'hidden');
+});
+
+it('cycles the pin name mode with the map button: auto, all, none, auto', () => {
+  mapState.options = null;
+  mapState.map = null;
+  mapState.markers = [];
+  const results = [136.9, 136.91, 136.92].map((lon, i) => ({
+    spot: { ...spot, id: `m-${i}`, name: `並んだスポット${i + 1}`, lon },
+    distance: 10 * (i + 1),
+  }));
+  const xs: Record<string, number> = {
+    '136.9': 400,
+    '136.91': 451,
+    '136.92': 502,
+  };
+  const { container } = render(
+    <MapView
+      results={results}
+      origin={spot}
+      selected={null}
+      onSelect={vi.fn()}
+    />,
+  );
+  const mapInstance = mapState.map as {
+    project?: (lngLat: [number, number]) => { x: number; y: number };
+    listeners: globalThis.Map<string, Set<() => void>>;
+  };
+  mapInstance.project = ([lng]) => ({ x: xs[String(lng)] ?? 0, y: 300 });
+  mapInstance.listeners.get('move')?.forEach((fn) => fn());
+
+  const wrapper = container.querySelector('[data-pin-names]');
+  const midPin = screen.getByRole('button', { name: '並んだスポット2を選択' });
+  const toggle = () =>
+    screen.getByRole('button', { name: /^ピンの名前：/ }) as HTMLElement;
+
+  expect(wrapper).toHaveAttribute('data-pin-names', 'auto');
+  expect(toggle()).toHaveAccessibleName(
+    'ピンの名前：自動（かぶらない名前だけ）。押すと すべて表示',
+  );
+  expect(toggle()).toHaveTextContent('名前：自動');
+  expect(midPin).toHaveAttribute('data-label-side', 'hidden');
+
+  fireEvent.click(toggle());
+  expect(wrapper).toHaveAttribute('data-pin-names', 'all');
+  expect(toggle()).toHaveAccessibleName(
+    'ピンの名前：すべて表示。押すと 名前なし',
+  );
+  expect(toggle()).toHaveTextContent('名前：すべて');
+  expect(midPin).toHaveAttribute('data-label-side', 'right');
+
+  fireEvent.click(toggle());
+  expect(wrapper).toHaveAttribute('data-pin-names', 'none');
+  expect(toggle()).toHaveAccessibleName(
+    'ピンの名前：なし（選択中のピンだけ）。押すと 自動',
+  );
+  expect(toggle()).toHaveTextContent('名前：なし');
+  // 名前は CSS で隠すだけで、ボタンの名前と文字は残る
+  expect(midPin).toHaveTextContent('並んだスポット2');
+
+  fireEvent.click(toggle());
+  expect(wrapper).toHaveAttribute('data-pin-names', 'auto');
+  expect(midPin).toHaveAttribute('data-label-side', 'hidden');
+});
+
 it('assigns genre data attributes to pins for free, paid, and cafe spots', () => {
   mapState.options = null;
   mapState.map = null;
@@ -234,97 +367,41 @@ it('assigns genre data attributes to pins for free, paid, and cafe spots', () =>
   expect(buttons[2]).toHaveAttribute('data-pin-genre', 'cafe');
 });
 
-it('loads OpenFreeMap bright style with Google Maps-like colors, terrain layers, and Japanese labels', () => {
+type MockMap = {
+  setStyle: ReturnType<typeof vi.fn>;
+  fire: (event: string) => void;
+  setZoom: ReturnType<typeof vi.fn>;
+  zoomLevel: number;
+};
+
+function renderMap() {
   mapState.options = null;
   mapState.map = null;
   mapState.markers = [];
-  render(
+  mapState.attributionOptions = null;
+  return render(
     <MapView results={[]} origin={spot} selected={null} onSelect={vi.fn()} />,
   );
+}
 
-  const options = mapState.options as {
-    style: string;
-    transformStyle: (
-      previous: StyleSpecification | undefined,
-      next: StyleSpecification,
-    ) => StyleSpecification;
-  };
-  expect(options.style).toBe('https://tiles.openfreemap.org/styles/bright');
-  const styled = options.transformStyle(undefined, {
-    version: 8,
-    sources: {
-      openmaptiles: {
-        type: 'vector',
-        url: 'https://tiles.openfreemap.org/planet',
-      },
-    },
-    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-    sprite: 'https://tiles.openfreemap.org/sprites/ofm_f384/ofm',
-    layers: [
-      {
-        id: 'background',
-        type: 'background',
-        paint: { 'background-color': '#f8f4f0' },
-      },
-      {
-        id: 'park',
-        type: 'fill',
-        source: 'openmaptiles',
-        'source-layer': 'park',
-        paint: { 'fill-color': '#d8e8c8' },
-      },
-      {
-        id: 'water',
-        type: 'fill',
-        source: 'openmaptiles',
-        'source-layer': 'water',
-        paint: { 'fill-color': '#AECFE2' },
-      },
-      {
-        id: 'highway-minor',
-        type: 'line',
-        source: 'openmaptiles',
-        'source-layer': 'transportation',
-        paint: { 'line-color': '#eee' },
-      },
-      {
-        id: 'label_town',
-        type: 'symbol',
-        source: 'openmaptiles',
-        'source-layer': 'place',
-        layout: {
-          'text-field': ['get', 'name'],
-        },
-      },
-    ],
-  } as StyleSpecification);
+const WARNING = '地図を読み込めません。一覧と外部地図リンクをご利用ください。';
 
-  expect(styled.layers.map(({ id }) => id)).toEqual([
-    'background',
-    'park',
-    'terrain-relief',
-    'landcover-rock',
-    'landcover-wetland',
-    'water',
-    'highway-minor',
-    'label_town',
-    'mountain-peak-label',
-  ]);
-  expect(styled.sources).toHaveProperty('ne2_shaded');
-  expect(styled.glyphs).toBe(
-    'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+it('loads the self-hosted style with attribution that survives a style failure, and the slide zoom', () => {
+  renderMap();
+
+  const options = mapState.options as Record<string, unknown>;
+  expect(options.style).toBe(
+    new URL('/map-style.json', window.location.href).href,
   );
-  expect(styled.sprite).toBe(
-    'https://tiles.openfreemap.org/sprites/ofm_f384/ofm',
-  );
-  const labelLayer = styled.layers.find(({ id }) => id === 'label_town');
-  expect(labelLayer?.layout).toHaveProperty('text-field', [
-    'coalesce',
-    ['get', 'name:ja'],
-    ['get', 'name:nonlatin'],
-    ['get', 'name'],
-  ]);
-  expect(styled.sources.openmaptiles).toHaveProperty('attribution');
+  // 画面側でスタイルを書き換えない（public/map-style.json を生成済み）
+  expect(options).not.toHaveProperty('transformStyle');
+  expect(options.attributionControl).toBe(false);
+  expect(mapState.attributionOptions).toEqual({
+    compact: true,
+    customAttribution: ATTRIBUTION,
+  });
+  expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+
   expect(
     screen.queryByRole('button', { name: '地図を拡大' }),
   ).not.toBeInTheDocument();
@@ -334,12 +411,211 @@ it('loads OpenFreeMap bright style with Google Maps-like colors, terrain layers,
   const slider = screen.getByRole('slider', { name: /地図の拡大縮小スライド/ });
   expect(slider).toBeInTheDocument();
   fireEvent.keyDown(slider, { key: 'ArrowUp' });
-  const mapInstance = mapState.map as {
-    setZoom: ReturnType<typeof vi.fn>;
-    zoomLevel: number;
-  };
+  const mapInstance = mapState.map as MockMap;
   expect(mapInstance.setZoom).toHaveBeenCalled();
   expect(mapInstance.zoomLevel).toBeGreaterThan(14);
   fireEvent.keyDown(slider, { key: 'ArrowDown' });
   expect(mapInstance.zoomLevel).toBeCloseTo(14, 1);
+});
+
+it('shows a reload button when the style or tiles fail before load, and clears the warning after a clean reload', async () => {
+  renderMap();
+  const m = mapState.map as MockMap;
+
+  act(() => m.fire('error'));
+  expect(screen.getByRole('status')).toHaveTextContent(WARNING);
+  const reload = screen.getByRole('button', { name: '地図を再読み込み' });
+
+  // 1回目の再読み込みもエラーなら、警告とボタンは残る
+  await userEvent.click(reload);
+  expect(m.setStyle).toHaveBeenCalledWith(
+    new URL('/map-style.json', window.location.href).href,
+    { diff: false },
+  );
+  act(() => {
+    m.fire('error');
+    m.fire('idle');
+  });
+  expect(screen.getByText(WARNING)).toBeInTheDocument();
+
+  // 2回目はエラーなく落ち着いたので、警告を消す
+  await userEvent.click(
+    screen.getByRole('button', { name: '地図を再読み込み' }),
+  );
+  expect(m.setStyle).toHaveBeenCalledTimes(2);
+  act(() => m.fire('idle'));
+  expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: '地図を再読み込み' }),
+  ).not.toBeInTheDocument();
+});
+
+it('keeps the reload button outside the status message', () => {
+  renderMap();
+  const m = mapState.map as MockMap;
+  act(() => m.fire('error'));
+  const status = screen.getByRole('status');
+  expect(status.tagName).toBe('P');
+  expect(status).toHaveTextContent(WARNING);
+  expect(status).not.toContainElement(
+    screen.getByRole('button', { name: '地図を再読み込み' }),
+  );
+});
+
+it('moves focus from the reload button to the map when a reload succeeds', async () => {
+  renderMap();
+  const m = mapState.map as MockMap;
+  act(() => m.fire('error'));
+  const reload = screen.getByRole('button', { name: '地図を再読み込み' });
+  await userEvent.click(reload);
+  expect(reload).toHaveFocus();
+  act(() => m.fire('idle'));
+  expect(reload).not.toBeInTheDocument();
+  // canvas がない（テストの代わりの地図）ときは、地図の要素を tabIndex=-1 でフォーカスする
+  const host = screen.getByLabelText('休憩スポットの地図');
+  expect(host).toHaveFocus();
+  expect(host).toHaveAttribute('tabindex', '-1');
+});
+
+it('focuses the keyboard-focusable map canvas when it exists', async () => {
+  renderMap();
+  const m = mapState.map as MockMap & { getCanvas?: () => HTMLCanvasElement };
+  const canvas = document.createElement('canvas');
+  canvas.tabIndex = 0;
+  screen.getByLabelText('休憩スポットの地図').appendChild(canvas);
+  m.getCanvas = () => canvas;
+  act(() => m.fire('error'));
+  await userEvent.click(
+    screen.getByRole('button', { name: '地図を再読み込み' }),
+  );
+  act(() => m.fire('idle'));
+  expect(canvas).toHaveFocus();
+});
+
+it('does not move focus to the map when the reload button was not focused', async () => {
+  renderMap();
+  const m = mapState.map as MockMap;
+  act(() => m.fire('error'));
+  await userEvent.click(
+    screen.getByRole('button', { name: '地図を再読み込み' }),
+  );
+  const slider = screen.getByRole('slider', { name: /地図の拡大縮小スライド/ });
+  act(() => slider.focus());
+  act(() => m.fire('idle'));
+  expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  expect(slider).toHaveFocus();
+});
+
+it('keeps the warning for tile errors after load until the map is reloaded', () => {
+  renderMap();
+  const m = mapState.map as MockMap;
+  act(() => {
+    m.fire('load');
+    m.fire('idle');
+    m.fire('error');
+  });
+  expect(screen.getByText(WARNING)).toBeInTheDocument();
+  // 再読み込みを押していなければ、idle だけでは消さない（欠けたタイルが残っているため）
+  act(() => m.fire('idle'));
+  expect(screen.getByText(WARNING)).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: '地図を再読み込み' }),
+  ).toBeInTheDocument();
+});
+
+it('marks the first load and idle for measurement without breaking the reload flow', () => {
+  performance.clearMarks();
+  const { container } = renderMap();
+  const m = mapState.map as MockMap;
+  const wrapper = container.querySelector('[data-map-state]');
+  expect(wrapper).toHaveAttribute('data-map-state', 'loading');
+  expect(performance.getEntriesByName('lespot:map-load')).toHaveLength(0);
+
+  act(() => m.fire('load'));
+  expect(wrapper).toHaveAttribute('data-map-state', 'loaded');
+  expect(performance.getEntriesByName('lespot:map-load')).toHaveLength(1);
+  expect(performance.getEntriesByName('lespot:map-idle')).toHaveLength(0);
+
+  // 最初の idle だけを記録する
+  act(() => {
+    m.fire('idle');
+    m.fire('idle');
+  });
+  expect(performance.getEntriesByName('lespot:map-idle')).toHaveLength(1);
+  // 再試行の扱い（idle で警告を消す）は変わらない
+  act(() => m.fire('error'));
+  expect(screen.getByText(WARNING)).toBeInTheDocument();
+  expect(wrapper).toHaveAttribute('data-map-state', 'loaded');
+  performance.clearMarks();
+});
+
+it('shows the warning without a reload button when the map cannot be created', async () => {
+  mapState.failConstructor = true;
+  try {
+    renderMap();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '地図を再読み込み' }),
+    ).not.toBeInTheDocument();
+  } finally {
+    mapState.failConstructor = false;
+  }
+});
+
+it('does not place a pin name over a user submission pin, and recalculates when submissions change', () => {
+  mapState.options = null;
+  mapState.map = null;
+  mapState.markers = [];
+  const results = [
+    {
+      spot: { ...spot, id: 'lone', name: 'ひとつのスポット', lon: 136.9 },
+      distance: 10,
+    },
+  ];
+  const post = (id: string, lon: number): PublicSubmission => ({
+    id,
+    name: `投稿${id}`,
+    category: 'rest',
+    lat: spot.lat,
+    lon,
+    cost: 'unknown',
+    note: '',
+    authorName: '検証',
+    publishedBy: 'users',
+  });
+  const xs: Record<string, number> = {
+    '136.9': 400,
+    '136.91': 460,
+    '136.89': 340,
+  };
+  const view = (submissions: PublicSubmission[]) => (
+    <MapView
+      results={results}
+      origin={spot}
+      selected={null}
+      onSelect={vi.fn()}
+      submissions={submissions}
+    />
+  );
+  const { rerender } = render(view([]));
+  const mapInstance = mapState.map as {
+    project?: (lngLat: [number, number]) => { x: number; y: number };
+    listeners: globalThis.Map<string, Set<() => void>>;
+  };
+  mapInstance.project = ([lng]) => ({ x: xs[String(lng)] ?? 0, y: 300 });
+  mapInstance.listeners.get('move')?.forEach((fn) => fn());
+  const pin = screen.getByRole('button', { name: 'ひとつのスポットを選択' });
+  expect(pin).toHaveAttribute('data-label-side', 'right');
+
+  // 右に投稿のピンがあると、名前を左に出す
+  rerender(view([post('r', 136.91)]));
+  expect(pin).toHaveAttribute('data-label-side', 'left');
+
+  // 左右に投稿のピンがあると、名前を隠す
+  rerender(view([post('r', 136.91), post('l', 136.89)]));
+  expect(pin).toHaveAttribute('data-label-side', 'hidden');
+
+  // 投稿のピンが無くなると、右に戻す
+  rerender(view([]));
+  expect(pin).toHaveAttribute('data-label-side', 'right');
 });

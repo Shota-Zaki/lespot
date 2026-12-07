@@ -82,6 +82,15 @@
   color: #ffffff;
 }
 
+/* 共通の button:hover（薄い背景）に負けると、白い文字が読めなくなる */
+.google:hover {
+  background: #f2f5f5;
+}
+
+.line:hover {
+  background: #046c30;
+}
+
 .secondaryButton {
   border: 1px solid #d5e0de;
   background: #ffffff;
@@ -119,6 +128,10 @@
   color: #ffffff;
   font-size: 0.86rem;
   font-weight: 750;
+}
+
+.dangerButton:hover {
+  background: #8f1e18;
 }
 
 .dangerLink:disabled,

@@ -1,5 +1,7 @@
 # データモデル v2
 
+> 2026-12-07 注記：下の「現行Redis」「Redis…が唯一の正本」は旧サイトの話です。現行の正本は Cloudflare D1（[CLOUDFLARE.md](CLOUDFLARE.md)）で、項目の正本は `src/lib/validation.ts` です。
+
 正本：`src/lib/validation.ts`（Zodスキーマと推論型）。公開JSONは `schemaVersion: 1` と `spots`。未知フィールドを拒否し、非公開メモを誤って配信しない。
 
 | 列                      | 内容                                                              |

@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useModalSheet } from '../../hooks/useModalSheet';
+import { useReturnFocus } from '../../hooks/useReturnFocus';
+import { focusOnMount } from '../../lib/focusOnMount';
 import {
   signOut,
   startSignIn,
@@ -25,6 +28,19 @@ export function AccountSheet({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  /** 削除の確認を「やめる」の後、「アカウントを削除する」へフォーカスを戻す */
+  const { setReturnFocusTo, returnFocusRef } = useReturnFocus();
+  // Escape は一番内側だけを閉じる。確認が出ていれば確認を閉じ（「やめる」と同じ）、
+  // なければシートを閉じる。削除中は確認を閉じない（「やめる」も押せない）。
+  const dialogRef = useModalSheet(() => {
+    if (!confirmingDelete) onClose();
+    else if (!busy) cancelDelete();
+  });
+
+  function cancelDelete(): void {
+    setConfirmingDelete(false);
+    setReturnFocusTo('delete');
+  }
 
   async function handleSignIn(provider: AuthProvider) {
     setBusy(true);
@@ -70,6 +86,7 @@ export function AccountSheet({
 
   return (
     <div
+      ref={dialogRef}
       className={styles.backdrop}
       role="dialog"
       aria-modal="true"
@@ -77,7 +94,7 @@ export function AccountSheet({
     >
       <div className={styles.card}>
         <div className={styles.topRow}>
-          <h2 id="account-title" className={styles.heading}>
+          <h2 id="account-title" className={styles.heading} tabIndex={-1}>
             アカウント
           </h2>
           <button
@@ -144,7 +161,11 @@ export function AccountSheet({
                 type="button"
                 className={styles.dangerLink}
                 disabled={busy}
-                onClick={() => setConfirmingDelete(true)}
+                ref={returnFocusRef('delete')}
+                onClick={() => {
+                  setReturnFocusTo(null);
+                  setConfirmingDelete(true);
+                }}
               >
                 アカウントを削除する
               </button>
@@ -154,8 +175,8 @@ export function AccountSheet({
 
         {state.status === 'signedIn' && confirmingDelete && (
           <>
-            <p className={styles.text}>
-              アカウントを削除すると、保存済みの場所と、あなたが書いた口コミがすべて消えます。元に戻すことはできません。
+            <p id="account-delete-note" className={styles.text}>
+              アカウントを削除すると、保存済みの場所、あなたが書いた口コミ、あなたが投稿したスポットがすべて消えます。元に戻すことはできません。
             </p>
             <div className={styles.actions}>
               <button
@@ -170,7 +191,9 @@ export function AccountSheet({
                 type="button"
                 className={styles.secondaryButton}
                 disabled={busy}
-                onClick={() => setConfirmingDelete(false)}
+                ref={focusOnMount}
+                aria-describedby="account-delete-note"
+                onClick={cancelDelete}
               >
                 やめる
               </button>

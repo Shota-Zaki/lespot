@@ -143,4 +143,138 @@ describe('Cloudflare Worker API (D1)', () => {
       405,
     );
   });
+
+  it('serves index.html for page URLs and an uncached 404 for a missing /assets/* file', async () => {
+    // not_found_handling: "none" の静的ファイル配信のまね：dist/ にあるのは / と /assets/main-abc.js だけ
+    const seen: string[] = [];
+    env.ASSETS = {
+      fetch: async (req) => {
+        const { pathname } = new URL(req.url);
+        seen.push(pathname);
+        if (pathname === '/')
+          return new Response('<!doctype html>', {
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'no-cache',
+            },
+          });
+        if (pathname === '/assets/main-abc.js')
+          return new Response('js', {
+            headers: {
+              'Content-Type': 'text/javascript',
+              'Cache-Control': 'public, max-age=31536000, immutable',
+            },
+          });
+        return new Response(null, { status: 404 });
+      },
+    };
+    const missing = await request('/assets/MapView-OLDHASH.js', {
+      headers: { 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'script' },
+    });
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('cache-control')).toBe('no-store');
+    expect(missing.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(missing.headers.get('content-type')).not.toContain('text/html');
+    expect(seen).toEqual(['/assets/MapView-OLDHASH.js']);
+
+    // /assets/ の外（画面の URL）は今までの SPA の設定と同じく index.html
+    seen.length = 0;
+    const page = await request('/some/path', {
+      headers: { 'sec-fetch-mode': 'navigate' },
+    });
+    expect(page.status).toBe(200);
+    expect(page.headers.get('content-type')).toContain('text/html');
+    expect(page.headers.get('cache-control')).toBe('no-cache');
+    expect(seen).toEqual(['/some/path', '/']);
+
+    // ある /assets/* はそのまま返す
+    const js = await request('/assets/main-abc.js');
+    expect(js.status).toBe(200);
+    expect(await js.text()).toBe('js');
+  });
+
+  it('does not fail on non-GET/HEAD requests to missing paths and keeps conditional headers on the index.html refetch', async () => {
+    // 静的ファイル配信のまね：本文を読み切り（本番の ASSETS も要求を消費する）、If-None-Match が合えば 304
+    const seen: {
+      pathname: string;
+      method: string;
+      ifNoneMatch: string | null;
+    }[] = [];
+    env.ASSETS = {
+      fetch: async (req) => {
+        const { pathname } = new URL(req.url);
+        seen.push({
+          pathname,
+          method: req.method,
+          ifNoneMatch: req.headers.get('if-none-match'),
+        });
+        await req.text();
+        if (pathname !== '/') return new Response(null, { status: 404 });
+        if (req.headers.get('if-none-match') === '"idx"')
+          return new Response(null, {
+            status: 304,
+            headers: { ETag: '"idx"' },
+          });
+        return new Response(req.method === 'HEAD' ? null : '<!doctype html>', {
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache',
+            ETag: '"idx"',
+          },
+        });
+      },
+    };
+
+    // GET・HEAD 以外は index.html を返さず、500 にもしない（本文付き POST、本文なし POST、PUT、OPTIONS）
+    for (const [path, init] of [
+      ['/some/path', { method: 'POST', body: 'a=1' }],
+      ['/some/path', { method: 'POST' }],
+      ['/favicon.ico', { method: 'POST', body: 'x' }],
+      ['/some/path', { method: 'PUT', body: '{}' }],
+      ['/some/path', { method: 'OPTIONS' }],
+    ] as const) {
+      seen.length = 0;
+      const res = await request(path, init);
+      expect([404, 405]).toContain(res.status);
+      expect(res.headers.get('content-type') ?? '').not.toContain('text/html');
+      expect(seen.map((s) => s.pathname)).toEqual([path]);
+    }
+
+    // HEAD でも index.html
+    seen.length = 0;
+    const head = await request('/some/path', { method: 'HEAD' });
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-type')).toContain('text/html');
+    expect(seen.map((s) => [s.pathname, s.method])).toEqual([
+      ['/some/path', 'HEAD'],
+      ['/', 'HEAD'],
+    ]);
+
+    // 取り直しに元の If-None-Match が引き継がれ、304 がそのまま返る
+    seen.length = 0;
+    const revalidated = await request('/some/path', {
+      headers: { 'If-None-Match': '"idx"' },
+    });
+    expect(revalidated.status).toBe(304);
+    expect(seen).toEqual([
+      { pathname: '/some/path', method: 'GET', ifNoneMatch: '"idx"' },
+      { pathname: '/', method: 'GET', ifNoneMatch: '"idx"' },
+    ]);
+  });
+
+  it('does not keep an HTML fallback under /assets/ even if the asset server returns one', async () => {
+    // not_found_handling を "single-page-application" に戻した場合のまね（index.html に /assets/* の1年キャッシュ）
+    env.ASSETS = {
+      fetch: async () =>
+        new Response('<!doctype html>', {
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'public, max-age=31536000, immutable',
+          },
+        }),
+    };
+    const missing = await request('/assets/MapView-OLDHASH.js');
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('cache-control')).toBe('no-store');
+  });
 });

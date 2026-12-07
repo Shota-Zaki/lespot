@@ -1,4 +1,5 @@
-# Cloudflare Workers の静的ファイル配信で付けるヘッダー（vercel.json と同じ内容）
+# Cloudflare Workers の静的ファイル配信で付けるヘッダー（セキュリティヘッダーは vercel.json と同じ内容。
+# 下の /assets/* のキャッシュは Cloudflare だけ。vercel.json は旧サイト用で変えない）
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
@@ -7,3 +8,10 @@
 
 /
   Cache-Control: no-cache
+
+# Vite の出力（/assets/*）はファイル名に内容のハッシュが入り、中身が変われば名前も変わる。
+# 再訪で毎回の再確認（304）をしないよう、1年保存して確認しない（I-19）。
+# /map-style.json と / は名前が変わらないので、今までどおり毎回確かめる。
+# 無い /assets/* には、Worker が保存しない 404 を返す（worker/index.ts の serveAsset。HTML にこの値を付けないため）。
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

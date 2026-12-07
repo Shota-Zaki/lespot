@@ -48,6 +48,10 @@
   font-weight: 700;
   border: 0;
 }
+.login button:hover,
+.save:hover {
+  background: #066158;
+}
 .heading {
   display: flex;
   align-items: center;
@@ -258,11 +262,6 @@
   font-size: 0.76rem;
   font-weight: 700;
   color: #344447;
-}
-.telemetryCount {
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #08796f;
 }
 .telemetryMeta {
   font-size: 0.69rem;

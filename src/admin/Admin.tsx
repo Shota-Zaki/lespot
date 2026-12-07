@@ -6,13 +6,6 @@ import {
   seatingTypeLabels,
   smokingAreaLabels,
 } from '../lib/config';
-import {
-  clearTelemetryStore,
-  loadTelemetryStore,
-  TELEMETRY_EVENT_LABELS,
-  TELEMETRY_EVENT_ORDER,
-  type TelemetryStore,
-} from '../lib/telemetry';
 import type {
   Dataset,
   PhotoRole,
@@ -24,6 +17,7 @@ import type {
   SpotPhoto,
 } from '../lib/validation';
 import { ReviewModeration } from './ReviewModeration';
+import { SubmissionModeration } from './SubmissionModeration';
 import styles from './Admin.module.css';
 
 type Stored = { revision: number; data: Dataset };
@@ -202,9 +196,6 @@ export default function Admin() {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [telemetry, setTelemetry] = useState<TelemetryStore>(() =>
-    loadTelemetryStore(),
-  );
 
   async function request(
     method: 'GET' | 'PUT',
@@ -400,7 +391,7 @@ export default function Admin() {
     <main className={styles.page}>
       <header className={styles.topbar}>
         <a href="/">LeSpotへ戻る</a>
-        <strong>LeSpot 管理（30スポット登録・需要計測対応）</strong>
+        <strong>LeSpot 管理（30スポット登録対応）</strong>
       </header>
       {!record ? (
         <section className={styles.login}>
@@ -849,52 +840,9 @@ export default function Admin() {
               new Map(record.data.spots.map((spot) => [spot.id, spot.name]))
             }
           />
+          <SubmissionModeration token={token} />
         </>
       )}
-
-      {/* フェイクドア需要計測ログ（この端末での検証用カウント表示＆リセット） */}
-      <section
-        className={styles.telemetrySection}
-        aria-labelledby="admin-telemetry-title"
-      >
-        <div className={styles.sectionTitle}>
-          <div>
-            <h2 id="admin-telemetry-title">
-              フェイクドア需要計測ログ（この端末のクリック集計）
-            </h2>
-            <p className={styles.help}>
-              プロトタイプの「近日公開」ボタンおよびLINE友だち追加ボタンの押下回数を表示します。
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setTelemetry(clearTelemetryStore())}
-          >
-            計測カウントをリセット
-          </button>
-        </div>
-        <div className={styles.telemetryGrid}>
-          {TELEMETRY_EVENT_ORDER.map((key) => {
-            const entry = telemetry[key];
-            return (
-              <div key={key} className={styles.telemetryCard}>
-                <span className={styles.telemetryLabel}>
-                  {TELEMETRY_EVENT_LABELS[key]}
-                </span>
-                <strong className={styles.telemetryCount}>
-                  {entry?.count ?? 0}回
-                </strong>
-                {entry?.lastClickedAt && (
-                  <small className={styles.telemetryMeta}>
-                    最終: {entry.lastClickedAt.slice(0, 19).replace('T', ' ')}
-                    {entry.lastTarget ? `（${entry.lastTarget}）` : ''}
-                  </small>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
 
       <p role="status" className={styles.status}>
         {message}

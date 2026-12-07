@@ -5,10 +5,20 @@
   "name": "lespot",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // 公開URL（2026-12-05 オーナー決定）。zakkolab.com のDNSはCloudflareにあるので、
+  // デプロイ時にCloudflareがDNSレコードと証明書を用意する。
+  "routes": [{ "pattern": "lespot.zakkolab.com", "custom_domain": true }],
+  // 公開URLを1つにするため、workers.dev とプレビュー用のURLは出さない。
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist/",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    // 無いファイルへの要求と、GET・HEAD 以外の要求だけ Worker に来る（ある静的ファイルは Worker を通らず、無料枠の回数に入らない）。
+    // Worker で、画面の URL は index.html、無い /assets/* は保存しない 404 を返す（I-19）。
+    // "single-page-application" にすると、run_worker_first を配列にしている間は無い /assets/* も
+    // Worker を通らずに index.html が /assets/* の1年キャッシュ付きで返ってしまう（wrangler dev で確認）。
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*"],
   },
   "d1_databases": [
