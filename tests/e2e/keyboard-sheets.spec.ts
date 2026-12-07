@@ -297,22 +297,43 @@ test('switching from the post sheet to the account sheet moves the focus and the
 test('a toast shown while a sheet is open can be read and closed', async ({
   page,
 }) => {
-  await page.goto('/');
-  await page.getByLabel('スポット名・場所').click();
-  const door = page.getByRole('button', { name: /マイリスト/ });
-  await door.focus();
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', {
-    name: 'この機能は近日公開予定です',
+  // ログイン中に、保存済みの一覧で「保存をやめる」が失敗したときの知らせを使う
+  // （アカウントの保存の API を失敗させる。失敗すると一覧は元に戻り、理由を知らせに出す）
+  const ids = (data.spots as { id: string }[]).slice(0, 2).map((s) => s.id);
+  const FAILED = '保存を変更できませんでした（テスト用の失敗）';
+  await page.addInitScript(() => {
+    window.localStorage.setItem('lespot.signedInHint', '1');
   });
+  await page.route('**/api/auth-providers', (r) =>
+    r.fulfill({ json: { google: true, line: true } }),
+  );
+  await page.route('**/api/auth/get-session', (r) =>
+    r.fulfill({
+      json: {
+        session: { id: 'session-1', userId: 'test-user-1' },
+        user: { id: 'test-user-1', name: 'テスト太郎', image: null },
+      },
+    }),
+  );
+  await page.route('**/api/favorites', (r) =>
+    r.request().method() === 'GET'
+      ? r.fulfill({ json: { spotIds: ids } })
+      : r.fulfill({ status: 500, json: { error: FAILED } }),
+  );
+  await page.goto('/');
+  const opener = page.getByRole('button', { name: /^保存済みの場所/ });
+  await expect(opener).toBeVisible();
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: '保存済みの場所' });
   await expect(dialog.getByRole('heading')).toBeFocused();
-  await dialog
-    .getByRole('button', { name: /LINE公式アカウントを友だち追加/ })
-    .click();
-  const toast = page
-    .getByRole('status')
-    .filter({ hasText: 'LINE公式アカウントURL準備中' });
+  const removes = dialog.getByRole('button', { name: /の保存をやめる$/ });
+  await expect(removes).toHaveCount(2);
+  await removes.first().click();
+  const toast = page.getByRole('status').filter({ hasText: FAILED });
   await expect(toast).toBeVisible();
+  // 失敗したので、一覧は元のまま
+  await expect(removes).toHaveCount(2);
   // 通知は inert にしない（読み上げる）。Tab はシートの中から出ない
   expect(await toast.evaluate((e) => e.closest('[inert]') === null)).toBe(true);
   for (let i = 0; i < 8; i += 1) {
@@ -430,41 +451,6 @@ test('spot details opened from a search suggestion move the focus to the heading
   ).toHaveCount(0);
   // 開いた元が無いので、決まった戻り先（一覧ボタン）へ
   await expect(listButton).toBeFocused();
-});
-
-test('the "マイリスト" notice returns the focus to the saved places button', async ({
-  page,
-}, testInfo) => {
-  // 検索欄の下の「マイリスト」は、PC・タブレットの幅で検索欄にフォーカスしたときに出る
-  test.skip(testInfo.project.name !== 'desktop', 'PC の幅だけで出る');
-  await page.goto('/');
-  await page.getByLabel('スポット名・場所').focus();
-  const myList = page.getByRole('button', { name: /マイリスト/ });
-  await expect(myList).toBeVisible();
-  await myList.focus();
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', {
-    name: 'この機能は近日公開予定です',
-  });
-  await expect(dialog).toBeVisible();
-  // 開いた元が残っていれば、そこへ戻す
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await expect(myList).toBeFocused();
-
-  // 開いている間に出た通知をマウスで閉じると、検索の画面ごと「マイリスト」が消える
-  await page.keyboard.press('Enter');
-  await dialog
-    .getByRole('button', { name: /LINE公式アカウントを友だち追加/ })
-    .click();
-  await page.getByRole('button', { name: '通知を閉じる' }).click();
-  await expect(myList).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  // body に落とさず、下の「保存済みの場所」へ戻す
-  await expect(
-    page.getByRole('button', { name: '保存済みの場所' }),
-  ).toBeFocused();
 });
 
 test.describe('with the current location', () => {

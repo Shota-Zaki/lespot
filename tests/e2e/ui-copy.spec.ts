@@ -99,15 +99,23 @@ test('information panel: copy matches the facts, no axe violations, no horizonta
   for (const paragraph of await about.locator('> p').all()) {
     await expectInside(page, paragraph, panel);
   }
-  // 仮の要素（LINE の案内・需要計測）はそのまま
+  // 仮の要素（LINE の案内・需要計測）は無い（2026-12-07 に削除）。リンク3つはある
+  await expect(panel.getByRole('button', { name: /LINE/ })).toHaveCount(0);
   await expect(
-    panel.getByRole('button', {
-      name: 'LINE公式アカウントを友だち追加（無料）',
-    }),
-  ).toBeVisible();
-  await expect(
-    panel.getByText('近日公開機能の需要計測（テスト集計）'),
-  ).toBeVisible();
+    panel.getByRole('button', { name: '集計をリセット' }),
+  ).toHaveCount(0);
+  await expect(panel.locator('details')).toHaveCount(0);
+  for (const word of ['LINE', '需要計測', '近日公開', '友だち追加']) {
+    await expect(panel).not.toContainText(word);
+  }
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText([
+    '使い方（3ステップ）',
+    'スマホのホーム画面に追加する手順',
+    'このアプリについて',
+  ]);
+  for (const name of ['利用規約', 'プライバシーポリシー', '運営者向け管理']) {
+    await expect(panel.getByRole('link', { name })).toBeVisible();
+  }
   await expectHealthy(page);
 });
 
@@ -159,6 +167,248 @@ test('place details of a published spot: 未確認 and "no photo" texts, no axe 
   await expect(detail).not.toContainText('確認中');
   await expect(detail).not.toContainText('反映予定');
   await expectHealthy(page);
+});
+
+// 仮ボタン・近日公開の案内・LINE の案内・押した回数の計測を消した後（2026-12-07）：
+// 検索パネルと、ピンを選んだ直後の小さい表示（peek）に、消した文が無いこと。
+const REMOVED_WORDS = [
+  '保存済みスポット',
+  'お気に入り',
+  'マイリスト',
+  '近日公開',
+  '近日連携',
+  'PROTOTYPE',
+  '完全版',
+  '需要計測',
+  'LINE',
+  '友だち追加',
+  '再訪導線',
+  '次回もすぐ開く',
+  '滞在しやすさ',
+  '5段階評価',
+  '評価する',
+  'よく行く',
+  'ログインして保存',
+  'ログインして作成',
+  'ログインしてスポットを保存',
+  '場所を設定',
+  '集計をリセット',
+];
+const TELEMETRY_KEY = 'lespot.telemetry.v1';
+/** 以前の版が端末に残した、押した回数の記録（読み書きも削除もしないこと） */
+const OLD_TELEMETRY = JSON.stringify({
+  fake_door_rating: {
+    count: 3,
+    lastClickedAt: '2026-11-01T00:00:00.000Z',
+    lastTarget: '以前の版で押したスポット',
+  },
+});
+
+async function expectNoRemovedWords(scope: Locator) {
+  for (const word of REMOVED_WORDS) {
+    await expect(scope, `「${word}」が無いこと`).not.toContainText(word);
+  }
+}
+
+/** 中の見えている押せる要素（ボタン・リンク・候補）が、入れ物と画面の横幅の中に収まっていること */
+async function expectControlsInside(page: Page, scope: Locator) {
+  const viewportWidth = await page.evaluate(() => innerWidth);
+  const scopeBox = (await scope.boundingBox())!;
+  // PC の幅では、シートのつまみ（上下のボタン）は表示しない
+  const controls = await scope
+    .locator('button:visible, a:visible, [role="option"]:visible')
+    .all();
+  expect(controls.length).toBeGreaterThan(0);
+  for (const control of controls) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(Math.max(0, scopeBox.x) - 0.5);
+    expect(box.x + box.width).toBeLessThanOrEqual(
+      Math.min(viewportWidth, scopeBox.x + scopeBox.width) + 0.5,
+    );
+  }
+}
+
+test('search panel without history: starts with 検索履歴, no removed rows, no axe violations, no horizontal overflow', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ([key, value]) => window.localStorage.setItem(key!, value!),
+    [TELEMETRY_KEY, OLD_TELEMETRY],
+  );
+  await openApp(page);
+  const search = page.getByLabel('スポット名・場所');
+  await search.click();
+  const panel = page.getByRole('region', { name: '全画面検索' });
+  await expect(panel).toBeVisible();
+
+  // 履歴0件：最初の見出しは「検索履歴」。見出しの行にボタンは無く、すぐ下にスポットの行が出る
+  const header = panel.locator('> div > div').first();
+  await expect(header).toHaveText('検索履歴');
+  await expect(header.getByRole('button')).toHaveCount(0);
+  await expect(
+    panel.getByRole('button', { name: '検索履歴について' }),
+  ).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: '履歴を消去' })).toHaveCount(
+    0,
+  );
+  const rows = panel
+    .getByRole('list', { name: '検索履歴' })
+    .getByRole('button');
+  expect(await rows.count()).toBeGreaterThanOrEqual(1);
+  await expect(rows.first()).toBeVisible();
+  expect(
+    await header.evaluate(
+      (el) => el.nextElementSibling?.getAttribute('aria-label') ?? null,
+    ),
+  ).toBe('検索履歴');
+  await expectNoRemovedWords(panel);
+  await expectControlsInside(page, panel);
+  // 見出しは、パネルの上端のすぐ下にある（消した行のぶんの空きが残っていない）
+  const panelBox = (await panel.boundingBox())!;
+  const headerBox = (await header.boundingBox())!;
+  expect(headerBox.y - panelBox.y).toBeGreaterThanOrEqual(0);
+  expect(headerBox.y - panelBox.y).toBeLessThanOrEqual(32);
+  await expectHealthy(page);
+
+  // 文字を入れると「検索候補」になり、「『○○』で検索」と候補が出る
+  await search.fill('公園');
+  await expect(header).toHaveText('検索候補');
+  await expect(
+    panel.getByRole('button', { name: /「公園」で検索/ }),
+  ).toBeVisible();
+  const options = panel
+    .getByRole('listbox', { name: '検索候補' })
+    .getByRole('option');
+  expect(await options.count()).toBeGreaterThanOrEqual(1);
+  await expect(panel).not.toContainText('検索履歴');
+  await expectNoRemovedWords(panel);
+  await expectControlsInside(page, panel);
+  await expectHealthy(page);
+
+  // 以前の版の記録は、そのまま（作らない・書き換えない・消さない）
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), TELEMETRY_KEY),
+  ).toBe(OLD_TELEMETRY);
+});
+
+test('search panel with history: 履歴を消去 is the only button in the heading row, no axe violations, no horizontal overflow', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // 読み込み直しても増えないよう、無いときだけ入れる
+    if (window.sessionStorage.getItem('e2e-history-seeded')) return;
+    window.sessionStorage.setItem('e2e-history-seeded', '1');
+    window.localStorage.setItem(
+      'lespot.searchHistory.v1',
+      JSON.stringify([
+        {
+          id: 'kw:ひとやすみ',
+          label: 'ひとやすみ',
+          sublabel: 'キーワード検索',
+        },
+      ]),
+    );
+  });
+  await openApp(page);
+  await page.getByLabel('スポット名・場所').click();
+  const panel = page.getByRole('region', { name: '全画面検索' });
+  await expect(panel).toBeVisible();
+  const header = panel.locator('> div > div').first();
+  await expect(header.locator('span')).toHaveText('検索履歴');
+  await expect(header.getByRole('button')).toHaveText(['履歴を消去']);
+  await expect(panel.getByRole('button', { name: /ひとやすみ/ })).toBeVisible();
+  await expectNoRemovedWords(panel);
+  await expectControlsInside(page, panel);
+  await expectHealthy(page);
+
+  await header.getByRole('button', { name: '履歴を消去' }).click();
+  await expect(header.getByRole('button')).toHaveCount(0);
+  await expect(header).toHaveText('検索履歴');
+  await expect(panel.getByRole('button', { name: /ひとやすみ/ })).toHaveCount(
+    0,
+  );
+  await expectNoRemovedWords(panel);
+  await expectHealthy(page);
+  expect(
+    await page.evaluate(() => localStorage.getItem('lespot.telemetry.v1')),
+  ).toBeNull();
+});
+
+test('place peek right after choosing a pin: real actions only, no LINE row, no axe violations, no horizontal overflow', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ([key, value]) => window.localStorage.setItem(key!, value!),
+    [TELEMETRY_KEY, OLD_TELEMETRY],
+  );
+  await openApp(page);
+  const spot = (data.spots as Array<{ id: string; name: string }>).find(
+    (item) => item.id === 'shirakawa-science-museum-bench',
+  )!;
+  // ほかのピンの名前が重なっていても開けるよう、キーボードで選ぶ
+  const pin = page.locator(`button[data-spot-id="${spot.id}"]`);
+  await expect(pin).toBeAttached();
+  await pin.focus();
+  await page.keyboard.press('Enter');
+  const peek = page.getByRole('region', { name: spot.name });
+  await expect(peek).toBeVisible();
+  const detailButton = peek.getByRole('button', {
+    name: '詳細を見る',
+    exact: true,
+  });
+  // 選んだ直後は小さい表示（詳細は開いていない）
+  await expect(detailButton).toHaveAttribute('aria-expanded', 'false');
+  await expect(
+    peek.getByRole('link', { name: /^Googleマップで徒歩ルート/ }),
+  ).toBeVisible();
+  for (const name of ['保存', '共有', '一覧で詳細を見る']) {
+    await expect(peek.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await expect(peek.getByRole('button', { name: /LINE/ })).toHaveCount(0);
+  await expectNoRemovedWords(peek);
+  await expectControlsInside(page, peek);
+  // peek の最後はボタンの行（その下に別の行が無い）。行は画面の中に収まっている
+  expect(
+    await peek.evaluate((el) =>
+      Array.from(el.lastElementChild?.querySelectorAll('button') ?? []).map(
+        (button) => button.textContent,
+      ),
+    ),
+  ).toEqual(['詳細を見る', '保存', '共有', '一覧で詳細を見る']);
+  const peekBox = (await peek.boundingBox())!;
+  const actionsBox = (await peek.locator('> :last-child').boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(actionsBox.y + actionsBox.height).toBeLessThanOrEqual(
+    peekBox.y + peekBox.height + 0.5,
+  );
+  expect(peekBox.y + peekBox.height).toBeLessThanOrEqual(viewport.height + 0.5);
+  await expectHealthy(page);
+
+  // 本物の「保存」は動く（ログインしていないときは端末に保存する）
+  await peek.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(
+    peek.getByRole('button', { name: '保存済み', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    await page.evaluate(() => localStorage.getItem('lespot.favorites.v1')),
+  ).toBe(JSON.stringify([spot.id]));
+  await expectHealthy(page);
+
+  // 詳細：評価の仮ボタンと LINE の案内は無く、口コミと出典・確認日はある
+  await detailButton.click();
+  await expect(
+    peek.getByRole('button', { name: '口コミを見る' }),
+  ).toBeVisible();
+  await expect(peek.getByText('出典・確認日')).toBeVisible();
+  await expect(peek.getByRole('button', { name: '評価する' })).toHaveCount(0);
+  await expect(peek.getByRole('button', { name: /LINE/ })).toHaveCount(0);
+  await expectNoRemovedWords(peek);
+  await expectHealthy(page);
+
+  // 以前の版の記録は、そのまま（作らない・書き換えない・消さない）
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), TELEMETRY_KEY),
+  ).toBe(OLD_TELEMETRY);
 });
 
 test('location denial: the notice does not mention Sakae, no axe violations, no horizontal overflow', async ({

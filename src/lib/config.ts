@@ -115,6 +115,3 @@ export const defaultFilters = {
   smokingAreas: [],
   stayDurations: [],
 } as const;
-
-// LINE公式アカウント友だち追加URL（未設定時は空文字。設定すると外部リンクとして遷移）
-export const LINE_OFFICIAL_URL = '';

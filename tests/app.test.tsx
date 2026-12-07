@@ -4,7 +4,6 @@ import { afterEach, it, expect, vi } from 'vitest';
 import App from '../src/app/App';
 import Admin from '../src/admin/Admin';
 import { loadSpots } from '../src/data/spotRepository';
-import { loadTelemetryStore } from '../src/lib/telemetry';
 import { spots } from './fixtures';
 
 vi.mock('../src/data/spotRepository', () => ({ loadSpots: vi.fn() }));
@@ -354,7 +353,7 @@ it('suggests verified DB places and opens their details from search', async () =
   ).toBeInTheDocument();
 });
 
-it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with demand telemetry, and LINE revisit guide', async () => {
+it('renders whoo-style bottom dock, spot detail photo gallery, and the usage guide', async () => {
   window.localStorage.clear();
   vi.mocked(loadSpots).mockResolvedValue({
     schemaVersion: 1,
@@ -396,7 +395,7 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   );
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-  // スポット一覧からスポットを選択し、Peek表示・詳細表示（横スライドギャラリー・行き方・席数・フェイクドア）を確認
+  // スポット一覧からスポットを選択し、Peek表示・詳細表示（横スライドギャラリー・行き方・席数）を確認
   await userEvent.click(
     screen.getByRole('button', { name: /スポット一覧を開く/ }),
   );
@@ -413,32 +412,24 @@ it('renders whoo-style bottom dock, spot detail photo gallery, fake doors with d
   expect(screen.getByText('目印の写真はまだありません')).toBeInTheDocument();
   expect(screen.getByText('約12席（ベンチ4台）')).toBeInTheDocument();
 
-  // スポット詳細内のフェイクドア（滞在しやすさ評価・口コミ）
-  await userEvent.click(screen.getByRole('button', { name: '評価する' }));
+  // スポット詳細に、評価の仮ボタンは無い（2026-12-07 に削除）
   expect(
-    screen.getByRole('heading', { name: 'この機能は近日公開予定です' }),
-  ).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole('button', { name: '近日公開案内を閉じる' }),
-  );
+    screen.queryByRole('button', { name: '評価する' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(/近日公開/)).not.toBeInTheDocument();
 
   await userEvent.click(
     screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
   );
 
-  // 右上「使い方・情報」パネルで3ステップガイド・LINE再訪導線・需要計測集計を確認
+  // 右上「使い方・情報」パネルで3ステップガイドを確認。LINE の案内は無い
   await userEvent.click(screen.getByRole('button', { name: '使い方・情報' }));
   expect(
     screen.getByRole('heading', { name: '使い方（3ステップ）' }),
   ).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole('button', {
-      name: 'LINE公式アカウントを友だち追加（無料）',
-    }),
-  );
   expect(
-    screen.getByText('LINE公式アカウントURL準備中（近日連携）'),
-  ).toBeInTheDocument();
+    screen.queryByRole('button', { name: /LINE/ }),
+  ).not.toBeInTheDocument();
 });
 
 it('shows an account button above the info icon that opens the account sheet', async () => {
@@ -530,10 +521,11 @@ it('opens full-screen search view on mobile portrait focus and toggles between s
   expect(
     screen.getByRole('region', { name: '全画面検索' }),
   ).toBeInTheDocument();
-  expect(screen.getByText('保存済みスポット')).toBeInTheDocument();
+  // 仮ボタンの行は無い（2026-12-07 に削除）
+  expect(screen.queryByText('保存済みスポット')).not.toBeInTheDocument();
   expect(
-    screen.getAllByText('ログインしてスポットを保存').length,
-  ).toBeGreaterThanOrEqual(1);
+    screen.queryByText('ログインしてスポットを保存'),
+  ).not.toBeInTheDocument();
   expect(screen.getByText('検索履歴')).toBeInTheDocument();
 
   // スマホ検索中に詳細検索ボタンを押すと、地図には戻らず検索履歴の部分が丸ごと詳細検索ページになる
@@ -578,7 +570,8 @@ it('shows search history on PC search focus and replaces it with detailed filter
   expect(
     screen.getByRole('region', { name: '全画面検索' }),
   ).toBeInTheDocument();
-  expect(screen.getByText('保存済みスポット')).toBeInTheDocument();
+  // 仮ボタンの行は無い（2026-12-07 に削除）
+  expect(screen.queryByText('保存済みスポット')).not.toBeInTheDocument();
   expect(screen.getByText('検索履歴')).toBeInTheDocument();
 
   // PC検索中に詳細検索ボタンを押すと、検索履歴だったところが詳細検索ページに切り替わる
@@ -602,7 +595,7 @@ it('shows search history on PC search focus and replaces it with detailed filter
   ).toBeInTheDocument();
 });
 
-it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin', async () => {
+it('supports extended 30-spot fields in Admin, without a demand-count section', async () => {
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce({
@@ -628,11 +621,14 @@ it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin'
   vi.stubGlobal('fetch', fetchMock);
 
   render(<Admin />);
+  // ログイン前：需要計測の節は無い（2026-12-07 に削除）
   expect(
-    screen.getByRole('heading', {
-      name: 'フェイクドア需要計測ログ（この端末のクリック集計）',
-    }),
-  ).toBeInTheDocument();
+    screen.queryByRole('heading', { name: /需要計測/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: '計測カウントをリセット' }),
+  ).not.toBeInTheDocument();
+  expect(document.body.textContent).not.toContain('需要計測');
 
   await userEvent.type(screen.getByLabelText('管理キー'), 'secret-key');
   await userEvent.click(screen.getByRole('button', { name: 'ログイン' }));
@@ -687,22 +683,11 @@ it('supports extended 30-spot fields and fake-door telemetry dashboard in Admin'
     ).toBeInTheDocument(),
   );
   expect(screen.getByText('栄広場ベンチ')).toBeInTheDocument();
-});
-
-it('ignores telemetry entries of removed features left in localStorage', () => {
-  window.localStorage.setItem(
-    'lespot.telemetry.v1',
-    JSON.stringify({
-      fake_door_dock_chat: {
-        count: 3,
-        lastClickedAt: '2026-11-01T00:00:00.000Z',
-      },
-      fake_door_dock_post: {
-        count: 1,
-        lastClickedAt: '2026-11-02T00:00:00.000Z',
-      },
-    }),
-  );
-  expect(Object.keys(loadTelemetryStore())).toEqual(['fake_door_dock_post']);
-  window.localStorage.clear();
+  // ログイン後も、需要計測の節は無い
+  expect(
+    screen.queryByRole('heading', { name: /需要計測/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: '計測カウントをリセット' }),
+  ).not.toBeInTheDocument();
 });

@@ -8,12 +8,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import {
-  areas,
-  categories,
-  defaultFilters,
-  LINE_OFFICIAL_URL,
-} from '../lib/config';
+import { areas, categories, defaultFilters } from '../lib/config';
 import {
   searchSpots,
   distanceMeters,
@@ -31,15 +26,6 @@ import {
   withSpotParam,
   type SpotLink,
 } from '../lib/spotLink';
-import {
-  clearTelemetryStore,
-  loadTelemetryStore,
-  recordTelemetryEvent,
-  TELEMETRY_EVENT_LABELS,
-  TELEMETRY_EVENT_ORDER,
-  type TelemetryEventId,
-  type TelemetryStore,
-} from '../lib/telemetry';
 import { useSpots } from '../hooks/useSpots';
 import { useGeolocation, type LocatedPoint } from '../hooks/useGeolocation';
 import { SearchControls } from '../components/search/SearchControls';
@@ -53,7 +39,6 @@ import {
   WhooBottomDock,
   type DockTab,
 } from '../components/dock/WhooBottomDock';
-import { FakeDoorSheet } from '../components/sheets/FakeDoorSheet';
 import { AccountSheet } from '../components/sheets/AccountSheet';
 import { SavedSheet } from '../components/sheets/SavedSheet';
 import { hasSubmitDraft, SubmitSheet } from '../components/sheets/SubmitSheet';
@@ -79,11 +64,6 @@ const NEAR_CURRENT_LOCATION_METERS = 30;
 const NEAR_PREVIEWED_METERS = 10;
 type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
 
-interface FakeDoorModalState {
-  eventId: TelemetryEventId;
-  targetName?: string;
-}
-
 export default function App() {
   const data = useSpots();
   const [area, setArea] = useState('sakae');
@@ -102,13 +82,7 @@ export default function App() {
   const [cameraKey, setCameraKey] = useState(0);
   const [userLocation, setUserLocation] = useState<LocatedPoint | null>(null);
 
-  const [fakeDoorModal, setFakeDoorModal] = useState<FakeDoorModalState | null>(
-    null,
-  );
   const [activeDockTab, setActiveDockTab] = useState<DockTab | null>(null);
-  const [telemetry, setTelemetry] = useState<TelemetryStore>(() =>
-    loadTelemetryStore(),
-  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // ログイン状態。null は「まだ確かめていない」。
   // ログインしたことがある端末だけ起動時に確かめ、それ以外はアカウント画面を開いたときに確かめる。
@@ -438,27 +412,6 @@ export default function App() {
     geo.dismissToast();
   }
 
-  function openFakeDoor(eventId: TelemetryEventId, targetName?: string): void {
-    const updated = recordTelemetryEvent(eventId, targetName);
-    setTelemetry(updated);
-    setFakeDoorModal({ eventId, targetName });
-  }
-
-  function closeFakeDoor(): void {
-    setFakeDoorModal(null);
-    setActiveDockTab(null);
-  }
-
-  function handleLineAction(): void {
-    const updated = recordTelemetryEvent('line_official_add');
-    setTelemetry(updated);
-    if (LINE_OFFICIAL_URL.trim().length > 0) {
-      window.location.assign(LINE_OFFICIAL_URL);
-      return;
-    }
-    showToast('LINE公式アカウントURL準備中（近日連携）');
-  }
-
   function chooseArea(id: string): void {
     const next = areas.find((item) => item.id === id);
     if (!next) return;
@@ -608,7 +561,6 @@ export default function App() {
     });
   }
   function handleDockTab(tab: DockTab): void {
-    closeFakeDoor();
     setActiveDockTab(tab);
     if (tab === 'saved') {
       setSavedOpen(true);
@@ -641,16 +593,6 @@ export default function App() {
   }
   function dockButton(tab: DockTab): HTMLElement | null {
     return document.querySelector<HTMLElement>(`[data-dock-tab="${tab}"]`);
-  }
-  /** 近日公開の案内を閉じるとき、開いた元が消えていたら戻す先（開くボタンの近く） */
-  function fakeDoorFallback(eventId: TelemetryEventId): HTMLElement | null {
-    if (eventId === 'fake_door_dock_saved') return dockButton('saved');
-    if (eventId === 'fake_door_dock_post') return dockButton('post');
-    if (eventId === 'fake_door_account') return accountButtonRef.current;
-    return (
-      panelRef.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') ??
-      listButtonRef.current
-    );
   }
   function closeSaved(): void {
     setSavedOpen(false);
@@ -789,7 +731,6 @@ export default function App() {
           onShowResults={openResults}
           spots={data.spots}
           onChooseSuggestion={chooseSuggestion}
-          onOpenFakeDoor={openFakeDoor}
         />
       </div>
 
@@ -1044,17 +985,6 @@ export default function App() {
               一覧で詳細を見る
             </button>
           </div>
-          {!expanded && (
-            <div className={styles.peekLineBar}>
-              <button
-                type="button"
-                className={styles.peekLineBtn}
-                onClick={handleLineAction}
-              >
-                次回もすぐ開くなら <strong>→ LINEで常備</strong>
-              </button>
-            </div>
-          )}
           {expanded && (
             <div className={styles.expandedDetails}>
               <SpotCard
@@ -1066,8 +996,6 @@ export default function App() {
                 onSelect={() => setExpanded(false)}
                 onShowMap={() => setExpanded(false)}
                 today={today}
-                onOpenFakeDoor={openFakeDoor}
-                onLineAction={handleLineAction}
                 signedIn={signedIn}
                 {...(auth?.status === 'signedIn'
                   ? { userName: auth.user.name }
@@ -1179,28 +1107,7 @@ export default function App() {
               </ol>
             </section>
 
-            {/* 2. LINE公式アカウントでマップを常備するカード（メイン再訪導線） */}
-            <section
-              className={`${styles.infoCard} ${styles.lineCard}`}
-              aria-labelledby="line-card-title"
-            >
-              <span className={styles.lineCardBadge}>おすすめ再訪導線</span>
-              <h3 id="line-card-title" className={styles.infoSectionTitle}>
-                LINE公式アカウントでマップを常備
-              </h3>
-              <p className={styles.infoCardText}>
-                栄や矢場町で歩き疲れたとき、ブラウザで検索し直さなくてもLINEのトーク画面から1秒で無料休憩マップを開けます。
-              </p>
-              <button
-                type="button"
-                className={styles.lineCtaButton}
-                onClick={handleLineAction}
-              >
-                LINE公式アカウントを友だち追加（無料）
-              </button>
-            </section>
-
-            {/* 3. ホーム画面に追加する手順ガイド（補助導線） */}
+            {/* 2. ホーム画面に追加する手順ガイド（補助導線） */}
             <section
               className={styles.infoCard}
               aria-labelledby="homescreen-title"
@@ -1222,7 +1129,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* 4. このアプリについて・運営者向けリンク・需要計測確認 */}
+            {/* 3. このアプリについて・運営者向けリンク */}
             <section
               className={styles.infoFooterSection}
               aria-labelledby="about-app-title"
@@ -1236,25 +1143,6 @@ export default function App() {
               <p>
                 現在地は許可した場合だけ取得し、保存しません。現在地の座標を自動で送信することはありません。地図を表示すると、表示している範囲（現在地を表示しているときは、その周辺）とIPアドレスがOpenFreeMapに伝わります。スポットを投稿するときは、地図の中心の位置が送られます。現在地を地図の中心に表示したまま投稿すると、その位置が投稿の場所として保存され、公開されます。
               </p>
-
-              <details className={styles.telemetryDetails}>
-                <summary>近日公開機能の需要計測（テスト集計）</summary>
-                <ul className={styles.telemetryList}>
-                  {TELEMETRY_EVENT_ORDER.map((key) => (
-                    <li key={key}>
-                      <span>{TELEMETRY_EVENT_LABELS[key]}</span>
-                      <strong>{telemetry[key]?.count ?? 0}回</strong>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className={styles.telemetryReset}
-                  onClick={() => setTelemetry(clearTelemetryStore())}
-                >
-                  集計をリセット
-                </button>
-              </details>
 
               <div className={styles.operatorLinks}>
                 <a href="/terms.html">利用規約</a>
@@ -1322,16 +1210,6 @@ export default function App() {
           }}
           onPublishedChange={reloadSubmissions}
           onClose={closeSubmit}
-        />
-      )}
-
-      {fakeDoorModal && (
-        <FakeDoorSheet
-          eventId={fakeDoorModal.eventId}
-          targetName={fakeDoorModal.targetName}
-          onClose={closeFakeDoor}
-          onLineAction={handleLineAction}
-          fallbackFocus={() => fakeDoorFallback(fakeDoorModal.eventId)}
         />
       )}
     </main>

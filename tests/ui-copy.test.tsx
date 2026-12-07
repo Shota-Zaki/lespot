@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/app/App';
+import Admin from '../src/admin/Admin';
 import { loadSpots } from '../src/data/spotRepository';
 import { seatCapacityLabels } from '../src/lib/config';
 import { spots } from './fixtures';
@@ -348,51 +349,77 @@ describe('情報パネル（A2〜A12）', () => {
     );
   });
 
-  it('keeps the provisional buttons, the LINE card and the demand telemetry unchanged', async () => {
+  it('has no provisional buttons, LINE card or demand telemetry (removed 2026-12-07)', async () => {
     window.localStorage.clear();
     await renderApp();
     const panel = await openInfo();
+    // 見出しは3つだけ（LINE のカードは無い）
     expect(
-      within(panel).getByRole('heading', {
-        name: 'LINE公式アカウントでマップを常備',
-      }),
-    ).toBeInTheDocument();
-    expect(within(panel).getByText('おすすめ再訪導線')).toBeInTheDocument();
+      within(panel)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      '使い方（3ステップ）',
+      'スマホのホーム画面に追加する手順',
+      'このアプリについて',
+    ]);
+    for (const word of [
+      'LINE',
+      'おすすめ再訪導線',
+      '友だち追加',
+      '需要計測',
+      '近日公開',
+      '集計をリセット',
+    ]) {
+      expect(panel.textContent, `「${word}」が無いこと`).not.toContain(word);
+    }
     expect(
-      within(panel).getByText(
-        '栄や矢場町で歩き疲れたとき、ブラウザで検索し直さなくてもLINEのトーク画面から1秒で無料休憩マップを開けます。',
-      ),
-    ).toBeInTheDocument();
+      within(panel).queryByRole('button', { name: /LINE/ }),
+    ).not.toBeInTheDocument();
     expect(
-      within(panel).getByRole('button', {
-        name: 'LINE公式アカウントを友だち追加（無料）',
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(panel).getByText('近日公開機能の需要計測（テスト集計）'),
-    ).toBeInTheDocument();
-    expect(
-      within(panel).getByRole('button', { name: '集計をリセット' }),
-    ).toBeInTheDocument();
+      within(panel).queryByRole('button', { name: '集計をリセット' }),
+    ).not.toBeInTheDocument();
+    expect(panel.querySelector('details')).toBeNull();
     for (const name of ['利用規約', 'プライバシーポリシー', '運営者向け管理']) {
       expect(within(panel).getByRole('link', { name })).toBeInTheDocument();
     }
     await userEvent.click(screen.getByRole('button', { name: '情報を閉じる' }));
 
-    // 詳細の仮ボタン「滞在しやすさ評価」と LINE の案内
-    const detail = await openDetail(spots[0]!.name);
+    // スポットの peek：LINE の案内は無く、本物のボタンはある
+    await userEvent.click(
+      screen.getByRole('button', { name: /スポット一覧を開く/ }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: spots[0]!.name }));
+    const peek = screen.getByRole('region', { name: spots[0]!.name });
     expect(
-      within(detail).getByText('みんなの滞在しやすさ評価'),
-    ).toBeInTheDocument();
-    expect(within(detail).getByText('5段階評価（準備中）')).toBeInTheDocument();
+      within(peek).queryByRole('button', { name: /LINE/ }),
+    ).not.toBeInTheDocument();
+    expect(peek.textContent).not.toContain('LINE');
+    for (const name of ['詳細を見る', '保存', '共有', '一覧で詳細を見る']) {
+      expect(within(peek).getByRole('button', { name })).toBeInTheDocument();
+    }
+
+    // 詳細：「滞在しやすさ評価」の仮ボタンと LINE の案内は無く、口コミと出典はある
+    await userEvent.click(
+      within(peek).getByRole('button', { name: '詳細を見る' }),
+    );
+    const detail = screen.getByRole('region', { name: spots[0]!.name });
+    for (const word of ['滞在しやすさ評価', '5段階評価', '評価する', 'LINE']) {
+      expect(detail.textContent, `「${word}」が無いこと`).not.toContain(word);
+    }
     expect(
-      within(detail).getByRole('button', { name: '評価する' }),
-    ).toBeInTheDocument();
+      within(detail).queryByRole('button', { name: '評価する' }),
+    ).not.toBeInTheDocument();
     expect(
-      within(detail).getByRole('button', {
-        name: /次回もすぐ開くなら.*LINEで常備/,
-      }),
+      within(detail).queryByRole('button', { name: /LINE/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(detail).getByRole('button', { name: '口コミを見る' }),
     ).toBeInTheDocument();
+    expect(within(detail).getByText('出典・確認日')).toBeInTheDocument();
+
+    // 押した回数を端末に数えない
+    expect(window.localStorage.getItem('lespot.telemetry.v1')).toBeNull();
   });
 });
 
@@ -414,7 +441,7 @@ describe('検索（A13・A14）', () => {
     expectNoOldWords(filterPanel);
   });
 
-  it('keeps the provisional buttons of the search screen', async () => {
+  it('has no provisional buttons on the search screen (removed 2026-12-07)', async () => {
     window.localStorage.clear();
     await renderApp();
     await userEvent.click(
@@ -425,14 +452,27 @@ describe('検索（A13・A14）', () => {
       '保存済みスポット',
       'ログインして保存',
       'お気に入り',
+      '場所を設定',
       'マイリスト',
       'ログインして作成',
+      'ログインしてスポットを保存',
+      '近日公開',
     ]) {
-      expect(within(full).getAllByText(text).length).toBeGreaterThanOrEqual(1);
+      expect(full.textContent, `「${text}」が無いこと`).not.toContain(text);
     }
     expect(
-      within(full).getAllByText('ログインしてスポットを保存').length,
+      within(full).queryByRole('button', { name: '検索履歴について' }),
+    ).not.toBeInTheDocument();
+    // パネルは「検索履歴」の見出しから始まり、履歴0件ではスポットの行が出る
+    expect(full.firstElementChild?.firstElementChild?.textContent).toBe(
+      '検索履歴',
+    );
+    expect(
+      within(within(full).getByRole('list', { name: '検索履歴' })).getAllByRole(
+        'button',
+      ).length,
     ).toBeGreaterThanOrEqual(1);
+    expect(window.localStorage.getItem('lespot.telemetry.v1')).toBeNull();
   });
 });
 
@@ -489,5 +529,286 @@ describe('設備の見出し（確認済み設備 → 設備（出典の記載�
     expect(detail.textContent).not.toContain('設備（出典の記載）');
     expect(detail.textContent).not.toContain('設備：');
     expect(document.body.textContent).not.toContain('確認済み設備');
+  });
+});
+
+describe('仮ボタンを消した後の検索パネルと、端末に残っている記録（2026-12-07）', () => {
+  const TELEMETRY_KEY = 'lespot.telemetry.v1';
+  const HISTORY_KEY = 'lespot.searchHistory.v1';
+  /** 消した仮ボタンの名前（ボタンの名前に含まれてはいけない語） */
+  const REMOVED_BUTTON_NAMES = [
+    '保存済みスポット',
+    'お気に入り',
+    'マイリスト',
+    '検索履歴について',
+    'ログインしてスポットを保存',
+  ];
+
+  function stubMobilePortrait(): void {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(max-width: 799px)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+  }
+
+  function expectNoRemovedButtons(element: HTMLElement): void {
+    const names = within(element)
+      .queryAllByRole('button')
+      .map(
+        (button) =>
+          `${button.getAttribute('aria-label') ?? ''} ${button.textContent ?? ''}`,
+      );
+    for (const word of REMOVED_BUTTON_NAMES) {
+      expect(
+        names.filter((name) => name.includes(word)),
+        `名前に「${word}」を含むボタンが無いこと`,
+      ).toEqual([]);
+    }
+  }
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it.each([
+    ['PC', false],
+    ['スマホ縦', true],
+  ])(
+    'search panel (%s): starts with 検索履歴, clears the history, and switches to 検索候補 while typing',
+    async (_label, mobile) => {
+      window.localStorage.clear();
+      window.localStorage.setItem(
+        HISTORY_KEY,
+        JSON.stringify([
+          {
+            id: 'kw:ひとやすみ',
+            label: 'ひとやすみ',
+            sublabel: 'キーワード検索',
+          },
+        ]),
+      );
+      if (mobile) stubMobilePortrait();
+      await renderApp();
+      const search = screen.getByRole('combobox', { name: 'スポット名・場所' });
+      await userEvent.click(search);
+      const full = screen.getByRole('region', { name: '全画面検索' });
+
+      // 履歴があるとき：最初の見出しは「検索履歴」、右に「履歴を消去」、履歴の行が出る
+      const header = full.firstElementChild!.firstElementChild as HTMLElement;
+      expect(header.querySelector('span')?.textContent).toBe('検索履歴');
+      expect(
+        within(header)
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(['履歴を消去']);
+      const list = within(full).getByRole('list', { name: '検索履歴' });
+      expect(
+        within(list).getByRole('button', { name: /ひとやすみ/ }),
+      ).toBeInTheDocument();
+      expectNoRemovedButtons(full);
+
+      // 「履歴を消去」を押すと、履歴の行とボタンが消え、見出しの行は文字だけになる
+      await userEvent.click(
+        within(header).getByRole('button', { name: '履歴を消去' }),
+      );
+      expect(
+        within(full).queryByRole('button', { name: '履歴を消去' }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(full).queryByRole('button', { name: /ひとやすみ/ }),
+      ).not.toBeInTheDocument();
+      expect(within(header).queryAllByRole('button')).toEqual([]);
+      expect(header.textContent).toBe('検索履歴');
+      expect(JSON.parse(window.localStorage.getItem(HISTORY_KEY)!)).toEqual([]);
+      // 見出しのすぐ下が、スポットの行の一覧（間に別のボタンや行が無い）
+      expect(header.nextElementSibling).toBe(
+        within(full).getByRole('list', { name: '検索履歴' }),
+      );
+      expect(
+        within(within(full).getByRole('list', { name: '検索履歴' })).getByRole(
+          'button',
+          { name: new RegExp(spots[0]!.name) },
+        ),
+      ).toBeInTheDocument();
+      expectNoRemovedButtons(full);
+
+      // 文字を入れると見出しが「検索候補」になり、「『○○』で検索」と候補が出る
+      await userEvent.type(search, '架空');
+      const typed = screen.getByRole('region', { name: '全画面検索' });
+      expect(typed.firstElementChild?.firstElementChild?.textContent).toBe(
+        '検索候補',
+      );
+      expect(typed.textContent).not.toContain('検索履歴');
+      expect(
+        within(typed).getByRole('button', { name: /「架空」で検索/ }),
+      ).toBeInTheDocument();
+      expect(
+        within(
+          within(typed).getByRole('listbox', { name: '検索候補' }),
+        ).getAllByRole('option').length,
+      ).toBe(spots.length);
+      expectNoRemovedButtons(typed);
+      for (const word of ['近日公開', 'ログインして保存', 'ログインして作成']) {
+        expect(typed.textContent).not.toContain(word);
+      }
+      expect(window.localStorage.getItem(TELEMETRY_KEY)).toBeNull();
+    },
+  );
+
+  it('neither reads, rewrites nor removes a lespot.telemetry.v1 value left by an older version', async () => {
+    const OLD = JSON.stringify({
+      fake_door_rating: {
+        count: 3,
+        lastClickedAt: '2026-11-01T00:00:00.000Z',
+        lastTarget: '以前の版で押したスポット',
+      },
+      line_official_add: {
+        count: 2,
+        lastClickedAt: '2026-11-02T00:00:00.000Z',
+      },
+    });
+    window.localStorage.clear();
+    window.localStorage.setItem(TELEMETRY_KEY, OLD);
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+    const clear = vi.spyOn(Storage.prototype, 'clear');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('not found', { status: 404 })),
+    );
+    stubMobilePortrait();
+    await renderApp();
+
+    // 検索：パネルを開き、文字を入れて候補を選ぶ（検索履歴が端末に書かれる）
+    const search = screen.getByRole('combobox', { name: 'スポット名・場所' });
+    await userEvent.click(search);
+    expect(
+      screen.getByRole('region', { name: '全画面検索' }),
+    ).toBeInTheDocument();
+    await userEvent.type(search, '架空{Enter}');
+
+    // peek：保存（端末に書かれる）・共有・詳細
+    const place = await screen.findByRole('region', { name: spots[0]!.name });
+    await userEvent.click(within(place).getByRole('button', { name: '保存' }));
+    expect(
+      within(place).getByRole('button', { name: '保存済み' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(place).getByRole('button', { name: '共有' }));
+    await userEvent.click(
+      within(place).getByRole('button', { name: '詳細を見る' }),
+    );
+    expect(
+      within(place).getByRole('button', { name: '口コミを見る' }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
+    );
+
+    // 情報パネル
+    await openInfo();
+    await userEvent.click(screen.getByRole('button', { name: '情報を閉じる' }));
+
+    // 下のドック（保存済みの場所・投稿）と、右上のアカウント
+    await userEvent.click(
+      screen.getByRole('button', { name: /^保存済みの場所/ }),
+    );
+    const saved = screen.getByRole('dialog', { name: '保存済みの場所' });
+    expect(within(saved).getByText(spots[0]!.name)).toBeInTheDocument();
+    await userEvent.click(
+      within(saved).getByRole('button', { name: '保存済みの場所を閉じる' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: '投稿' }));
+    const submit = screen.getByRole('dialog', { name: 'スポットを投稿' });
+    expect(
+      await within(submit).findByText(/ログインは準備中です/),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(submit).getByRole('button', { name: 'スポットの投稿を閉じる' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'アカウント' }));
+    expect(await screen.findByText(/ログインは準備中です/)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'アカウントを閉じる' }),
+    );
+
+    // 本物の保存先には書かれている（この確認が、操作が実際に端末へ書く経路を通ったことの裏づけ）
+    expect(
+      JSON.parse(window.localStorage.getItem('lespot.favorites.v1')!),
+    ).toEqual([spots[0]!.id]);
+    expect(
+      (
+        JSON.parse(window.localStorage.getItem(HISTORY_KEY)!) as {
+          spotId?: string;
+        }[]
+      ).map((item) => item.spotId),
+    ).toEqual([spots[0]!.id]);
+
+    // 以前の版の記録は、そのまま残る（読まない・書き換えない・消さない）
+    const touched = (calls: unknown[][]) =>
+      calls.filter(([key]) => String(key).includes('telemetry'));
+    // 見張りが効いていること（本物の保存先の読み書きは記録されている）
+    expect(getItem.mock.calls.map(([key]) => key)).toContain(
+      'lespot.favorites.v1',
+    );
+    expect(setItem.mock.calls.map(([key]) => key)).toContain(
+      'lespot.favorites.v1',
+    );
+    expect(touched(setItem.mock.calls)).toEqual([]);
+    expect(touched(removeItem.mock.calls)).toEqual([]);
+    expect(clear).not.toHaveBeenCalled();
+    expect(touched(getItem.mock.calls)).toEqual([]);
+    expect(window.localStorage.getItem(TELEMETRY_KEY)).toBe(OLD);
+    expect(Object.keys(window.localStorage).sort()).toEqual([
+      'lespot.favorites.v1',
+      HISTORY_KEY,
+      TELEMETRY_KEY,
+    ]);
+  });
+
+  it('the admin page shows no demand counts and leaves a lespot.telemetry.v1 value untouched', () => {
+    const OLD = JSON.stringify({
+      fake_door_rating: {
+        count: 7,
+        lastClickedAt: '2026-11-01T00:00:00.000Z',
+        lastTarget: '以前の版で押したスポット',
+      },
+    });
+    window.localStorage.clear();
+    window.localStorage.setItem(TELEMETRY_KEY, OLD);
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+    render(<Admin />);
+    expect(
+      screen.getByText('LeSpot 管理（30スポット登録対応）'),
+    ).toBeInTheDocument();
+    for (const word of [
+      '需要計測',
+      'フェイクドア',
+      '計測カウント',
+      '近日公開',
+      '7回',
+      '以前の版で押したスポット',
+    ]) {
+      expect(document.body.textContent, `「${word}」が無いこと`).not.toContain(
+        word,
+      );
+    }
+    const touched = (calls: unknown[][]) =>
+      calls.filter(([key]) => String(key).includes('telemetry'));
+    expect(touched(getItem.mock.calls)).toEqual([]);
+    expect(touched(setItem.mock.calls)).toEqual([]);
+    expect(touched(removeItem.mock.calls)).toEqual([]);
+    expect(window.localStorage.getItem(TELEMETRY_KEY)).toBe(OLD);
   });
 });

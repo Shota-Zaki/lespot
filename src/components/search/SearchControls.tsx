@@ -19,7 +19,6 @@ import {
   toggleMultiFilterOption,
   type Filters,
 } from '../../lib/search';
-import type { TelemetryEventId } from '../../lib/telemetry';
 import type {
   AcLevel,
   CostTier,
@@ -265,7 +264,6 @@ export function SearchControls({
   onShowResults,
   spots,
   onChooseSuggestion,
-  onOpenFakeDoor,
 }: {
   area: string;
   chooseArea: (id: string) => void;
@@ -277,7 +275,6 @@ export function SearchControls({
   onShowResults: () => void;
   spots: Spot[];
   onChooseSuggestion: (spot: Spot) => void;
-  onOpenFakeDoor?: (eventId: TelemetryEventId, targetName?: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
@@ -615,115 +612,6 @@ export function SearchControls({
           role="region"
           aria-label="全画面検索"
         >
-          {/* 検索欄の真下：保存済みスポット行（横スクロールショートカット） */}
-          <div className={styles.mobileSavedRow} aria-label="保存済みスポット">
-            <button
-              type="button"
-              className={styles.mobileSavedItem}
-              onClick={() =>
-                onOpenFakeDoor?.('fake_door_account', '保存済みスポット')
-              }
-            >
-              <span className={styles.mobileSavedIcon} aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M6.5 4.5h11a1 1 0 0 1 1 1V20l-6.5-4.2L5.5 20V5.5a1 1 0 0 1 1-1Z" />
-                </svg>
-              </span>
-              <span className={styles.mobileSavedText}>
-                <strong>保存済みスポット</strong>
-                <small>ログインして保存</small>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={styles.mobileSavedItem}
-              onClick={() =>
-                onOpenFakeDoor?.('fake_door_account', 'よく行く場所')
-              }
-            >
-              <span className={styles.mobileSavedIcon} aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.8 12 17.8 6.2 20.8 7.3 14.4 2.6 9.8 9.1 8.9 12 3" />
-                </svg>
-              </span>
-              <span className={styles.mobileSavedText}>
-                <strong>お気に入り</strong>
-                <small>場所を設定</small>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={styles.mobileSavedItem}
-              onClick={() =>
-                onOpenFakeDoor?.('fake_door_dock_saved', 'マイリスト')
-              }
-            >
-              <span
-                className={`${styles.mobileSavedIcon} ${styles.mobileSavedIconAccent}`}
-                aria-hidden="true"
-              >
-                <svg
-                  width="19"
-                  height="19"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.1"
-                  strokeLinecap="round"
-                >
-                  <path d="M8 6h13M8 12h13M8 18h13" />
-                  <circle
-                    cx="4"
-                    cy="6"
-                    r="1.2"
-                    fill="currentColor"
-                    stroke="none"
-                  />
-                  <circle
-                    cx="4"
-                    cy="12"
-                    r="1.2"
-                    fill="currentColor"
-                    stroke="none"
-                  />
-                  <circle
-                    cx="4"
-                    cy="18"
-                    r="1.2"
-                    fill="currentColor"
-                    stroke="none"
-                  />
-                </svg>
-              </span>
-              <span className={styles.mobileSavedText}>
-                <strong>マイリスト</strong>
-                <small>ログインして作成</small>
-              </span>
-            </button>
-          </div>
-
-          <div className={styles.mobileSectionDivider} aria-hidden="true" />
-
           {hasQuery ? (
             <div className={styles.mobileHistorySection}>
               <div className={styles.mobileHistoryHeader}>
@@ -819,7 +707,7 @@ export function SearchControls({
             <div className={styles.mobileHistorySection}>
               <div className={styles.mobileHistoryHeader}>
                 <span>検索履歴</span>
-                {searchHistory.length > 0 ? (
+                {searchHistory.length > 0 && (
                   <button
                     type="button"
                     className={styles.mobileHistoryClear}
@@ -827,54 +715,8 @@ export function SearchControls({
                   >
                     履歴を消去
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={styles.mobileHistoryInfo}
-                    aria-label="検索履歴について"
-                    onClick={() =>
-                      onOpenFakeDoor?.('fake_door_account', '検索履歴の同期')
-                    }
-                  >
-                    i
-                  </button>
                 )}
               </div>
-
-              {searchHistory.length === 0 && (
-                <button
-                  type="button"
-                  className={styles.mobileLoginPrompt}
-                  onClick={() =>
-                    onOpenFakeDoor?.(
-                      'fake_door_account',
-                      'ログインしてスポットを保存',
-                    )
-                  }
-                >
-                  <span className={styles.mobileRowIcon} aria-hidden="true">
-                    <svg
-                      width="19"
-                      height="19"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.9"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <circle cx="12" cy="8.5" r="3.5" />
-                      <path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
-                    </svg>
-                  </span>
-                  <span className={styles.mobileRowText}>
-                    <strong>ログインしてスポットを保存</strong>
-                    <small>
-                      お気に入りや検索履歴をアカウントに保存（近日公開）
-                    </small>
-                  </span>
-                </button>
-              )}
 
               <ul className={styles.mobileResultList} aria-label="検索履歴">
                 {searchHistory.map((item) => (
