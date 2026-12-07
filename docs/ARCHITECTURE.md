@@ -1,5 +1,7 @@
 # LeSpot アーキテクチャ v3
 
+> 2026-12-07 注記：下の図と説明は、Vercel ＋ Upstash Redis・道路だけの地図の時期のものです。現行は Cloudflare Workers ＋ D1（[CLOUDFLARE.md](CLOUDFLARE.md)、[OPERATIONS.md](OPERATIONS.md)）、地図は自前スタイル（[DECISIONS.md](DECISIONS.md) の 2026-12-06）です。本文の書き直しは `TASKS.md` の I-23 の残りです。
+
 ## 構成
 
 ```mermaid

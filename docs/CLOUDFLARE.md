@@ -1,6 +1,6 @@
 # Cloudflare Workers ＋ D1（2026-12-05、M2）
 
-要件書v3 10章の決定に沿った公開先の構成です。2026-12-05に `https://lespot.zakkolab.com/` で公開しました。旧サイト（`lespot.ai.studio`、Vercel）は止めずに残しています。
+要件書v3 10章の決定に沿った公開先の構成です。2026-12-05に `https://lespot.zakkolab.com/` で公開しました。旧サイト（Google AI Studio の `lespot.ai.studio`、Vercel の `lespot-lac.vercel.app`）は 2026-12-07 時点で応答があります。止める時期はオーナーの判断待ちです（[OPERATIONS.md](OPERATIONS.md) の「旧サイト」）。
 
 ## 構成
 
@@ -49,10 +49,12 @@ npm run cf:dev                                      # ビルド → ローカル
 
 ### オーナーが行うこと（秘密の値は Git・チャットに書かない）
 
+2026-12-07 時点で `/api/auth-providers` は Google・LINE とも false で、ログインは未設定です（1〜3 のどこまで済んだかは、この応答からは分かりません）。4 は 2026-12-05 に済。
+
 1. **Google**：Google Cloud Console で OAuth クライアント（ウェブアプリケーション）を作る。承認済みのリダイレクトURIに `https://<公開ドメイン>/api/auth/callback/google` を入れる。
 2. **LINE**：LINE Developers で LINE Login チャネルを作る。コールバックURLに `https://<公開ドメイン>/api/auth/callback/line` を入れる。
 3. 次の値を `npx wrangler secret put <名前>` で登録する：`BETTER_AUTH_SECRET`（32文字以上のランダム文字列）、`BETTER_AUTH_URL`（`https://<公開ドメイン>`）、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`LINE_CHANNEL_ID`、`LINE_CHANNEL_SECRET`。
-4. `npx wrangler d1 migrations apply lespot --remote` で `0002_auth.sql` を本番D1に適用する。
+4. `npx wrangler d1 migrations apply lespot --remote` で `0002_auth.sql` を本番D1に適用する。【2026-12-05 済】
 
 ローカルでは `.dev.vars` に同じ名前で書けば動く（実際のログインには本物のクライアントIDと `http://localhost:8787/api/auth/callback/...` の登録が必要）。
 
@@ -76,7 +78,7 @@ npm run cf:dev                                      # ビルド → ローカル
 - 書き込みは同一オリジンからの送信だけを受け付け、ログインはCookieのキャッシュを使わずD1で確かめる（ログアウト済み・削除済みのアカウントを通さない）。
 - 件数や文字数の決まり（400文字、1時間5件、通報3人、お気に入り200件）は仮置き。変えるときは `worker/userContent.ts` の定数を直す。
 - 書き込みの繰り返しを止める回数制限がある（口コミの投稿は1時間に10回まで試せる、お気に入りの追加・削除は1時間に600件まで、通報は1時間に30回まで。超えると429）。`worker/limiter.ts` がインスタンス内のメモリで数え、D1は使わない。Workerは複数のインスタンスで動くことがあるので、厳密な上限ではない。
-- 本番D1には `npx wrangler d1 migrations apply lespot --remote` で `0004_user_content.sql` を適用する（オーナーが行う。`0002_auth.sql` が先に必要）。
+- 本番D1には `npx wrangler d1 migrations apply lespot --remote` で `0004_user_content.sql` を適用する（オーナーが行う。`0002_auth.sql` が先に必要）。【2026-12-05 適用済み】
 
 ## 利用者のスポット投稿（I-32）
 

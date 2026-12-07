@@ -11,12 +11,12 @@ AGENTS → AI_WORK_STATE → NEXT_WORK → TASKSと対象設計を読む。開�
 ## 実装・データ
 
 - React/Vite/TypeScript strict、MapLibre GL JS＋OpenFreeMapを使用。地図スタイルは自前の`public/map-style.json`（OpenFreeMap brightを`npm run map:style`で変換。地名・施設・建物・公園・水・陰影あり、駐車場とバス停なし。2026-12-06決定）。写真管理・解析SDKは追加しない。
-- 公開先・サーバーは Cloudflare Workers（画面配信とAPI）＋ D1、ログインは Better Auth 等で Google / LINE（2026-12-05決定）。移行完了までは現行の Vercel Functions ＋ Upstash Redis を維持し、移行時にスポットデータを D1 へ移す。
+- 公開先・サーバーは Cloudflare Workers（画面配信とAPI）＋ D1、ログインは Better Auth 等で Google / LINE（2026-12-05決定。同日 `https://lespot.zakkolab.com/` で公開済み。構成は`docs/CLOUDFLARE.md`、運用は`docs/OPERATIONS.md`）。スポットは空のD1への初期投入（`data/bootstrap-spots.json`。公開時は`data/spots/`と同じ25件）で入れた。旧構成（Vercel Functions ＋ Upstash Redis）のコード（`api/`・`server/`・`server.ts`・`vercel.json`）と文書（`docs/VERCEL_DEPLOYMENT.md`・`docs/DB_OPERATIONS.md`）は旧サイト用に残してあり、オーナーが旧サイトの停止を決めるまで消さない（消すときは共同開発ルールの`allow-removal`）。旧サイトを止める時期はオーナーの判断待ち。
 - 運用は無料枠の範囲に限る。有料プランへの変更や課金が発生する設定は別承認。
-- ログイン・口コミ・利用者投稿（投稿者を除く3アカウントの確認、または運営者の承認1件で公開）・広告は要件書v3で採用済み。混み具合機能は削除する。チャット機能は作らない（2026-12-05決定。画面のボタンと関連コードは削除済み）。
+- ログイン・口コミ・利用者投稿（投稿者を除く3アカウントの確認、または運営者の承認1件で公開）・広告は要件書v3で採用済み。混み具合機能は削除済み（I-24）で、作り直さない。チャット機能は作らない（2026-12-05決定。画面のボタンと関連コードは削除済み）。
 - CSS Modules、共通トークン、純粋検索関数、境界検証を維持する。重複・過剰な抽象化を避ける。
 - unknownや期限切れを無料・設備あり・利用可としない。区画の利用条件を施設全体から推測しない。
-- 本番データは出典・確認日・権利・場所・利用条件を確認する。fixtureはtestsだけ。Redisへの合成データ混入を拒否する。
+- 本番データは出典・確認日・権利・場所・利用条件を確認する。fixtureはtestsだけ。本番DB（D1。旧サイトではRedis）への合成データ混入を拒否する。
 - Googleの写真・口コミ・施設情報を無断取得しない。Maps URLsは外部リンクだけ。
 - GPSは許可時のメモリだけ。URL、ログ、ストレージ、外部経路のoriginへ書かない。
 - `npm run check` と本番ビルド対象のE2Eを実行。環境制約はBLOCKED/NOT_RUNとして記録し、成功と書かない。
@@ -41,6 +41,7 @@ AGENTS → AI_WORK_STATE → NEXT_WORK → TASKSと対象設計を読む。開�
 
 2026-10-24：ユーザーがVercelでの公開を指定（Vercel Hobby）。
 2026-12-05：広告掲載のため、Vercel Hobby（個人・非商用のみ）から Cloudflare の無料プランへ移行する方針に変更。公開意向を再質問しない。有料変更・不要な全Repositoryアクセスは追加しない。
+2026-12-05：Cloudflare Workers ＋ D1 で `https://lespot.zakkolab.com/` を公開（`docs/worklog/2026-12-05-zaki-cloudflare-launch.md`）。旧サイト（Vercel の `lespot-lac.vercel.app`、Google AI Studio の `lespot.ai.studio`）を止める時期はオーナーの判断待ち。
 
 検証済み範囲と未完了は`docs/worklog/`の作業記録と担当分のTASKS、NEXT_WORK、AI_WORK_STATEに残し、`/continue Shota-Zaki/lespot` で復元可能にする。
 
@@ -48,4 +49,4 @@ AGENTS → AI_WORK_STATE → NEXT_WORK → TASKSと対象設計を読む。開�
 
 ## UI設計の正本（2026-10-24更新）
 
-デザイン、レイアウト、インタラクションはリポジトリ直下の`design.md`を正本とする。地図は自前スタイル（bright ベース、駐車場・バス停なし。`docs/DECISIONS.md` 2026-12-06）。GPSは許可制・非永続化。施設の唯一の正本は現行DB（移行完了まではUpstash Redis、移行後はCloudflare D1）とし、更新時にDBを初期スナップショットで上書きしない。管理APIの認証・入力検証を維持する。
+デザイン、レイアウト、インタラクションはリポジトリ直下の`design.md`を正本とする。地図は自前スタイル（bright ベース、駐車場・バス停なし。`docs/DECISIONS.md` 2026-12-06）。GPSは許可制・非永続化。施設の唯一の正本は本番DB（Cloudflare D1。2026-12-05の公開より前はUpstash Redisで、いまは旧サイト用）とし、更新時にDBを初期スナップショットで上書きしない。管理APIの認証・入力検証を維持する。
