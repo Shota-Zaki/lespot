@@ -7,7 +7,6 @@ import {
   getKeyBadges,
   type SearchResult,
 } from '../../lib/search';
-import type { TelemetryEventId } from '../../lib/telemetry';
 import { isFresh } from '../../lib/validation';
 import { KeyBadges } from './KeyBadges';
 import { ReviewSection } from './ReviewSection';
@@ -25,8 +24,6 @@ export function SpotCard({
   mode = 'list',
   hasUserLocation = false,
   nearest = false,
-  onOpenFakeDoor,
-  onLineAction,
   signedIn = false,
   userName,
   onRequestLogin,
@@ -41,8 +38,6 @@ export function SpotCard({
   hasUserLocation?: boolean;
   /** 現在地から一番近い結果（現在地起点の並びの先頭）だけtrue */
   nearest?: boolean;
-  onOpenFakeDoor?: (eventId: TelemetryEventId, spotName: string) => void;
-  onLineAction?: () => void;
   /** 口コミを書けるか（ログイン中か） */
   signedIn?: boolean;
   /** ログイン中のアカウントの表示名（口コミの公開名の案内に使う） */
@@ -191,34 +186,9 @@ export function SpotCard({
             <SpotActions spot={spot} />
           </div>
 
-          {/* スポット詳細の評価（近日公開の仮ボタン）と口コミ */}
+          {/* スポット詳細の口コミ */}
           {isDetail && (
-            <div className={styles.fakeDoorSection}>
-              <div className={styles.fakeDoorCard}>
-                <div className={styles.fakeDoorHeader}>
-                  <div>
-                    <span className={styles.fakeDoorTitle}>
-                      みんなの滞在しやすさ評価
-                    </span>
-                    <div className={styles.starsRow} aria-hidden="true">
-                      <span className={styles.stars}>★★★★★</span>
-                      <span className={styles.starsSub}>
-                        5段階評価（準備中）
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.fakeDoorBtn}
-                    onClick={() =>
-                      onOpenFakeDoor?.('fake_door_rating', spot.name)
-                    }
-                  >
-                    評価する
-                  </button>
-                </div>
-              </div>
-
+            <div className={styles.reviewBlock}>
               <ReviewSection
                 key={spot.id}
                 spotId={spot.id}
@@ -242,19 +212,6 @@ export function SpotCard({
               座標：{spot.lat}, {spot.lon}
             </p>
           </details>
-
-          {isDetail && onLineAction && (
-            <div className={styles.lineInlineBanner}>
-              <button
-                type="button"
-                className={styles.lineInlineBtn}
-                onClick={onLineAction}
-              >
-                <span>次回もすぐ開くなら</span>
-                <strong>→ LINEで常備</strong>
-              </button>
-            </div>
-          )}
         </div>
       </div>
     </article>

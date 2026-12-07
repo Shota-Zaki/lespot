@@ -11,7 +11,7 @@ Design authority: [design.md](design.md).
 - 公開サイトは Cloudflare Workers ＋ D1 の https://lespot.zakkolab.com/ （2026-12-05 公開）。構成は [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)、運用は [docs/OPERATIONS.md](docs/OPERATIONS.md)。
 - `/api/spots` は25件（`data/spots/` と一致。確認期限は全件 2027-01-04）。認証なしの `/api/admin/spots` は401。
 - ログインは Google・LINE とも未設定（`/api/auth-providers` はどちらも false）。
-- PR #25（I-22）まで main へマージし、本番へ反映済み（2026-12-07）。
+- PR #27（画面の文言の事実合わせ）まで main へマージし、本番へ反映済み（2026-12-07）。
 
 終わったもの（中身は `TASKS.md` の各節）：
 
@@ -22,11 +22,12 @@ Design authority: [design.md](design.md).
 次の作業の候補（ざき。オーナーの判断なしで進められるもの。**候補であり、台帳 `TASKS.md` に無いものを含む。タスク番号は振っていない**）：
 
 1. I-23 の2本目：設計の文書（`docs/ARCHITECTURE.md`・`docs/API.md`・`docs/DATA_MODEL.md`・`docs/DETAILED_DESIGN.md` の本文、`design.md`・`docs/TEST_PLAN.md` ほかの旧構成の記述、`docs/DECISIONS.md` への 2026-12-05 の決定の追記）。
-2. 公開前の画面の文言を要件書v3に合わせる（情報パネル、`index.html` の説明）。→ 実施済み（2026-12-07。情報パネル・`index.html` の説明・検索・詳細・現在地の知らせの24か所と、詳細の見出し「確認済み設備：」→「設備（出典の記載）：」。検索条件の選択中のボタンの配色（コントラスト不足）も直した。`docs/worklog/2026-12-07-zaki-ui-copy-facts.md`）。検索画面などの仮ボタンの文（事実と違うもの10か所）は、残すか消すかがオーナー待ちのため直していない。
+2. 公開前の画面の文言を要件書v3に合わせる（情報パネル、`index.html` の説明）。→ 実施済み（2026-12-07。情報パネル・`index.html` の説明・検索・詳細・現在地の知らせの24か所と、詳細の見出し「確認済み設備：」→「設備（出典の記載）：」。検索条件の選択中のボタンの配色（コントラスト不足）も直した。`docs/worklog/2026-12-07-zaki-ui-copy-facts.md`）。検索画面などの仮ボタン（近日公開の案内・LINE の案内・押した回数の計測を含む）は、オーナーの決定で 2026-12-07 に削除（`docs/worklog/2026-12-07-zaki-remove-fake-doors.md`）。
 3. CI で E2E を動かす（I-35 の残り）。
 4. スマートフォンでの重なりの残り（`docs/worklog/2026-12-06-zaki-pin-label-overlap.md`）。
 5. 現在地の更新で遠くのスポットの詳細が消える件（`TASKS.md` I-22 の「残り」）。検索候補・保存済み・共有URLからスポットを開くと、起点はそのスポットへ移るのに一覧の見出しが「栄から近い順」のままになる件も、同じ状態（`area`・`origin`）の話なので一緒に扱う。
 6. （候補）「？」と表示されたスポットが「充電」「屋内」の条件で結果に出る場合がある件（絞り込みとバッジの判定をそろえる。`src/lib/search.ts`。公開中の25件では起きていない。`docs/worklog/2026-12-07-zaki-ui-copy-facts.md`）。
+7. （候補）管理画面の入力欄の名前「確認済み設備テキスト」を、利用者向けの表示（設備（出典の記載））に合わせる（`src/admin/Admin.tsx`）。
 
 オーナー待ち：
 
@@ -34,10 +35,10 @@ Design authority: [design.md](design.md).
 - I-26 の後：旧構成のファイル（`api/`・`server/`・`server.ts`・`vercel.json`・`.vercelignore`・`docs/VERCEL_DEPLOYMENT.md`・`docs/DB_OPERATIONS.md`）を消すか。消すなら `npm run dev` と `tests/database.test.ts` も変わり、`allow-removal` が要る。
 - I-28：Google の OAuth クライアント、LINE Login チャネル、シークレットの登録。
 - I-21：無料枠の5割・8割の目安の確定、ダッシュボードの使用量確認、`wrangler d1 export`。
-- I-29：規約・ポリシーの文面の確認、運営窓口の記載。
+- I-29：規約・ポリシーの文面の確認、運営窓口の記載。（ポリシー4章の「準備中の機能を押した回数」は、オーナーの承認で 2026-12-07 に外し、以前の版の記録が端末に残る場合の消し方を足した。）
 - I-31・I-32：口コミ・投稿の仮の件数、公開済みスポットの修正を3人確認で反映する件。
 - I-34：AdSense の申請。
-- 番号なし：Cloudflare Web Analytics を使うか、検索画面の仮ボタンを残すか、`task-progress.html` が読む節（下の `## Current handoff`）を今の節に変えるか。
+- 番号なし：Cloudflare Web Analytics を使うか、`task-progress.html` が読む節（下の `## Current handoff`）を今の節に変えるか。
 
 公開前に必ず行うもの：I-11 実機QA（NOT_RUN）。
 

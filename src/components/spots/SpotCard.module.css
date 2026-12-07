@@ -314,90 +314,13 @@
   color: #08796f;
 }
 
-.fakeDoorSection {
+.reviewBlock {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin: 14px 0 10px;
   padding-top: 12px;
   border-top: 1px solid #edf1f0;
-}
-
-.fakeDoorCard {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #f8fbfa;
-  border: 1px solid #dfeae8;
-}
-
-.fakeDoorHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.fakeDoorTitle {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 750;
-  color: #20282b;
-}
-
-.starsRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 2px;
-}
-
-.stars {
-  color: #d99b26;
-  font-size: 0.82rem;
-  letter-spacing: 0.05em;
-}
-
-.starsSub,
-.fakeDoorSub {
-  margin: 2px 0 0;
-  font-size: 0.71rem;
-  color: #627074;
-}
-
-.fakeDoorBtnGroup {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.fakeDoorBtn,
-.fakeDoorBtnSecondary {
-  min-height: 33px;
-  padding: 5px 11px;
-  border-radius: 9px;
-  font-size: 0.73rem;
-  font-weight: 700;
-}
-
-.fakeDoorBtn {
-  border: 1px solid #08796f;
-  background: #e5f3f1;
-  color: #08796f;
-}
-
-.fakeDoorBtn:hover {
-  background: #d2ebe7;
-}
-
-.fakeDoorBtnSecondary {
-  border: 1px solid #cfdcd9;
-  background: #ffffff;
-  color: #39484c;
-}
-
-.fakeDoorBtnSecondary:hover {
-  background: #f1f6f5;
 }
 
 .source {
@@ -419,36 +342,6 @@
 
 .source p {
   margin: 6px 0;
-}
-
-.lineInlineBanner {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed #d5e4e1;
-}
-
-.lineInlineBtn {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 6px 10px;
-  border-radius: 9px;
-  border: 1px solid #cde2de;
-  background: #f3faf8;
-  color: #243835;
-  font-size: 0.74rem;
-}
-
-.lineInlineBtn strong {
-  color: #08796f;
-  font-weight: 800;
-}
-
-.lineInlineBtn:hover {
-  background: #e5f4f1;
 }
 
 @media (max-width: 799px) {
