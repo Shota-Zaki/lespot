@@ -561,7 +561,7 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: #e5f3f1;
   color: #08796f;
   font-size: 0.71rem;
@@ -623,7 +623,7 @@
 }
 
 .chips button[aria-pressed='true'] {
-  background: #dcefeb;
+  background: var(--accent-soft);
   border-color: #08796f;
   color: #08796f;
 }
@@ -647,7 +647,7 @@
 }
 
 .seatingRow button[aria-pressed='true'] {
-  background: #dcefeb;
+  background: var(--accent-soft);
   border-color: #08796f;
   color: #08796f;
 }

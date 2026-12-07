@@ -1126,9 +1126,9 @@ export default function App() {
           <header className={styles.panelHeader}>
             <div>
               <h2 id="info-title" tabIndex={-1}>
-                使い方・再訪ガイド
+                使い方・情報
               </h2>
-              <p>栄・久屋大通・矢場町の無料休憩スポット検索</p>
+              <p>名古屋の休憩できる場所を、地図と一覧で探せます</p>
             </div>
             <button
               className={styles.closeButton}
@@ -1146,33 +1146,33 @@ export default function App() {
               aria-labelledby="guide-steps-title"
             >
               <h3 id="guide-steps-title" className={styles.infoSectionTitle}>
-                迷わず休める3ステップ
+                使い方（3ステップ）
               </h3>
               <ol className={styles.stepList}>
                 <li>
                   <span className={styles.stepNum}>1</span>
                   <div>
-                    <strong>「屋内・トイレ・充電」で絞る</strong>
+                    <strong>条件で絞る</strong>
                     <p>
-                      検索バー下のワンタップチップやこだわり条件から、今の気分に合う無料スポットを絞り込みます。
+                      検索欄の近くのボタン（無料・屋内・トイレ・充電など）や、検索条件（カテゴリ、屋根、電源、座れる人数など）で絞り込めます。
                     </p>
                   </div>
                 </li>
                 <li>
                   <span className={styles.stepNum}>2</span>
                   <div>
-                    <strong>場所と目印の写真・席数を見る</strong>
+                    <strong>ピンを押して詳細を見る</strong>
                     <p>
-                      ピンをタップして、パッと見の席数感（少なめ／普通／多め）や出口・店舗目印を確認します。
+                      屋根、座れる人数の目安（1〜2人／3〜5人／6〜10人／10人以上）、電源、料金を確認できます。この4つは、分かっていないとき「？」と表示します。
                     </p>
                   </div>
                 </li>
                 <li>
                   <span className={styles.stepNum}>3</span>
                   <div>
-                    <strong>Googleマップで迷わず到着</strong>
+                    <strong>Googleマップで道順を見る</strong>
                     <p>
-                      「Googleマップで徒歩ルート」を押すと、現在地から目的地まで迷わずナビを開始できます。
+                      「Googleマップで徒歩ルート」を押すと、Googleマップが開き、そのスポットまでの徒歩の道順を調べられます。LeSpotからGoogleマップへ現在地は送りません。
                     </p>
                   </div>
                 </li>
@@ -1231,10 +1231,10 @@ export default function App() {
                 このアプリについて
               </h3>
               <p>
-                距離は直線距離、ピンは施設の代表位置です。入口・休憩席・空席・営業状況を保証しません。出典・確認日は各スポットの詳細で確認できます。
+                距離は直線距離です。ピンは施設の代表位置、または個別のベンチの記録上の位置です。利用者の投稿のピンは、投稿した人が選んだ位置です。入口・休憩席・空席・営業状況を保証しません。出典・確認日は各スポットの詳細で確認できます。
               </p>
               <p>
-                現在地は許可した場合だけ取得し、保存しません。地図表示ではOpenFreeMapにIPアドレスと表示範囲が伝わります。現在地座標は送信しません。
+                現在地は許可した場合だけ取得し、保存しません。現在地の座標を自動で送信することはありません。地図を表示すると、表示している範囲（現在地を表示しているときは、その周辺）とIPアドレスがOpenFreeMapに伝わります。スポットを投稿するときは、地図の中心の位置が送られます。現在地を地図の中心に表示したまま投稿すると、その位置が投稿の場所として保存され、公開されます。
               </p>
 
               <details className={styles.telemetryDetails}>

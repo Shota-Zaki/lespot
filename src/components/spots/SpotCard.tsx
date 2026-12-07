@@ -136,8 +136,7 @@ export function SpotCard({
                   📍 行き方・目印
                 </strong>
                 <p className={styles.accessBoxText}>
-                  {spot.accessNote ??
-                    `${spot.address}（詳細な出口・目印メモは現地確認後に反映予定）`}
+                  {spot.accessNote ?? `${spot.address}（行き方・目印は未確認）`}
                 </p>
               </div>
 
@@ -150,7 +149,7 @@ export function SpotCard({
                     </span>
                   )}
                   <span className={styles.seatDetailText}>
-                    {spot.seatDetail ?? '詳細席数：現地確認中'}
+                    {spot.seatDetail ?? '席の数：未確認'}
                   </span>
                 </div>
                 <KeyBadges badges={keyBadges} />
@@ -170,7 +169,7 @@ export function SpotCard({
           <p className={styles.conditions}>{spot.conditions}</p>
           {spot.facilities.length > 0 && (
             <p className={styles.facilities}>
-              確認済み設備：{spot.facilities.join('・')}
+              設備（出典の記載）：{spot.facilities.join('・')}
             </p>
           )}
           {!fresh && (

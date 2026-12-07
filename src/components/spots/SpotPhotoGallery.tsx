@@ -23,16 +23,15 @@ const PLACEHOLDER_SLIDES: ReadonlyArray<PlaceholderSlide> = [
     kind: 'placeholder',
     id: 'placeholder-spot',
     role: 'spot',
-    title: '場所の写真（現地撮影後に反映）',
-    description: 'ベンチや休憩スペースの雰囲気がひと目でわかる写真を掲載予定',
+    title: '場所の写真はまだありません',
+    description: 'このスポットの写真は登録されていません',
   },
   {
     kind: 'placeholder',
     id: 'placeholder-landmark',
     role: 'landmark',
-    title: '目印の写真（出口・店舗目印を反映）',
-    description:
-      '栄に詳しくなくても迷わない最寄り出口・周辺目印の写真を掲載予定',
+    title: '目印の写真はまだありません',
+    description: '最寄りの出口や目印の写真は登録されていません',
   },
 ];
 

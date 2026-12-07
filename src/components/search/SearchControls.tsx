@@ -502,9 +502,7 @@ export function SearchControls({
                   searchPanelActive && !open && suggestions.length > 0
                 }
                 placeholder={
-                  searchPanelActive
-                    ? 'ここで検索'
-                    : '今すぐ無料で休める場所を探そう'
+                  searchPanelActive ? 'ここで検索' : '休める場所を探す'
                 }
                 value={filters.query}
                 onChange={(event) => {
@@ -955,7 +953,7 @@ export function SearchControls({
         >
           <div className={styles.protoHeader}>
             <span className={styles.protoBadge}>
-              掲載スポットはすべて無料対象（プロトタイプ版）
+              屋根・座れる人数・電源・料金が分かっていないスポットは「？」と表示します
             </span>
           </div>
 
