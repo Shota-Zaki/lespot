@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isFresh, parseDataset } from '../src/lib/validation';
 import { areas, defaultFilters } from '../src/lib/config';
-import { searchSpots } from '../src/lib/search';
+import { getKeyBadges, searchSpots, type Filters } from '../src/lib/search';
 
 const data = parseDataset(
   JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')),
@@ -64,5 +64,33 @@ describe('published dataset', () => {
       '2026-12-05',
     );
     expect(chairSpots.map(({ spot }) => spot.id)).toEqual(['noritake-garden']);
+  });
+
+  it('shows roof and power as unknown for every published spot and matches none of them in those filters', () => {
+    for (const spot of data.spots) {
+      const labels = getKeyBadges(spot).map((badge) => badge.label);
+      expect(labels).toContain('屋根？');
+      expect(labels).toContain('電源？');
+    }
+    const count = (filters: Partial<Filters>): number =>
+      searchSpots(
+        data.spots,
+        areas[0],
+        { ...defaultFilters, radius: 250000, ...filters },
+        '2026-12-05',
+      ).length;
+    expect(count({})).toBe(data.spots.length);
+    expect(count({ indoor: true })).toBe(0);
+    expect(count({ power: true })).toBe(0);
+    for (const level of ['indoor', 'roofed', 'outdoor'] as const)
+      expect(count({ roofLevels: [level] })).toBe(0);
+    for (const level of [
+      'outlet',
+      'usb',
+      'both',
+      'paid_nearby',
+      'none',
+    ] as const)
+      expect(count({ powerLevels: [level] })).toBe(0);
   });
 });

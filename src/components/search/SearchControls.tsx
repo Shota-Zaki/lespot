@@ -261,6 +261,7 @@ export function SearchControls({
   onResetFilters,
   resultCount,
   geo,
+  onLocate,
   onShowResults,
   spots,
   onChooseSuggestion,
@@ -272,6 +273,8 @@ export function SearchControls({
   onResetFilters: () => void;
   resultCount: number;
   geo: ReturnType<typeof useGeolocation>;
+  /** 「現在地から探す」。現在地を起点にする操作は App がまとめて扱う（右下の現在地ボタンと同じ） */
+  onLocate: () => void;
   onShowResults: () => void;
   spots: Spot[];
   onChooseSuggestion: (spot: Spot) => void;
@@ -805,6 +808,9 @@ export function SearchControls({
               <select value={area} onChange={(e) => chooseArea(e.target.value)}>
                 {area === 'map' && <option value="map">地図の表示範囲</option>}
                 {area === 'current' && <option value="current">現在地</option>}
+                {area === 'spot' && (
+                  <option value="spot">選んだスポット</option>
+                )}
                 {areas.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -815,7 +821,7 @@ export function SearchControls({
             <button
               type="button"
               className={styles.locate}
-              onClick={() => geo.locate()}
+              onClick={onLocate}
               disabled={geo.pending}
             >
               {geo.pending ? '取得中…' : '現在地から探す'}

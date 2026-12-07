@@ -66,7 +66,10 @@ type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
 
 export default function App() {
   const data = useSpots();
+  /** 起点の種類：地域のID（sakae など）／'current'（現在地）／'map'（表示範囲）／'spot'（スポット） */
   const [area, setArea] = useState('sakae');
+  /** 起点の種類が 'spot' のときの、起点にしたスポットのID（見出しに名前を出す）。メモリだけに持つ */
+  const [originSpotId, setOriginSpotId] = useState<string | null>(null);
   const [origin, setOrigin] = useState<Coordinates>(areas[0]);
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [selected, setSelected] = useState<string | null>(null);
@@ -120,20 +123,26 @@ export default function App() {
   const [pendingLink, setPendingLink] = useState<SpotLink | null>(() =>
     readSpotParam(window.location.search),
   );
-  /** 共有URLから開いたスポット。その詳細を出している間は、現在地の取得で起点・カメラ・選択を変えない */
-  const [linkedId, setLinkedId] = useState<string | null>(null);
-  const linkedOpen =
-    linkedId !== null && selected === linkedId && panel === 'place';
-  // ほかのスポットを開く・閉じるなどで共有URLの詳細でなくなったら、ふつうの動きへ戻す
-  if (linkedId !== null && !linkedOpen) setLinkedId(null);
   /**
-   * 現在地のコールバックが読む、いまの linkedOpen。画面の更新と同時に書く（useLayoutEffect）。
+   * 起点として開いたスポット（共有URL・検索候補・保存済み）。
+   * その詳細を出している間は、現在地の取得で起点・カメラ・選択を変えない
+   */
+  const [anchoredId, setAnchoredId] = useState<string | null>(null);
+  const anchoredOpen =
+    anchoredId !== null && selected === anchoredId && panel === 'place';
+  // ほかのスポットを開く・閉じるなどで、起点として開いた詳細でなくなったら、ふつうの動きへ戻す
+  if (anchoredId !== null && !anchoredOpen) setAnchoredId(null);
+  /**
+   * 現在地のコールバックが読む、いまの anchoredOpen と起点の種類。画面の更新と同時に書く（useLayoutEffect）。
    * コールバックに閉じ込めた値だと、詳細を開いた直後に届いた現在地が古い値を見て詳細を閉じてしまう。
    */
-  const linkedOpenRef = useRef(false);
+  const anchoredOpenRef = useRef(false);
+  const areaRef = useRef(area);
   useLayoutEffect(() => {
-    linkedOpenRef.current = linkedOpen;
+    anchoredOpenRef.current = anchoredOpen;
+    areaRef.current = area;
   });
+  const today = new Date().toISOString().slice(0, 10);
 
   /**
    * 共有URLの spot を処理する。スポットがあれば詳細（peek）を開いて地図をそこへ動かす。
@@ -142,27 +151,47 @@ export default function App() {
    */
   function applySpotLink(link: SpotLink, spots: Spot[]): void {
     if (link.kind === 'none') return;
-    const spot =
-      link.kind === 'spot'
-        ? spots.find((item) => item.id === link.id)
-        : undefined;
+    const spot = findLinkedSpot(link, spots);
     if (!spot) {
       setToastMessage('共有されたスポットが見つかりませんでした');
       return;
     }
     setOrigin({ lat: spot.lat, lon: spot.lon });
+    setArea('spot');
+    setOriginSpotId(spot.id);
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
     setSelected(spot.id);
     setExpanded(false);
     setPanel('place');
-    setLinkedId(spot.id);
+    setAnchoredId(spot.id);
+  }
+  function findLinkedSpot(link: SpotLink, spots: Spot[]): Spot | undefined {
+    return link.kind === 'spot'
+      ? spots.find((item) => item.id === link.id)
+      : undefined;
+  }
+  /** 起点をそのスポットへ移したとき、いまの絞り込みで結果に入るか（入らなければ詳細を描けない） */
+  function drawableAsOrigin(spot: Spot): boolean {
+    return searchSpots(data.spots, spot, filters, today).some(
+      (result) => result.spot.id === spot.id,
+    );
   }
   // 読み込みが終わったら、起動時のURLを1回だけ処理する（読み込み中・失敗の間は何もしない）
   if (pendingLink !== null && data.status === 'ready') {
     setPendingLink(null);
-    applySpotLink(pendingLink, data.spots);
+    const linked = findLinkedSpot(pendingLink, data.spots);
+    if (linked && !drawableAsOrigin(linked)) {
+      // 読み込みを待つ間に変えた絞り込みに合わない。絞り込み・選択・起点・カメラは変えず、
+      // 詳細を開かずに一覧を出して知らせる（開くと、何も描かれない画面になる）
+      setToastMessage(
+        '共有されたスポットは、いまの検索条件に合わないため表示していません',
+      );
+      openResults();
+    } else {
+      applySpotLink(pendingLink, data.spots);
+    }
   }
   const linkSettled = pendingLink === null && data.status === 'ready';
 
@@ -204,9 +233,13 @@ export default function App() {
 
   const geo = useGeolocation((point, meta) => {
     setUserLocation(point);
-    // 共有URLで開いた詳細を出している間は、現在地の印と徒歩の目安だけを更新する。
+    // 起点として開いたスポット（共有URL・検索候補・保存済み）の詳細を出している間は、
+    // 現在地の印と徒歩の目安だけを更新する。
     // 起点を現在地へ移すと、3kmより離れた利用者ではそのスポットが結果から外れて詳細が消える。
-    if (linkedOpenRef.current) return;
+    if (anchoredOpenRef.current) return;
+    // 継続更新は、起点の種類が「現在地」のときだけ起点を動かす
+    // （利用者が選んだ地域・表示範囲・スポットの起点を、勝手に現在地へ変えない）
+    if (!meta.shouldFocusCamera && areaRef.current !== 'current') return;
     setOrigin({ lat: point.lat, lon: point.lon });
     setArea('current');
     if (meta.shouldFocusCamera) {
@@ -227,7 +260,6 @@ export default function App() {
     origin.lon === userLocation.lon,
   );
   const activeToast = toastMessage ?? geo.toastMessage;
-  const today = new Date().toISOString().slice(0, 10);
   const results = useMemo(() => {
     const found = searchSpots(
       data.spots,
@@ -263,7 +295,10 @@ export default function App() {
       ? '現在地'
       : area === 'map'
         ? '表示範囲'
-        : (areas.find((item) => item.id === area)?.name ?? '栄');
+        : area === 'spot'
+          ? (data.spots.find((item) => item.id === originSpotId)?.name ??
+            '選んだスポット')
+          : (areas.find((item) => item.id === area)?.name ?? '栄');
   const filtered =
     filters.query !== defaultFilters.query ||
     filters.category !== defaultFilters.category ||
@@ -343,16 +378,9 @@ export default function App() {
       // ページ内リンク（「地図へスキップ」）を押しても popstate が届く。URLの spot が
       // いま描いているスポットと同じなら何もしない（展開・起点・現在地の追従を変えない）
       if (link.kind === 'spot' && link.id === shownSpotId) return;
-      const spot =
-        link.kind === 'spot'
-          ? data.spots.find((item) => item.id === link.id)
-          : undefined;
+      const spot = findLinkedSpot(link, data.spots);
       // 起点をそのスポットへ移しても、いまの絞り込みで結果に入らなければ詳細を描けない
-      const drawable =
-        spot !== undefined &&
-        searchSpots(data.spots, spot, filters, today).some(
-          (result) => result.spot.id === spot.id,
-        );
+      const drawable = spot !== undefined && drawableAsOrigin(spot);
       if (!drawable && panel === 'place') closePanel();
       // 描けないスポットは開かない（選択と共有URLの印だけが残り、現在地で起点が動かなくなるため）。
       // 絞り込みは変えない。詳細を出していなければ画面が変わらず「URLへの反映」が走らないので、
@@ -459,12 +487,15 @@ export default function App() {
       radius: Math.max(filters.radius, 10000),
     });
     setOrigin({ lat: spot.lat, lon: spot.lon });
+    setArea('spot');
+    setOriginSpotId(spot.id);
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
     setSelected(spot.id);
     setExpanded(false);
     setPanel('place');
+    setAnchoredId(spot.id);
   }
   function searchHere(): void {
     if (!pendingViewport) return;
@@ -636,8 +667,9 @@ export default function App() {
     }
   }
   function handleLocateReturn(): void {
-    // 現在地ボタンは利用者が現在地へ戻る操作なので、共有URLの詳細を出していても現在地を優先する
-    setLinkedId(null);
+    // 右下の現在地ボタンと検索条件の「現在地から探す」は、利用者が現在地へ戻る操作なので、
+    // 起点として開いたスポットの詳細を出していても現在地を優先する
+    setAnchoredId(null);
     if (userLocation) {
       setOrigin({ lat: userLocation.lat, lon: userLocation.lon });
       setCameraKey((n) => n + 1);
@@ -728,6 +760,7 @@ export default function App() {
           onResetFilters={() => updateFilters({ ...defaultFilters })}
           resultCount={results.length}
           geo={geo}
+          onLocate={handleLocateReturn}
           onShowResults={openResults}
           spots={data.spots}
           onChooseSuggestion={chooseSuggestion}
