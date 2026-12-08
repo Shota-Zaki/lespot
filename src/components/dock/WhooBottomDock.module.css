@@ -215,6 +215,28 @@
     bottom: max(12px, env(safe-area-inset-bottom));
   }
 
+  /* 詳細のシート（小さい表示）の上端のすぐ上へ持ち上げる。高さは App が測って渡す。
+     右端のズームのつまみの押せる帯（右端から 48px）を避けて、左へ寄せる */
+  .locateDock.locateLifted {
+    right: 56px;
+    bottom: var(--locate-lift);
+  }
+
+  /* 持ち上げている間、現在地の知らせは画面に描かない（読み上げ用には残す） */
+  .locateLifted .geoMessage {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    max-width: none;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
   .locateButton {
     width: 68px;
     height: 68px;

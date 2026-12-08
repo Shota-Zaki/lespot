@@ -62,6 +62,14 @@ const NEAR_CURRENT_LOCATION_METERS = 30;
  * この距離以内なら、その中心では投稿させない（ほかの人の投稿の場所で送らないため）
  */
 const NEAR_PREVIEWED_METERS = 10;
+/** 持ち上げた現在地ボタンの下端と、詳細のシートの上端のあいだ（px） */
+const LOCATE_LIFT_GAP = 12;
+/** 持ち上げた現在地ボタンの上端と、右上の列のいちばん下のボタンのあいだに要る最小の間（px） */
+const LOCATE_LIFT_CLEARANCE = 8;
+/** 名前で選んだスポットが絞り込みに合わず、絞り込みを外して開いたときの知らせ */
+const UNFILTERED_NOTICE = '絞り込みを外して表示しました';
+/** 上の知らせを出しておく長さ（現在地の知らせと同じ） */
+const UNFILTERED_NOTICE_MS = 4000;
 type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
 
 export default function App() {
@@ -431,8 +439,79 @@ export default function App() {
         ?.focus({ preventScroll: true });
   }, [renderedPanel, panel]);
 
+  /**
+   * スマホ幅で、詳細のシート（小さい表示）の上へ現在地ボタンを持ち上げる高さ（画面の下端からの px）。
+   * 持ち上げないときは null。シートの高さは中身で変わるので、描いているシートを測る。
+   * メモリだけに持つ。幅の判定と位置は CSS（799px 以下）が行うので、PC では使われない。
+   */
+  const [locateLift, setLocateLift] = useState<number | null>(null);
+  // 持ち上げるのは、スポットの詳細（「詳細を見る」で開いていない間）と、利用者の投稿の詳細だけ
+  const liftable =
+    (renderedPanel === 'place' && !expanded) || renderedPanel === 'submission';
+  useLayoutEffect(() => {
+    const sheet = panelRef.current;
+    // シートの高さを測れない環境（ResizeObserver が無い）では、今までどおりの位置のまま
+    if (!liftable || !sheet || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void => {
+      const frame = sheet.offsetParent;
+      const list = listButtonRef.current;
+      const button = document.querySelector<HTMLElement>(
+        '[data-locate-button]',
+      );
+      if (!(frame instanceof HTMLElement) || !list || !button) {
+        setLocateLift(null);
+        return;
+      }
+      const lift = sheet.offsetHeight + LOCATE_LIFT_GAP;
+      const liftedTop = frame.clientHeight - lift - button.offsetHeight;
+      const listBottom =
+        list.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
+      // 右上の列（スポット一覧のボタン）に近づきすぎる高さなら、持ち上げない
+      setLocateLift(
+        liftedTop >= listBottom + LOCATE_LIFT_CLEARANCE ? lift : null,
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(sheet);
+    // シートが出た最初の描画から、ボタンを上に出す（ResizeObserver の最初の知らせを待たない）
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      setLocateLift(null);
+    };
+  }, [liftable, renderedPanel]);
+
   function showToast(msg: string): void {
     setToastMessage(msg);
+  }
+
+  /** 「絞り込みを外して表示しました」を消すタイマー。メモリだけに持つ */
+  const unfilteredTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (unfilteredTimer.current !== null)
+        window.clearTimeout(unfilteredTimer.current);
+    },
+    [],
+  );
+  /** 「絞り込みを外して表示しました」が出ていれば消す。別の知らせは消さない */
+  function clearUnfilteredNotice(): void {
+    setToastMessage((current) =>
+      current === UNFILTERED_NOTICE ? null : current,
+    );
+  }
+  /** 「絞り込みを外して表示しました」を出し、4秒で消す（検索欄の上に重なるため、残さない） */
+  function showUnfilteredNotice(): void {
+    if (unfilteredTimer.current !== null)
+      window.clearTimeout(unfilteredTimer.current);
+    setToastMessage(UNFILTERED_NOTICE);
+    unfilteredTimer.current = window.setTimeout(() => {
+      unfilteredTimer.current = null;
+      // 別の知らせに置き換わっていたら、それは消さない
+      clearUnfilteredNotice();
+    }, UNFILTERED_NOTICE_MS);
   }
 
   function dismissActiveToast(): void {
@@ -454,6 +533,8 @@ export default function App() {
     setPanel('results');
   }
   function updateFilters(next: Filters): void {
+    // 絞り込みが変わったら、「外しました」の知らせは古い情報になる
+    clearUnfilteredNotice();
     setFilters(next);
     setMapBounds(null);
     setPendingViewport(null);
@@ -480,12 +561,28 @@ export default function App() {
     setPanel('results');
     setExpanded(false);
   }
+  /**
+   * 名前で選んだスポット（検索候補・Enter・検索履歴・保存済み）を、起点にして必ず開く。
+   * いまの絞り込みに合わないときだけ、検索語と半径以外の絞り込みを既定へ戻して知らせる
+   * （残すと、詳細も一覧も出ない画面になる）。共有URL・戻る進むは、絞り込みを残す別の決まり。
+   */
   function chooseSuggestion(spot: Spot): void {
-    setFilters({
+    const kept: Filters = {
       ...filters,
       query: spot.name,
       radius: Math.max(filters.radius, 10000),
-    });
+    };
+    const matches = searchSpots(data.spots, spot, kept, today).some(
+      (result) => result.spot.id === spot.id,
+    );
+    if (matches) {
+      // 前に選んだスポットのときの知らせが残っていれば消す（今回は絞り込みを外していない）
+      clearUnfilteredNotice();
+      setFilters(kept);
+    } else {
+      setFilters({ ...defaultFilters, query: kept.query, radius: kept.radius });
+      showUnfilteredNotice();
+    }
     setOrigin({ lat: spot.lat, lon: spot.lon });
     setArea('spot');
     setOriginSpotId(spot.id);
@@ -855,6 +952,7 @@ export default function App() {
         geoPending={geo.pending}
         geoActive={hasUserLocation}
         geoMessage={activeToast ? null : geo.message}
+        locateLift={liftable ? locateLift : null}
       />
 
       {activePanel === 'results' && (
@@ -888,6 +986,7 @@ export default function App() {
             <div className={styles.resetBar}>
               <button
                 onClick={() => {
+                  clearUnfilteredNotice();
                   setFilters({ ...defaultFilters });
                   setSelected(null);
                 }}
@@ -927,7 +1026,12 @@ export default function App() {
                 >
                   <p>地域や検索条件を変更してみてください。</p>
                   {filtered && (
-                    <button onClick={() => setFilters({ ...defaultFilters })}>
+                    <button
+                      onClick={() => {
+                        clearUnfilteredNotice();
+                        setFilters({ ...defaultFilters });
+                      }}
+                    >
                       条件をクリア
                     </button>
                   )}
