@@ -60,10 +60,12 @@ type AmenityKey = keyof typeof AMENITY_PATTERNS | 'indoor' | 'power';
 /**
  * 設備の文（屋根・電源）の読み方。
  * 設備の文1件は、区切りで分けた節のすべてが下の「決まった形」（ROOF_FORMS・POWER_FORMS）に
- * 全体一致するときだけ根拠にする。屋根（電源）の語を含むのに、形に合わない節が1つでも混ざる文は
- * unclear（決められない）で、そのスポットの屋根（電源）は「？」になる。
- * 1つの文の中では、一覧に無い書き方は「あり」にも「なし」にもならない。
- * 別の文に分けて書いた打ち消し・状態（['電源あり', '故障中']）だけは、下の REMARK の一覧で拾う（一覧に無い書き方は拾えない）。
+ * 全体一致するときだけ根拠にする。1つの文の中では、一覧に無い書き方は「あり」にも「なし」にもならない。
+ * どの文も、次の3つのどれかでなければならない：屋根の決まった形の文、電源の決まった形の文、
+ * 中立の文（屋根・電源の語を含まない、設備の項目だけの文。NEUTRAL_FORMS。「ベンチ3台」「トイレあり」「背もたれなし」）。
+ * どれでもない文（「故障中」「屋内は有料」「館内工事中」「電源あり ※故障中」、料金・時間・場所のメモ）は、
+ * どの設備への注記か分からないので、1つでもあればそのスポットの屋根・電源の両方を unclear（決められない）にし、「？」と出す。
+ * 許すものを決めておく方式なので、知らない書き方は「あり」「なし」ではなく「？」になる。
  */
 type Form<R extends string> = readonly [form: RegExp, reading: R];
 
@@ -108,7 +110,7 @@ type RoofReading = 'roofed' | 'indoor' | 'noRoof' | 'notIndoor';
 
 /** 屋根の語。「屋外」だけの節は「屋内ではない」と読む（屋根なしとは言っていない）。「地下」だけは語にしない */
 const ROOF_TERMS =
-  /完全屋外|半屋外|屋外|屋根|テラス席|テラス|ひさし|高架下|屋内|室内|館内|地下街/;
+  /完全屋外|半屋外|屋外|屋根|テラス席|テラス|ひさし|高架下|屋内|室内|館内|地下街|東屋|あずまや/;
 /** 屋根の決まった形（節全体が一致するときだけ根拠にする） */
 const ROOF_FORMS: readonly Form<RoofReading>[] = [
   // 屋根なし・屋根はありません・屋根:なし・屋根なしです・屋根×
@@ -143,6 +145,11 @@ const ROOF_FORMS: readonly Form<RoofReading>[] = [
     ),
     'roofed',
   ],
+  // 東屋・東屋あり・東屋のベンチ（「東屋なし」「近くに東屋」は読まない）
+  [
+    new RegExp(String.raw`^(?:東屋|あずまや)(?:の?${OPEN_PLACE})?${HAS}?$`),
+    'roofed',
+  ],
   // 屋内・完全屋内・館内の休憩スペース・地下街のベンチ
   [
     new RegExp(String.raw`^(?:完全)?${INDOOR_WORD}(?:の?${PLACE})?${HAS}?$`),
@@ -158,10 +165,20 @@ const ROOF_FORMS: readonly Form<RoofReading>[] = [
 
 /**
  * outlet・usb・other は「ある」、paid は「有料充電が近くにある」、charged は「その電源そのものが有料」、denied は「無い」。
- * ignored は「有料充電なし」（電源が無いとは言っていない）
+ * ignored は「有料充電なし」（電源が無いとは言っていない）。
+ * noUsb は「USB が無い」（コンセントなど、ほかの電源が無いとは言っていない）。
+ * usbCharged は「USB が有料」（charged と同じ扱い。noUsb とは矛盾する）
  */
 type PowerReading =
-  'outlet' | 'usb' | 'other' | 'paid' | 'charged' | 'denied' | 'ignored';
+  | 'outlet'
+  | 'usb'
+  | 'other'
+  | 'paid'
+  | 'charged'
+  | 'denied'
+  | 'ignored'
+  | 'noUsb'
+  | 'usbCharged';
 
 const POWER_TERMS =
   /有料充電|コンセント|usb|電源|充電|chargespot|チャージスポット/;
@@ -171,6 +188,8 @@ const POWER_UNIT = String.raw`(?:ポート|席|[1-9][0-9]*口)?`;
 /** 語の後ろに付いてよい肯定の語尾（無くてもよい） */
 const POWER_CAN = String.raw`(?:(?:は|が|も)?:?の?(?:利用|使用)?(?:${HAS}|付き|つき|完備|設置済み|可|可能|ok|できます|できる|使えます|使える|無料|[○◎◯]))?`;
 const PAID_WORD = String.raw`(?:有料充電|chargespot|チャージスポット)`;
+/** 語の後ろに付く打ち消し（電源なし・コンセント使用不可・充電できません・USBポートなし） */
+const POWER_DENIAL = String.raw`(?:ポート)?(?:は|が|も)?:?の?(?:使用|利用)?は?(?:${NONE}|不可|禁止|${CROSS}|ng|できません|できない|出来ません|出来ない|使えません|使えない)`;
 /**
  * 電源の決まった形（節全体が一致するときだけ根拠にする）。
  * 「有料」を含む節は、有料充電の形だけを読む。「充電スポット」は、有料と書いてあるときだけ読む（貸出式の有料充電を指すことが多い）。
@@ -197,13 +216,17 @@ const POWER_FORMS: readonly Form<PowerReading>[] = [
     'other',
   ],
   [new RegExp(String.raw`^電源(?:付き|つき)の?席${HAS}?$`), 'other'],
-  // 電源なし・電源はありません・電源:なし・コンセント使用不可・充電できません・コンセントは使えません・USBポートなし
+  // スマホ充電可・携帯の充電できます（肯定の語尾があるときだけ読む。「スマホ充電」「スマホ充電器」は読まない）
   [
     new RegExp(
-      String.raw`^(?:コンセント|usb|電源|充電)(?:ポート)?(?:は|が|も)?:?の?(?:使用|利用)?は?(?:${NONE}|不可|禁止|${CROSS}|ng|できません|できない|出来ません|出来ない|使えません|使えない)$`,
+      String.raw`^(?:スマホ|スマートフォン|携帯)の?充電(?:あり|可|可能|ok|できます|できる)$`,
     ),
-    'denied',
+    'other',
   ],
+  // 電源なし・電源はありません・電源:なし・コンセント使用不可・充電できません・コンセントは使えません
+  [new RegExp(String.raw`^(?:コンセント|電源|充電)${POWER_DENIAL}$`), 'denied'],
+  // USBなし・USBポートなし・USBは使えません（USB が無いだけで、電源が無いとは読まない）
+  [new RegExp(String.raw`^usb${POWER_DENIAL}$`), 'noUsb'],
   // 有料充電スポット・ChargeSPOT・チャージスポット設置
   [
     new RegExp(
@@ -216,7 +239,8 @@ const POWER_FORMS: readonly Form<PowerReading>[] = [
   [/^充電(?:器|スポット)(?:は|が|も)?有料$/, 'paid'],
   // コンセント有料・充電は有料・有料のコンセントあり（その電源そのものが有料）
   [new RegExp(String.raw`^有料の?(?:コンセント|電源)${HAS}?$`), 'charged'],
-  [/^(?:コンセント|usb|電源|充電)(?:は|が|も)?有料$/, 'charged'],
+  [/^(?:コンセント|電源|充電)(?:は|が|も)?有料$/, 'charged'],
+  [/^usb(?:は|が|も)?有料$/, 'usbCharged'],
   // 有料充電なし
   [
     new RegExp(String.raw`^${PAID_WORD}(?:スポット)?(?:は|が|も)?${NONE}$`),
@@ -235,33 +259,101 @@ const DENIALS: ReadonlySet<FacilityReading> = new Set([
   'notIndoor',
   'denied',
   'ignored',
+  'noUsb',
 ]);
 
 /**
- * 屋根・電源の語を含まず、文の全体が打ち消し・状態・限定・料金だけの文（「なし」「※現在故障中」「（未確認）」「有料」「1時間100円」）。
- * 直前・直後の文の屋根・電源を「決められない」にする。ここだけは一覧なので、一覧に無い書き方は拾えない。
+ * 中立の文（屋根・電源の語を含まない、設備の項目だけの文）の部品。
+ * 設備の名詞・数・あり／なしだけを許す。時間・曜日・料金だけの語・場所（階・入口）・状態（故障・工事・閉鎖）・
+ * 限定（のみ・一部・専用・会員用）は入れない（入れると、屋根・電源への注記を中立と読んでしまう）。
  */
-const REMARK = new RegExp(
-  String.raw`^[※*(\[【「『<〈《\s]*(?:ただし|但し|注意|注|備考|なお)?[:、,\s]*(?:いずれも|どちらも|以下|すべて|全て)?(?:現在|只今|今|実際)?(?:は|も|に)?(?:使用|利用)?(?:なし|無し|ナシ|ない|無い|ありません|ございません|不可|禁止|厳禁|[×✕✖✗✘❌△?]|不明|未確認|要確認|未設置|未定|故障|撤去|工事中|修理中|準備中|調整中|点検中|休止|停止|中止|閉鎖|できません|出来ません|使えません|使えない|壊れ|一部|ゼロ|(?:[0-9]+(?:分|時間))?[0-9]+円|(?:無|有料|有料です|別料金|x|-|ー|no|none|ng|0|0口)[)\]】」』>〉》\s]*$)`,
-);
+const MATERIAL = String.raw`(?:木製|金属製|石製|鉄製|竹製|樹脂製|プラスチック製|コンクリート製)`;
+/** 座るもの・机。電源の利用条件が書かれやすいので、語尾は「あり」「なし」と数だけ（「可」「不可」「×」は許さない） */
+const SEAT_ITEM = String.raw`(?:ベンチ|椅子|イス|いす|チェア|ソファー?|スツール|カウンター|テーブル|机|デスク|背もたれ|ひじ掛け|肘掛け)`;
+const OTHER_ITEM = String.raw`(?:トイレ|お手洗い|化粧室|おむつ替え|授乳室|自販機|自動販売機|wi-?fi|無線lan|空調|冷暖房|エアコン|冷房|暖房|喫煙所|喫煙スペース|喫煙ルーム|灰皿|水飲み場|水道|手洗い場|ゴミ箱|ごみ箱|時計|照明|街灯|段差|スロープ|エレベーター|エスカレーター|手すり|駐輪場|駐車場|売店)`;
+/** 「〇〇用」は決めた語だけ（利用できる人・時間を限る「会員用」「宿泊者用」「夜間用」は入れない） */
+const FOR_USE = String.raw`(?:テスト|車椅子|車いす|ベビーカー|子供|子ども|こども|幼児)用`;
+const NEUTRAL_MODIFIER = String.raw`(?:(?:${FOR_USE}|親子|${MATERIAL}|[0-9]+人掛け|背もたれ(?:付き|つき|あり|なし)|多目的|多機能|車いす対応|車椅子対応|バリアフリー)の?)`;
+const NEUTRAL_COUNT = String.raw`(?:約?[0-9]+(?:台|脚|基|席|個|卓|人掛け|か所|ヶ所|カ所|箇所))?`;
+const YES_NO = String.raw`(?:${HAS}|${NONE})?`;
+const INSTALLED = String.raw`(?:${HAS}|${NONE}|付き|つき|完備|設置済み|設置)?`;
+/** 設備の項目の形（節全体が一致するときだけ中立） */
+const NEUTRAL_FORMS: readonly RegExp[] = [
+  // ベンチ・ベンチ3台・木製ベンチ・テスト用ベンチ・背もたれなし・テーブルあり
+  new RegExp(
+    String.raw`^${NEUTRAL_MODIFIER}{0,3}${SEAT_ITEM}${NEUTRAL_COUNT}${YES_NO}$`,
+  ),
+  // トイレあり・Wi-Fiなし・段差なし・多目的トイレ・冷暖房完備・駐輪場
+  new RegExp(
+    String.raw`^${NEUTRAL_MODIFIER}{0,3}${OTHER_ITEM}${NEUTRAL_COUNT}${INSTALLED}$`,
+  ),
+  // 有料駐車場あり・公衆トイレ（「有料」「無料」は駐車場・駐輪場・トイレの前だけ）
+  new RegExp(
+    String.raw`^(?:有料|無料|公衆)の?(?:駐車場|駐輪場|トイレ)${NEUTRAL_COUNT}${INSTALLED}$`,
+  ),
+  // フリーWi-Fi・無料Wi-Fi
+  new RegExp(
+    String.raw`^(?:フリー|無料|公衆)の?(?:wi-?fi|無線lan)${INSTALLED}$`,
+  ),
+  // カウンター席・テーブル席・座席あり・席なし（修飾は付けない。「会員専用席」「一部席のみ」「席不可」は合わない）
+  new RegExp(
+    String.raw`^(?:カウンター|テーブル|ソファー?|ベンチ)?(?:席|座席)${NEUTRAL_COUNT}${YES_NO}$`,
+  ),
+  // 禁煙・金属製・2席・3人掛け
+  new RegExp(
+    String.raw`^(?:全面禁煙|禁煙|分煙|喫煙可|${MATERIAL}|約?[0-9]+席|[0-9]+人掛け)$`,
+  ),
+];
+/**
+ * 行の末尾のかっこの中に書いてよい形（設備そのものの説明と、記録・未確認の断り書きだけ）。
+ * 料金・時間・利用できる人・状態（「有料」「平日のみ」「宿泊者専用」「故障中」）は入れない。
+ */
+const PAREN_FORMS: readonly RegExp[] = [
+  // OSM上の記録・地図上の記録・交通局の設置案内あり
+  /^(?:osm|openstreetmap|地図)上の記録$/,
+  /^交通局の設置案内あり$/,
+  // 現物未確認・空席は未確認・現況（「現況・空席は未確認」の前半）
+  /^(?:現物|現況|現在の状態|空席)(?:は?未確認)?$/,
+  // 背もたれあり・ひじ掛けなし・木製・3人掛け・2席
+  new RegExp(String.raw`^(?:背もたれ|ひじ掛け|肘掛け)(?:${HAS}|${NONE})$`),
+  new RegExp(String.raw`^(?:${MATERIAL}|約?[0-9]+(?:席|台|脚|基|人掛け))$`),
+];
+const NEUTRAL_PREFIX = /^osm上のタグ:/;
+/** 行の末尾のかっこ1組（前に本文があり、行の最後で閉じる） */
+const TRAILING_PARENS = /^([^()]+)\(([^()]*)\)$/;
 
-/** 注記の印で始まる文・全体がかっこの文（「※カウンター席はあり」「ただし2階のみ」「（2階はあり）」）は、中身にかかわらず注記として扱う */
-const NOTE_MARKED =
-  /^(?:[※*]|ただし|但し|なお|注意|注:|備考|\(.*\)$|\[.*\]$|【.*】$)/;
-
-function isRemark(item: string | undefined): boolean {
+function everyClause(text: string, forms: readonly RegExp[]): boolean {
+  const clauses = text.split(CLAUSE_SEPARATORS).filter(Boolean);
   return (
-    item !== undefined &&
-    !ROOF_TERMS.test(item) &&
-    !POWER_TERMS.test(item) &&
-    (NOTE_MARKED.test(item) || REMARK.test(item))
+    clauses.length > 0 &&
+    clauses.every((clause) => forms.some((form) => form.test(clause)))
   );
 }
 
 /**
+ * 中立の文：屋根・電源の語を含まず、節のすべてが設備の項目の形に合う（「ベンチ3台」「トイレあり・自販機」）。
+ * 行の先頭の「OSM上のタグ：」は取り除く。行の末尾のかっこは、中身も決まった形に合うときだけ許す（「ベンチ（背もたれあり）」）。
+ */
+function isNeutral(item: string): boolean {
+  if (ROOF_TERMS.test(item) || POWER_TERMS.test(item)) return false;
+  const body = item.replace(NEUTRAL_PREFIX, '');
+  const parens = TRAILING_PARENS.exec(body);
+  if (!parens) return everyClause(body, NEUTRAL_FORMS);
+  const [, before = '', inside = ''] = parens;
+  return everyClause(inside, PAREN_FORMS) && everyClause(before, NEUTRAL_FORMS);
+}
+
+/** 文の全体が「語＋空白＋あり・なし」の2つだけのとき、空白を取り除く（「屋根 あり」「電源 なし」） */
+const SPACED_ENDING = new RegExp(
+  String.raw`^(屋根|コンセント|usb|電源|充電) +(${HAS}|${NONE})$`,
+);
+
+/**
  * 設備の文から、terms（屋根または電源の語）を含む節ごとに読み方を1つ集める。
- * 文を区切りで分けた節のすべてが決まった形（屋根・電源のどちらでもよい）に合うときだけ読み、
- * それ以外は、その文の terms を含む節を unclear にする（「電源あり Wi-Fiなし」「駐輪場 屋根あり」「電源あり ※故障中」）。
+ * 文は、区切りで分けた節のすべてが決まった形（屋根・電源のどちらでもよい）に合うときだけ読む。
+ * 読めない文は、中立の文（設備の項目だけ）でない限り unclear を足す。屋根・電源のどちらの語を含むか、
+ * 語を含まないかは区別しない（「電源あり Wi-Fiなし」「屋内は有料」「館内工事中」「故障中」「2階」は、屋根・電源の両方を決められなくする）。
+ * 空の文は数えない。
  */
 function readFacilities<R extends FacilityReading>(
   spot: Spot,
@@ -269,30 +361,31 @@ function readFacilities<R extends FacilityReading>(
   forms: readonly Form<R>[],
 ): ReadonlySet<R | 'unclear'> {
   const found = new Set<R | 'unclear'>();
-  const items = spot.facilities.map(normalizeFacility);
-  items.forEach((item, index) => {
-    if (!terms.test(item)) return;
+  for (const raw of spot.facilities) {
+    const item = normalizeFacility(raw).replace(SPACED_ENDING, '$1$2');
+    if (item === '') continue;
     const clauses = item.split(CLAUSE_SEPARATORS).filter(Boolean);
     const readings = clauses.map(
       (clause) => ALL_FORMS.find(([form]) => form.test(clause))?.[1],
     );
     const readable =
-      readings.every((reading) => reading !== undefined) &&
-      !isRemark(items[index - 1]) &&
-      !isRemark(items[index + 1]);
+      clauses.length > 0 && readings.every((reading) => reading !== undefined);
+    if (!readable) {
+      if (!isNeutral(item)) found.add('unclear');
+      continue;
+    }
     clauses.forEach((clause, at) => {
       const term = terms.exec(clause);
       if (!term) return;
       const bareBeforeDenial =
         term[0] === clause &&
         readings.slice(at + 1).some((later) => later && DENIALS.has(later));
-      const reading =
-        readable && !bareBeforeDenial
-          ? forms.find(([form]) => form.test(clause))?.[1]
-          : undefined;
+      const reading = bareBeforeDenial
+        ? undefined
+        : forms.find(([form]) => form.test(clause))?.[1];
       found.add(reading ?? 'unclear');
     });
-  });
+  }
   return found;
 }
 
@@ -346,24 +439,36 @@ function explicitPowerLevels(spot: Spot): readonly PowerLevel[] | null {
  * 肯定の根拠と打ち消しの根拠が両方あれば不明、決められない文があっても不明にする。
  * 種類の指定（powerLevels・powerLevel）は、設備の文とはっきり矛盾しなければその値（決められない文だけでは変えない）。
  * amenities.power が false なだけでは「なし」にしない（管理画面はチェックなしを false で保存する）。
+ * 「USBなし」は USB が無いとだけ読む。USB があるという根拠（「USBあり」「USB有料」、種類の指定の usb・both）と矛盾すれば不明で、
+ * ほかの根拠には影響しない（それだけなら不明のまま）。
  */
 function resolvePowerState(spot: Spot): PowerState {
   const text = readPowerText(spot);
   const denied = text.has('denied');
+  const noUsb = text.has('noUsb');
   const free = text.has('outlet') || text.has('usb') || text.has('other');
-  const affirmed = free || text.has('paid') || text.has('charged');
+  const charged = text.has('charged') || text.has('usbCharged');
+  const affirmed = free || text.has('paid') || charged;
   const levels = explicitPowerLevels(spot);
   if (levels) {
     if (levels.some((lv) => lv === 'outlet' || lv === 'usb' || lv === 'both'))
-      return denied ? null : 'available';
+      return denied ||
+        (noUsb && levels.some((lv) => lv === 'usb' || lv === 'both'))
+        ? null
+        : 'available';
     // 有料充電の指定は、「有料充電なし」の文とも矛盾する
     if (levels.includes('paid_nearby'))
       return denied || text.has('ignored') ? null : 'paid_nearby';
     return affirmed ? null : 'none';
   }
-  if (text.has('unclear') || (affirmed && denied)) return null;
+  if (
+    text.has('unclear') ||
+    (affirmed && denied) ||
+    (noUsb && (text.has('usb') || text.has('usbCharged')))
+  )
+    return null;
   // 「コンセント有料」は有料充電として出す。無料と読める根拠（コンセントあり・power: true）もあれば不明
-  if (text.has('charged'))
+  if (charged)
     return free || spot.amenities?.power === true ? null : 'paid_nearby';
   if (spot.amenities?.power === true) return denied ? null : 'available';
   if (denied) return 'none';
@@ -557,7 +662,7 @@ export function matchesPowerLevel(spot: Spot, level: PowerLevel): boolean {
   if (level === 'both') return text.has('outlet') && text.has('usb');
   if (level === 'outlet') return text.has('outlet');
   if (level === 'usb') return text.has('usb');
-  return text.has('paid') || text.has('charged');
+  return text.has('paid') || text.has('charged') || text.has('usbCharged');
 }
 
 export function matchesSeatCapacity(

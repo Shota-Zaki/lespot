@@ -861,6 +861,8 @@ describe('roof and power: precedence and combinations', () => {
     '屋根×',
     '屋根なしベンチ',
     '完全屋外',
+    // 文の全体が「語＋空白＋なし」の2つだけなら、空白を取り除いて読む（2026-12-08 の2回目に変更。変更前は「屋根？」）
+    '屋根 なし',
   ];
   const ROOF_UNCLEAR = [
     '屋根は一部のみ',
@@ -872,8 +874,7 @@ describe('roof and power: precedence and combinations', () => {
     '館内利用不可',
     '地下街ではない',
     '屋根？',
-    // 空白・かっこをはさむ形は決まった形に合わないので不明（2026-12-08 に変更。変更前は「屋根なし」）
-    '屋根 なし',
+    // かっこをはさむ形は決まった形に合わないので不明（2026-12-08 に変更。変更前は「屋根なし」）
     '屋根(なし)',
     '屋外(屋根なし)',
   ];
@@ -903,11 +904,11 @@ describe('roof and power: precedence and combinations', () => {
     'コンセント利用不可',
     'コンセントはありません',
     'コンセント利用禁止',
-    'USBなし',
-    'USB無し',
-    'USB不可',
-    'USBポートなし',
+    // 文の全体が「語＋空白＋なし」の2つだけなら、空白を取り除いて読む（2026-12-08 の2回目に変更。変更前は「電源？」）
+    '電源 なし',
   ];
+  // 「USBなし」は USB が無いとだけ読む（2026-12-08 の2回目に変更。変更前は「電源なし」）
+  const USB_DENIED = ['USBなし', 'USB無し', 'USB不可', 'USBポートなし'];
   const POWER_UNCLEAR = [
     '充電器の貸出なし',
     '電源タップ持込不可',
@@ -917,8 +918,7 @@ describe('roof and power: precedence and combinations', () => {
     // 語だけが一致する文は、根拠にしない
     '充電式ライト',
     '電源コード持参',
-    // 空白・かっこをはさむ形は決まった形に合わないので不明（2026-12-08 に変更。変更前は「電源なし」）
-    '電源 なし',
+    // かっこをはさむ形は決まった形に合わないので不明（2026-12-08 に変更。変更前は「電源なし」）
     '電源(なし)',
   ];
 
@@ -946,6 +946,14 @@ describe('roof and power: precedence and combinations', () => {
     expect(v.roof).toBe('屋根？');
   });
 
+  it.each(USB_DENIED)('reads %j as unknown power (no USB only)', (text) => {
+    const v = expectAgreement(make({ facilities: [text] }));
+    expect(v.power).toBe('電源？');
+    expect(v.quickPower).toBe(false);
+    expect(v.powerMatches).toEqual([]);
+    expect(v.roof).toBe('屋根？');
+  });
+
   it.each(POWER_UNCLEAR)('reads %j as unknown power', (text) => {
     const v = expectAgreement(make({ facilities: [text] }));
     expect(v.power).toBe('電源？');
@@ -966,7 +974,8 @@ describe('roof and power: precedence and combinations', () => {
     [['段差なし', '電源'], '屋根？', '電源あり'],
     [['電源', 'Wi-Fiなし'], '屋根？', '電源あり'],
     [['屋根あり', '有料駐車場あり'], '屋根あり', '電源？'],
-    [['年中無休', '電源あり'], '屋根？', '電源あり'],
+    // 営業時間・曜日の文は、電源の時間限定（「平日のみ」）と区別できないので不明（2026-12-08 の2回目に変更。変更前は「電源あり」）
+    [['年中無休', '電源あり'], '屋根？', '電源？'],
     // 形に合わない節が混ざる文は不明（2026-12-08 の3周目に変更。変更前は「あり」「屋内」。
     // 後ろの節が電源・屋根にかかるかを区別する基準が作れないため）
     [['段差なし・電源あり'], '屋根？', '電源？'],
@@ -1029,6 +1038,37 @@ describe('roof and power: precedence and combinations', () => {
           make({ facilities: [denied], amenities: { powerLevels: ['none'] } }),
         ).power,
       ).toBe('電源なし');
+    }
+    // 「USBなし」は、USB があるという根拠とだけ矛盾する。ほかの根拠には影響しない（2026-12-08 の2回目に変更）
+    for (const denied of USB_DENIED) {
+      for (const [changes, power] of [
+        [{ facilities: [denied, 'USBあり'] }, '電源？'],
+        [{ facilities: ['有料充電スポットあり', denied] }, '有料充電あり'],
+        [{ facilities: [denied], amenities: { power: true } }, '電源あり'],
+        [
+          { facilities: [denied], amenities: { powerLevels: ['outlet'] } },
+          '電源あり',
+        ],
+        [
+          { facilities: [denied], amenities: { powerLevels: ['usb'] } },
+          '電源？',
+        ],
+        [
+          { facilities: [denied], amenities: { powerLevels: ['both'] } },
+          '電源？',
+        ],
+        [
+          { facilities: [denied], amenities: { powerLevel: 'paid_nearby' } },
+          '有料充電あり',
+        ],
+        [
+          { facilities: [denied], amenities: { powerLevels: ['none'] } },
+          '電源なし',
+        ],
+      ] as const) {
+        const v = expectAgreement(make(changes));
+        expect([changes, v.power]).toEqual([changes, power]);
+      }
     }
   });
 
@@ -1243,11 +1283,11 @@ describe('roof and power: precedence and combinations', () => {
       const v = expectAgreement(
         make({ facilities: [text], amenities: { indoor: true, power: true } }),
       );
-      // 屋根の語を含む文は屋根を、電源の語を含む文は電源を「？」にする（屋根・電源で同じ向き）
-      const hasRoofTerm = /屋[根内外]|館内|地下街|ひさし/.test(text);
-      const hasPowerTerm = /コンセント|USB|電源|充電/.test(text);
-      expect(v.roof).toBe(hasRoofTerm ? '屋根？' : '屋内');
-      expect(v.power).toBe(hasPowerTerm ? '電源？' : '電源あり');
+      // 読めない文は、屋根の語・電源の語のどちらを含んでいても、屋根・電源の両方を「？」にする
+      // （2026-12-08 の修正1周目に変更。変更前は、語を含む側だけ「？」で、もう片方は「屋内」「電源あり」）
+      expect(v.roof).toBe('屋根？');
+      // 「屋内/屋外」は節が2つとも屋根の決まった形で、屋根どうしが矛盾するだけなので、電源は変えない
+      expect(v.power).toBe(text === '屋内/屋外' ? '電源あり' : '電源？');
     },
   );
 
@@ -1351,6 +1391,8 @@ describe('roof and power: precedence and combinations', () => {
             '：なし',
             'なしです',
             'はないです',
+            // 語＋空白＋なし（2026-12-08 の2回目に変更。変更前は「屋根？」）
+            ' なし',
           ],
           '屋根なし',
         ),
@@ -1367,7 +1409,7 @@ describe('roof and power: precedence and combinations', () => {
       完全屋外: { '': '屋根なし' },
       屋外: {},
     };
-    const power = {
+    const powerAffirmed = {
       ...table(
         [
           ...HAS,
@@ -1397,6 +1439,10 @@ describe('roof and power: precedence and combinations', () => {
         ],
         '電源あり',
       ),
+      ...table(['有料', 'は有料'], '有料充電あり'),
+    };
+    const power = {
+      ...powerAffirmed,
       ...table(
         [
           'なし',
@@ -1424,10 +1470,11 @@ describe('roof and power: precedence and combinations', () => {
           'なしです',
           'は使えません',
           '使えない',
+          // 語＋空白＋なし（2026-12-08 の2回目に変更。変更前は「電源？」）
+          ' なし',
         ],
         '電源なし',
       ),
-      ...table(['有料', 'は有料'], '有料充電あり'),
     };
     const paid = table(
       [...HAS, '設置', '設置済み', 'スポット', '器'],
@@ -1435,7 +1482,8 @@ describe('roof and power: precedence and combinations', () => {
     );
     const POWER: Record<string, Record<string, string>> = {
       コンセント: power,
-      USB: power,
+      // USB の打ち消しは「USB が無い」とだけ読むので、どの語尾でも「？」（2026-12-08 の2回目に変更。変更前は「電源なし」）
+      USB: powerAffirmed,
       電源: power,
       充電: power,
       有料充電: paid,
@@ -1556,8 +1604,15 @@ describe('roof and power: precedence and combinations', () => {
           check(term + ending, kind, expected);
           if (expected !== unknown) {
             readable += 1;
+            // 語だけ＋「 なし」だけは、語＋空白＋なしの形として読む（ほかの組は「？」）
             for (const tail of TAILS)
-              check(term + ending + tail, kind, unknown);
+              check(
+                term + ending + tail,
+                kind,
+                ending === '' && tail === ' なし'
+                  ? (endings[' なし'] ?? unknown)
+                  : unknown,
+              );
           }
           // 語の前に何か付いた節は、決まった形に合わない
           if (Object.hasOwn(endings, ending))
@@ -1783,7 +1838,8 @@ describe('roof and power: precedence and combinations', () => {
       ['電源はありません', '屋根？', '電源なし'],
       ['コンセント使用不可', '屋根？', '電源なし'],
       ['コンセントは使えません', '屋根？', '電源なし'],
-      ['USBなし', '屋根？', '電源なし'],
+      // 「USBなし」は USB が無いとだけ読む（2026-12-08 の2回目に変更。変更前は「電源なし」）
+      ['USBなし', '屋根？', '電源？'],
       ['充電不可', '屋根？', '電源なし'],
       ['有料充電スポット', '屋根？', '有料充電あり'],
       ['ChargeSPOT', '屋根？', '有料充電あり'],
@@ -1881,6 +1937,916 @@ describe('roof and power: precedence and combinations', () => {
     expect(OTHERS.length).toBeGreaterThanOrEqual(50);
     expect(checked).toBeGreaterThan(30000);
   }, 30_000);
+
+  // 2026-12-08 の2回目：別の文に書いた注記、USBなし、語と語尾の間の空白、東屋、スマホ充電
+  const many = (
+    lists: string[][],
+    amenities?: Record<string, unknown>,
+    roof = '屋根？',
+    power = '電源？',
+  ): Row[] => lists.map((facilities) => [facilities, amenities, roof, power]);
+
+  it.each<Row>([
+    // T-A：屋根・電源の語を含まず、設備の項目の形に合わない文が1つでもあれば、屋根・電源とも「？」
+    ...many([
+      ['電源あり', '有料(1時間100円)'],
+      ['電源あり', '1回100円'],
+      ['コンセントあり', '使用料あり'],
+      ['コンセントあり', '利用はできません'],
+      ['コンセントあり', 'ご利用いただけません'],
+      ['電源あり', '【注意】故障中'],
+      ['電源あり', '2024年撤去'],
+      ['コンセント', 'なさそう'],
+      ['電源あり', '宿泊者専用'],
+      ['電源あり', '平日のみ'],
+      ['電源あり', '10時〜18時'],
+      ['電源あり', 'Wi-Fiあり', '※どちらも故障中'],
+      ['電源あり', 'ベンチ', 'トイレ', '故障中'],
+      ['屋根あり', '入口のみ'],
+      ['屋根あり', '有料(1時間100円)'],
+      ['屋内', 'コンセントあり', '現在閉鎖中'],
+      ['電源なし', '2階はあり'],
+      ['屋根なし', '一部あり'],
+      ['年中無休', '電源あり'],
+      ['電源あり', '※現在故障中'],
+      ['屋根', 'なし'],
+      ['コンセントあり', '一部席のみ'],
+      ['コンセントあり', '席によっては使えません'],
+      ['コンセントあり', '会員専用席'],
+      ['コンセントあり', '一部ベンチ'],
+      ['屋根あり', 'ベンチ 故障中'],
+      ['屋根あり', '（ベンチ）'],
+      ['屋根あり', 'OSM上のタグ：未確認'],
+      ['屋根あり', 'トイレなし・現在工事中'],
+      ['有料(1時間100円)'],
+      // 場所・「専用」の付いた設備・かっこだけ
+      ['2階', '屋根あり'],
+      ['電源あり', '宿泊者専用ベンチ'],
+      ['電源あり', 'ベンチ（背もたれあり）（故障中）'],
+    ]),
+    // T-B：注記の文と amenities。種類を選んである値は変えない（オーナー判断待ちのまま）
+    [['故障中'], { power: true }, '屋根？', '電源？'],
+    [['故障中'], { indoor: true }, '屋根？', '電源？'],
+    [['テスト用ベンチ'], { power: true, indoor: true }, '屋内', '電源あり'],
+    [['故障中'], { powerLevels: ['outlet'] }, '屋根？', '電源あり'],
+    [['故障中'], { roofLevel: 'roofed' }, '屋根あり', '電源？'],
+    // T-C：設備の項目の形に合う文（中立）は、「あり」「なし」を変えない
+    [['段差なし', '電源'], undefined, '屋根？', '電源あり'],
+    [['電源', 'Wi-Fiなし'], undefined, '屋根？', '電源あり'],
+    [['屋根あり', '有料駐車場あり'], undefined, '屋根あり', '電源？'],
+    [['屋根付きベンチ', 'トイレ'], undefined, '屋根あり', '電源？'],
+    [['電源あり', 'ベンチ（背もたれあり）'], undefined, '屋根？', '電源あり'],
+    [
+      [
+        '屋根あり',
+        'ベンチ（OSM上の記録。現物・空席は未確認）',
+        'OSM上のタグ：背もたれなし・金属製・2席（現物未確認）',
+      ],
+      undefined,
+      '屋根あり',
+      '電源？',
+    ],
+    [
+      ['屋根あり', '親子ベンチ（交通局の設置案内あり。現況・空席は未確認）'],
+      undefined,
+      '屋根あり',
+      '電源？',
+    ],
+    [
+      ['屋根あり', 'ベンチ（地図上の記録。現在の状態・空席は未確認）'],
+      undefined,
+      '屋根あり',
+      '電源？',
+    ],
+    [
+      [
+        'コンセントあり',
+        'テーブル席',
+        '自販機あり',
+        '多目的トイレ',
+        '禁煙',
+        'フリーWi-Fi',
+        'ベンチ3台',
+        '木製ベンチ',
+        '冷暖房完備',
+      ],
+      undefined,
+      '屋根？',
+      '電源あり',
+    ],
+    [['コンセントあり', 'カウンター席'], undefined, '屋根？', '電源あり'],
+    [['屋根あり', '駐輪場'], undefined, '屋根あり', '電源？'],
+    // かっこの中身が決まった形に合わない文は注記（修正1周目に変更。変更前は「屋根あり」）
+    [['屋根あり', 'トイレ（故障中）'], undefined, '屋根？', '電源？'],
+    [['Wi-Fi', '電源あり'], undefined, '屋根？', '電源あり'],
+    // 読めない文は、どちらの語を含んでいても両方「？」（修正1周目に変更。変更前は、語を含まない側が「あり」）
+    [['屋根は故障中', '電源あり'], undefined, '屋根？', '電源？'],
+    [['電源は故障中', '屋根あり'], undefined, '屋根？', '電源？'],
+    // 修正1周目：屋根の語を含む注記で「電源あり」「電源なし」と出さない（逆も同じ）
+    ...many([
+      ['電源あり', '屋内は有料'],
+      ['電源あり', '館内利用者のみ'],
+      ['コンセントあり', '館内工事中'],
+      ['コンセントあり', 'テラス席のみ'],
+      ['電源あり', '屋根の下のみ'],
+      ['コンセントあり', '※館内は宿泊者専用'],
+      ['コンセントあり', '（屋内のみ）'],
+      ['有料充電スポット', '館内撤去済み'],
+      ['電源なし', '屋内はあり'],
+      ['屋根あり', '電源工事のため閉鎖中'],
+      ['屋根あり・電源は故障中'],
+      ['屋根あり・電源あり・故障中'],
+      ['屋根あり', '電源あり・故障中'],
+      ['屋内', 'USBメモリ'],
+      ['USBなし', 'USB有料'],
+      ['USB有料', 'USBなし'],
+    ]),
+    [['館内工事中'], { power: true }, '屋根？', '電源？'],
+    [['充電器の貸出なし'], { indoor: true }, '屋根？', '電源？'],
+    // 種類を選んであるスポットは変えない
+    [['館内工事中'], { powerLevels: ['outlet'] }, '屋根？', '電源あり'],
+    [['電源工事中'], { roofLevel: 'roofed' }, '屋根あり', '電源？'],
+    // 読める形だけの文は、今までどおり語ごとに決める
+    [['屋根・電源なし'], undefined, '屋根？', '電源なし'],
+    [['USB有料'], undefined, '屋根？', '有料充電あり'],
+    // 「電源は有料」は有料の電源の決まった形なので読める（good の「電源あり」にはしない）
+    [['屋根あり・電源は有料'], undefined, '屋根あり', '有料充電あり'],
+    [['電源なし', 'カウンター席あり'], undefined, '屋根？', '電源なし'],
+    // 中立の境目：通るもの
+    ...many(
+      [
+        ['屋根あり', '2席'],
+        ['屋根あり', '約3席'],
+        ['屋根あり', 'カウンター1席'],
+        ['屋根あり', '席なし'],
+        ['屋根あり', '有料トイレ'],
+        ['屋根あり', '無料駐輪場あり'],
+        ['屋根あり', '無料Wi-Fi'],
+        ['屋根あり', '車椅子用トイレ'],
+        ['屋根あり', '子供用ベンチ'],
+        ['屋根あり', '喫煙可'],
+        ['屋根あり', 'ベンチ（木製・3人掛け）'],
+        ['屋根あり', 'ベンチ（現物未確認）'],
+        ['屋根あり', 'ベンチ（OpenStreetMap上の記録。現物は未確認）'],
+      ],
+      undefined,
+      '屋根あり',
+    ),
+    [
+      ['屋根あり', '噴水ひろば・せせらぎ周辺に椅子・ベンチ（空席は未確認）'],
+      undefined,
+      '屋根？',
+      '電源？',
+    ],
+    [['屋根あり', '', '  '], undefined, '屋根あり', '電源？'],
+    // T-D：「USBなし」は USB が無いとだけ読む
+    ...many([
+      ['USBなし'],
+      ['USBポートなし'],
+      ['USB不可'],
+      ['USB無し'],
+      ['USBは使えません'],
+      ['USBあり', 'USBなし'],
+      ['コンセント・USBなし'],
+    ]),
+    ...many(
+      [
+        ['コンセントあり', 'USBなし'],
+        ['電源あり', 'USBなし'],
+      ],
+      undefined,
+      '屋根？',
+      '電源あり',
+    ),
+    ...many(
+      [
+        ['コンセントなし', 'USBなし'],
+        ['電源なし', 'USBなし'],
+      ],
+      undefined,
+      '屋根？',
+      '電源なし',
+    ),
+    [['有料充電スポット', 'USBなし'], undefined, '屋根？', '有料充電あり'],
+    [['USBなし'], { power: true }, '屋根？', '電源あり'],
+    [['USBなし'], { powerLevels: ['outlet'] }, '屋根？', '電源あり'],
+    [['USBなし'], { powerLevels: ['usb'] }, '屋根？', '電源？'],
+    [['USBなし'], { powerLevels: ['both'] }, '屋根？', '電源？'],
+    [['USBなし'], { powerLevels: ['paid_nearby'] }, '屋根？', '有料充電あり'],
+    [['USBなし'], { powerLevels: ['none'] }, '屋根？', '電源なし'],
+    // T-E：文の全体が「語＋空白＋あり・なし」の2つだけのとき、空白を取り除いて読む
+    ...many([['屋根 あり'], ['屋根　あり']], undefined, '屋根あり'),
+    [['屋根 なし'], undefined, '屋根なし', '電源？'],
+    [['コンセント あり'], undefined, '屋根？', '電源あり'],
+    [['電源 なし'], undefined, '屋根？', '電源なし'],
+    ...many([
+      ['USB なし'],
+      ['屋根\nなし'],
+      ['屋根 無'],
+      ['屋根 不明'],
+      ['屋根 あり なし'],
+      ['屋根 あり 入口のみ'],
+      ['屋内 あり'],
+      ['コンセント 有料'],
+      ['電源 可'],
+      ['屋根 あり', '故障中'],
+    ]),
+    // T-F：東屋・スマホ充電
+    ...many(
+      [
+        ['東屋'],
+        ['東屋あり'],
+        ['あずまや'],
+        ['東屋のベンチ'],
+        ['屋根付き東屋'],
+      ],
+      undefined,
+      '屋根あり',
+    ),
+    ...many([
+      ['東屋なし'],
+      ['近くに東屋'],
+      ['東屋（改修中）'],
+      ['東屋', '屋根なし'],
+      ['屋根なしの東屋'],
+    ]),
+    [['東屋'], { roofLevel: 'outdoor' }, '屋根？', '電源？'],
+    ...many(
+      [['スマホ充電可'], ['スマホ充電できます'], ['携帯充電可']],
+      undefined,
+      '屋根？',
+      '電源あり',
+    ),
+    ...many([
+      ['スマホ充電'],
+      ['スマホ充電器'],
+      ['スマホ充電不可'],
+      ['スマホ充電可（有料）'],
+      ['スマホ充電可', '有料'],
+    ]),
+    // T-G：変えないこと
+    ...many([
+      ['Wi-Fi・電源あり'],
+      ['屋内・冷暖房あり'],
+      ['充電スポット'],
+      ['充電スポットあり'],
+      ['電源あり 有料(1時間100円)'],
+      ['コンセントあり 利用はできません'],
+    ]),
+    [['充電スポット有料'], undefined, '屋根？', '有料充電あり'],
+    [['電源あり'], undefined, '屋根？', '電源あり'],
+    [['電源なし'], undefined, '屋根？', '電源なし'],
+    [['屋根あり・電源あり'], undefined, '屋根あり', '電源あり'],
+  ])('%j %j → %s・%s', (facilities, amenities, roof, power) => {
+    const changes = { facilities, ...(amenities ? { amenities } : {}) };
+    const v = expectAgreement(make(changes));
+    expect(v.roof).toBe(roof);
+    expect(v.power).toBe(power);
+    if (power === '有料充電あり')
+      expect(
+        getKeyBadges(make(changes)).find((b) => b.kind === 'power')?.tone,
+      ).toBe('caution');
+  });
+
+  it('reads "USBなし" alone as unknown, not as no power', () => {
+    const only = expectAgreement(make({ facilities: ['USBなし'] }));
+    expect(only.power).toBe('電源？');
+    expect(only.powerMatches).not.toContain('none');
+    const both = expectAgreement(
+      make({ facilities: ['コンセントなし', 'USBなし'] }),
+    );
+    expect(both.power).toBe('電源なし');
+    expect(both.powerMatches).toEqual(['none']);
+    // コンセントはあるが USB は無い：USB の絞り込みには出さない
+    const outlet = expectAgreement(
+      make({ facilities: ['コンセントあり', 'USBなし'] }),
+    );
+    expect(outlet.powerMatches).toEqual(['outlet']);
+  });
+
+  // 一覧方式の漏れを防ぐ：語を含まない文は、下の「中立の文」に無ければ、どこに置いても屋根・電源とも「？」
+  it('turns roof and power unknown for any separate line that is not a plain facility item', () => {
+    // テスト側に手書きした、形に合う文（実装の表とは別に持つ）
+    const READABLE: [text: string, roof: string, power: string][] = [
+      ['屋根', '屋根あり', '電源？'],
+      ['屋根あり', '屋根あり', '電源？'],
+      ['屋根付きベンチ', '屋根あり', '電源？'],
+      ['テラス席', '屋根あり', '電源？'],
+      ['東屋', '屋根あり', '電源？'],
+      ['屋根 あり', '屋根あり', '電源？'],
+      ['屋内', '屋内', '電源？'],
+      ['館内の休憩スペース', '屋内', '電源？'],
+      ['屋根なし', '屋根なし', '電源？'],
+      ['屋根はありません', '屋根なし', '電源？'],
+      ['完全屋外', '屋根なし', '電源？'],
+      ['コンセント', '屋根？', '電源あり'],
+      ['コンセントあり', '屋根？', '電源あり'],
+      ['USBポートあり', '屋根？', '電源あり'],
+      ['電源あり', '屋根？', '電源あり'],
+      ['充電可', '屋根？', '電源あり'],
+      ['スマホ充電可', '屋根？', '電源あり'],
+      ['電源なし', '屋根？', '電源なし'],
+      ['コンセント使用不可', '屋根？', '電源なし'],
+      ['充電不可', '屋根？', '電源なし'],
+      ['有料充電スポット', '屋根？', '有料充電あり'],
+      ['コンセント有料', '屋根？', '有料充電あり'],
+      ['屋根あり・電源あり', '屋根あり', '電源あり'],
+      ['屋根なし・電源なし', '屋根なし', '電源なし'],
+    ];
+    // 中立の文（設備の名前・数・あり／なしだけ）
+    const NEUTRAL = [
+      '喫煙所あり',
+      '駐輪場',
+      'Wi-Fiなし',
+      '段差なし',
+      '背もたれなし',
+      '禁煙',
+      'トイレあり',
+      'ベンチ',
+      'ベンチ3台',
+      '木製ベンチ',
+      '3人掛けベンチ',
+      'テスト用ベンチ',
+      '親子ベンチ',
+      '多目的トイレ',
+      'フリーWi-Fi',
+      '自販機',
+      '冷暖房完備',
+      '有料駐車場あり',
+      'テーブル席',
+      'カウンター席',
+      '金属製',
+      '2席',
+      '約3席',
+      'カウンター1席',
+      '席なし',
+      'カウンター席あり',
+      '有料トイレ',
+      '無料Wi-Fi',
+      '車椅子用トイレ',
+      '子供用ベンチ',
+      '喫煙可',
+      'ベンチ（木製・3人掛け）',
+      'ベンチ（背もたれあり）',
+      'トイレ・自販機',
+      'OSM上のタグ：背もたれなし・金属製・2席（現物未確認）',
+    ];
+    // 語を含まない、中立でない文（注記・場所・時間・料金・無意味な文字列）
+    const REMARKS = [
+      '（故障中）',
+      '(未確認)',
+      '※故障中',
+      '利用できません',
+      '現在は利用できません',
+      'ただし使用不可',
+      'ベンチにはなし',
+      '実際はなし',
+      '2024年に撤去',
+      '詳細不明',
+      '【故障中】',
+      '※一部のみ',
+      '入口のみ',
+      '駐輪場のみ',
+      '（撤去済み）',
+      '現在はありません',
+      '→なし',
+      '（2階はあり）',
+      '2階はあり',
+      'カウンター席はあり',
+      '※一部席あり',
+      '窓側の席のみあり',
+      'カウンター席は可',
+      '（一部あり）',
+      '有料',
+      '（有料）',
+      '1時間100円',
+      '別料金',
+      '無',
+      'x',
+      '✘',
+      '-',
+      '0口',
+      'ゼロ',
+      'no',
+      '要確認',
+      '準備中',
+      '修理中',
+      '壊れています',
+      '宿泊者専用',
+      '閉鎖',
+      'レストラン',
+      '入口付近',
+      'バス停',
+      '壁なし',
+      'zzz',
+      '無印良品前',
+      // 表 T-A の注記
+      '有料(1時間100円)',
+      '1回100円',
+      '使用料あり',
+      '利用はできません',
+      'ご利用いただけません',
+      '【注意】故障中',
+      '2024年撤去',
+      'なさそう',
+      '平日のみ',
+      '10時〜18時',
+      '※どちらも故障中',
+      '故障中',
+      '現在閉鎖中',
+      '一部あり',
+      '年中無休',
+      '※現在故障中',
+      'なし',
+      'あり',
+      '一部席のみ',
+      '席によっては使えません',
+      '会員専用席',
+      '一部ベンチ',
+      'ベンチ 故障中',
+      '（ベンチ）',
+      'OSM上のタグ：未確認',
+      'トイレなし・現在工事中',
+      // 場所・時間・人・無意味な文字列
+      '2階',
+      '地下1階',
+      '北口',
+      '土日祝',
+      '24時間',
+      '夜間',
+      '店舗利用者のみ',
+      '子ども用',
+      '宿泊者専用ベンチ',
+      '一部使用ベンチ',
+      'ベンチは撤去',
+      'ベンチ（背もたれあり）（故障中）',
+      'ロッカー',
+      '？',
+      '!!',
+      'abc123',
+      'あいうえお',
+      '・',
+      // 修正1周目：屋根・電源の語を含む、読めない文
+      '屋内は有料',
+      '館内利用者のみ',
+      '館内工事中',
+      'テラス席のみ',
+      '屋根の下のみ',
+      '※館内は宿泊者専用',
+      '（屋内のみ）',
+      '館内撤去済み',
+      '屋内はあり',
+      '電源工事のため閉鎖中',
+      '屋根は故障中',
+      '電源は故障中',
+      '充電式ライト',
+      // 「〇〇用」は決めた語だけ
+      '会員用テーブル',
+      '宿泊者用カウンター',
+      '平日用ベンチ',
+      '夜間用照明',
+      '故障中用ベンチ',
+      '撤去予定用ベンチ',
+      '会員限定用ベンチ',
+      '予約者用テーブル',
+      '有料会員用デスク',
+      '来館者用ベンチ',
+      // 席・座るもの・机の語尾は「あり」「なし」と数だけ
+      'カウンター席可',
+      'カウンター席不可',
+      'テーブル席不可',
+      'テーブル席×',
+      '席不可',
+      '席×',
+      'カウンター不可',
+      '机不可',
+      '座席不可',
+      'ベンチ○',
+      'トイレ不可',
+      // 「有料」は駐車場・駐輪場・トイレの前だけ
+      '有料テーブル',
+      '有料カウンター',
+      '有料デスク',
+      '有料の机',
+      '有料ベンチ',
+      '無料ベンチ',
+      '有料Wi-Fi',
+      // かっこの中身は決まった形だけ
+      '席（一部のみ）',
+      'カウンター席（平日のみ）',
+      'テーブル（有料・1時間100円）',
+      'カウンター（宿泊者専用）',
+      '机（予約制）',
+      'カウンター席(使用不可)',
+      'テーブル席（宿泊者のみ・1時間100円）',
+      'カウンター席（電気は使えません）',
+      'ベンチ（有料）',
+      'トイレ（故障中）',
+      'ベンチ（）',
+      'ベンチ（背もたれあり・故障中）',
+      'ベンチ（未確認）',
+    ];
+    const labels = (facilities: string[]) => {
+      const v = expectAgreement(make({ facilities }));
+      return `${v.roof}・${v.power}`;
+    };
+    const arrangements = (text: string, other: string) => [
+      [other, text],
+      [text, other],
+      [text, 'ベンチ', other],
+    ];
+    const wrong: string[] = [];
+    let checked = 0;
+    for (const [text, roof, power] of READABLE) {
+      expect([text, labels([text])]).toEqual([text, `${roof}・${power}`]);
+      for (const [others, expected] of [
+        [NEUTRAL, `${roof}・${power}`],
+        [REMARKS, '屋根？・電源？'],
+      ] as const)
+        for (const other of others)
+          for (const facilities of arrangements(text, other)) {
+            const got = labels(facilities);
+            checked += 1;
+            if (got !== expected)
+              wrong.push(`${JSON.stringify(facilities)} → ${got}`);
+          }
+    }
+    expect(wrong).toEqual([]);
+    expect(REMARKS.length).toBeGreaterThanOrEqual(50);
+    expect(checked).toBeGreaterThan(5000);
+  }, 30_000);
+
+  // テスト役が足した確認（2026-12-08 の2回目）：計画の表に無い書き方の注記
+  const TESTER_POWER = [
+    '電源あり',
+    'コンセントあり',
+    'USBポートあり',
+    '充電可',
+    'スマホ充電可',
+    '電源 あり',
+    '各席にコンセントあり',
+    '有料充電スポット',
+    '電源なし',
+  ];
+  const TESTER_ROOF = [
+    '屋根あり',
+    '屋内',
+    '東屋',
+    '屋根付きベンチ',
+    '屋根 あり',
+    'テラス席',
+    '屋根なし',
+  ];
+  // 屋根・電源の語を含まない注記（料金・利用不可・故障・時間・一部・人の限定・工事・撤去・予約・未確認）
+  const TESTER_REMARKS = [
+    '有料です',
+    'ゆうりょう',
+    'ユウリョウ',
+    'ﾕｳﾘｮｳ',
+    '有 料',
+    '１時間１００円',
+    '100円/時',
+    '￥１００',
+    'コイン式',
+    'ワンドリンク制',
+    '利用不可',
+    '使用不可',
+    'つかえません',
+    '使用禁止',
+    'ＮＧ',
+    '×',
+    'ダメ',
+    'こしょう中',
+    'コショウ中',
+    '故障してます',
+    '破損',
+    '停止中',
+    '10:00〜18:00',
+    '10-18時',
+    '平日限定',
+    '土日のみ',
+    '夜間不可',
+    '営業時間内のみ',
+    '期間限定',
+    '一部',
+    '窓際のみ',
+    '奥の席だけ',
+    '数席のみ',
+    '2席のみ',
+    'カウンターのみ',
+    'カウンター席のみ',
+    'テーブル席限定',
+    '宿泊者限定',
+    '会員のみ',
+    '関係者以外不可',
+    '要会員登録',
+    '工事中',
+    '改修中',
+    '改装のため閉鎖',
+    '立入禁止',
+    '撤去済み',
+    '撤去予定',
+    '廃止',
+    'サービス終了',
+    'なくなりました',
+    '予約制',
+    '要予約',
+    '受付で申請',
+    '未調査',
+    '多分あり',
+    'あるかも',
+    // 設備の項目の形に近いが、合わないもの
+    '有料席',
+    '有料の席',
+    '専用ベンチ',
+    '親子専用ベンチ',
+    '多目的専用トイレ',
+    '有料専用駐車場',
+    '一部用ベンチ',
+    'ベンチ(故障中',
+    'ベンチ故障中)',
+    'ベンチ[故障中]',
+    'ベンチ【故障中】',
+    'ベンチ「故障中」',
+    'ベンチ((故障中))',
+    'ベンチ(a)(b)',
+    '（故障中）ベンチ',
+    'ベンチ（故障中）あり',
+    'ベンチ:故障中',
+    'ベンチ→故障中',
+    'ベンチ※故障中',
+    'ベンチは故障中',
+    'ベンチも有料',
+    'ベンチ有料',
+    'ベンチのみ',
+    'ベンチ専用',
+    'トイレ、有料',
+    'ベンチ/有料',
+    'ベンチ|故障中',
+    'ベンチ\n有料',
+    'ベンチ\t故障中',
+    'OSM上のタグ：故障中',
+    'OSM上のタグ：',
+    'OSM上のタグ：OSM上のタグ：ベンチ',
+    // 設備の項目の修飾・語尾だけ
+    '無料',
+    'フリー',
+    '多目的',
+    '親子',
+    '可',
+    '不可',
+    '○',
+    '設置済み',
+    // 屋根・電源に近いが、語に入っていないもの
+    '軒下',
+    'アーケード内',
+    '庇あり',
+    '雨天時は不可',
+    '地下',
+    'モバイルバッテリーレンタル',
+    '給電可',
+    'タップあり',
+    '停電中',
+  ];
+
+  it('tester: turns roof and power unknown for remark lines written in other notations, wherever they are placed', () => {
+    const wrong: string[] = [];
+    let checked = 0;
+    const check = (facilities: string[], amenities?: object) => {
+      const v = expectAgreement(
+        make({ facilities, ...(amenities ? { amenities } : {}) }),
+      );
+      checked += 1;
+      if (v.roof !== '屋根？' || v.power !== '電源？')
+        wrong.push(`${JSON.stringify(facilities)} → ${v.roof}・${v.power}`);
+    };
+    for (const remark of TESTER_REMARKS) {
+      for (const text of [...TESTER_POWER, ...TESTER_ROOF]) {
+        check([text, remark]);
+        check([remark, text]);
+        check([text, 'ベンチ', 'トイレあり', remark]);
+      }
+      check(['屋根あり', '電源あり', remark]);
+      check([remark], { power: true, indoor: true });
+    }
+    expect(wrong).toEqual([]);
+    expect(checked).toBeGreaterThan(5000);
+  }, 30_000);
+
+  it('tester: never reads a line once a remark is written into the same line', () => {
+    const JOINS = [
+      '',
+      ' ',
+      '　',
+      '・',
+      '、',
+      '/',
+      '|',
+      ':',
+      '※',
+      ' ※',
+      '-',
+      '→',
+      '\n',
+      '\t',
+      'は',
+      'ですが',
+    ];
+    const WRAPS = [
+      ['(', ')'],
+      ['（', '）'],
+      ['[', ']'],
+      ['【', '】'],
+      ['「', '」'],
+      [' (', ')'],
+    ];
+    // 「有料」＋「電源あり」などは有料充電の形に合うので、ここでは料金以外の注記だけを使う
+    const remarks = TESTER_REMARKS.filter(
+      (remark) => !/^(?:有料|無料|フリー|可|不可|○|×|設置済み)/.test(remark),
+    );
+    const wrong: string[] = [];
+    let checked = 0;
+    for (const [texts, kind] of [
+      [TESTER_POWER, 'power'],
+      [TESTER_ROOF, 'roof'],
+    ] as const)
+      for (const text of texts)
+        for (const remark of remarks) {
+          const lines = [
+            ...JOINS.flatMap((join) => [
+              text + join + remark,
+              remark + join + text,
+            ]),
+            ...WRAPS.flatMap(([open, close]) => [
+              text + open + remark + close,
+              open + remark + close + text,
+            ]),
+          ];
+          for (const line of lines) {
+            const v = expectAgreement(make({ facilities: [line] }));
+            checked += 1;
+            const got = kind === 'power' ? v.power : v.roof;
+            if (got !== (kind === 'power' ? '電源？' : '屋根？'))
+              wrong.push(`${JSON.stringify(line)} → ${got}`);
+          }
+        }
+    expect(wrong).toEqual([]);
+    expect(checked).toBeGreaterThan(30000);
+  }, 60_000);
+
+  it.each<Row>([
+    // 語と語尾の間が空白でないもの・後ろに何か付くものは読まない
+    ...many([
+      ['屋根\tあり'],
+      ['屋根 あり。', '故障中'],
+      ['屋根 あり（一部）'],
+      ['電源 あり?'],
+      ['電源 あり？'],
+      ['電源 あり※'],
+      ['電源 なし?'],
+      ['電源 有料'],
+      ['電源 あり 有料'],
+      ['有料 充電 あり'],
+      ['テラス あり'],
+      ['東屋 あり'],
+      ['屋根 あり', '屋根 なし'],
+      ['電源 あり', '電源 なし'],
+    ]),
+    [['屋根  あり'], undefined, '屋根あり', '電源？'],
+    [['電源 ありません'], undefined, '屋根？', '電源なし'],
+    [['屋根 ありません'], undefined, '屋根なし', '電源？'],
+    // 東屋：決まった形以外は読まない
+    ...many([
+      ['東屋風ベンチ'],
+      ['東屋跡'],
+      ['旧東屋'],
+      ['東屋撤去'],
+      ['東屋（屋根なし）'],
+      ['東屋あり', '屋根はありません'],
+      ['屋外の東屋'],
+      ['完全屋外の東屋'],
+      ['あずまやなし'],
+      ['東屋', '屋外'],
+      ['アズマヤ'],
+      ['四阿'],
+    ]),
+    [['東屋'], { indoor: true }, '屋根あり', '電源？'],
+    // スマホ充電：肯定の語尾だけ
+    ...many([
+      ['スマホ充電有'],
+      ['スマホ充電可?'],
+      ['スマホ充電可(1時間100円)'],
+      ['スマホ充電可・有料'],
+      ['有料スマホ充電可'],
+      ['スマホ充電可能性あり'],
+      ['スマホ充電可能か不明'],
+      ['スマホ充電器貸出あり'],
+      ['スマホ充電できません'],
+      ['スマホ充電は有料'],
+      ['スマホ充電可', '電源なし'],
+      ['携帯ショップで充電可'],
+      ['PC充電可'],
+    ]),
+    [['スマホ充電可'], { powerLevels: ['none'] }, '屋根？', '電源？'],
+    // USBなし：USB があるという根拠とだけ矛盾する
+    ...many([
+      ['USBなし', 'USB充電可'],
+      ['USBなし', 'USBなし'],
+      ['usb無し', 'ｕｓｂポートあり'],
+    ]),
+    [['USBなし'], { powerLevel: 'usb' }, '屋根？', '電源？'],
+    [['USBなし'], { powerLevels: ['outlet', 'usb'] }, '屋根？', '電源？'],
+    [['USBなし', '故障中'], { power: true }, '屋根？', '電源？'],
+    [['USBなし', 'コンセント有料'], undefined, '屋根？', '有料充電あり'],
+  ])('tester: %j %j → %s・%s', (facilities, amenities, roof, power) => {
+    const changes = { facilities, ...(amenities ? { amenities } : {}) };
+    const v = expectAgreement(make(changes));
+    expect(v.roof).toBe(roof);
+    expect(v.power).toBe(power);
+  });
+
+  // docs/ADDING_SPOTS.md・docs/GEMINI_SPOT_PROMPT.md の「屋根・電源の書き方」に載せた例
+  it.each<Row>([
+    [['屋根あり', 'Wi-Fiあり'], undefined, '屋根あり', '電源？'],
+    [['屋根あり・Wi-Fiあり'], undefined, '屋根？', '電源？'],
+    ...many(
+      [['屋根あり'], ['屋根付きベンチ'], ['東屋']],
+      undefined,
+      '屋根あり',
+    ),
+    [['屋内'], undefined, '屋内', '電源？'],
+    [['屋根なし'], undefined, '屋根なし', '電源？'],
+    ...many(
+      [
+        ['コンセントあり'],
+        ['USBポートあり'],
+        ['電源あり'],
+        ['充電可'],
+        ['スマホ充電可'],
+      ],
+      undefined,
+      '屋根？',
+      '電源あり',
+    ),
+    [['電源なし'], undefined, '屋根？', '電源なし'],
+    ...many(
+      [['有料充電スポット'], ['コンセント有料']],
+      undefined,
+      '屋根？',
+      '有料充電あり',
+    ),
+    ...many([
+      ['屋根付きベンチ（3人掛け）'],
+      ['Wi-Fi・電源あり'],
+      ['充電スポット'],
+      ['USBなし'],
+      ['コンセントあり ※1時間100円'],
+      ['コンセントあり', '1時間100円'],
+      ['屋根あり', '電源あり', '2階'],
+      ['屋根あり', '電源あり', '平日のみ'],
+      ['屋根あり', '電源あり', '入口付近'],
+    ]),
+    // 読めない文があれば屋根も「？」（修正1周目に変更。変更前は「屋根あり」）
+    [['屋根あり', 'コンセントあり ※1時間100円'], undefined, '屋根？', '電源？'],
+    ...many([
+      ['屋根あり', '電源あり', 'ロッカー'],
+      ['屋根あり', '電源あり', 'ベンチ（有料）'],
+      ['屋根あり', '電源あり', 'ベンチ（平日のみ）'],
+    ]),
+    ...many(
+      [
+        ['屋根あり', '電源あり', 'ベンチ3台'],
+        ['屋根あり', '電源あり', 'トイレあり'],
+        ['屋根あり', '電源あり', '自販機'],
+        ['屋根あり', '電源あり', '背もたれなし'],
+        ['屋根あり', '電源あり', 'ベンチ（背もたれあり）'],
+      ],
+      undefined,
+      '屋根あり',
+      '電源あり',
+    ),
+    [[], { roofLevel: 'roofed' }, '屋根あり', '電源？'],
+    [[], { powerLevels: ['outlet'] }, '屋根？', '電源あり'],
+    [['屋根なし'], { roofLevel: 'indoor' }, '屋根？', '電源？'],
+    [['電源なし'], { powerLevels: ['outlet'] }, '屋根？', '電源？'],
+  ])(
+    'tester: documented example %j %j → %s・%s',
+    (facilities, amenities, roof, power) => {
+      const changes = { facilities, ...(amenities ? { amenities } : {}) };
+      const v = expectAgreement(make(changes));
+      expect(v.roof).toBe(roof);
+      expect(v.power).toBe(power);
+    },
+  );
+
+  it('tester: reads 20 lines of 600 characters within a second', () => {
+    for (const unit of ['ベンチ', '(', ' ', '宿泊者用', '背もたれなし', '1']) {
+      const line = unit.repeat(600).slice(0, 596) + '用ベンチ';
+      const started = performance.now();
+      getKeyBadges(make({ facilities: Array<string>(20).fill(line) }));
+      expect(performance.now() - started).toBeLessThan(1000);
+    }
+  });
 
   it('does not show roof or power as present, absent or matching when nothing says so', () => {
     for (const changes of [

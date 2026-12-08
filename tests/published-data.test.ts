@@ -93,4 +93,26 @@ describe('published dataset', () => {
     ] as const)
       expect(count({ powerLevels: [level] })).toBe(0);
   });
+
+  it('keeps reading added roof and power lines next to the published facility lines, except free-form ones', () => {
+    // 公開中の設備の文は、屋根・電源の語を含まない。設備の項目の形に合う文（中立）は、足した「屋根あり」「電源あり」を変えない。
+    // noritake-garden の文（「噴水ひろば・せせらぎ周辺に椅子・ベンチ…」）だけは形に合わないので、屋根・電源とも「？」のまま
+    const freeForm = ['noritake-garden'];
+    expect(data.spots.length).toBe(25);
+    for (const spot of data.spots) {
+      const labels = getKeyBadges({
+        ...spot,
+        facilities: [...spot.facilities, '屋根あり', '電源あり'],
+      }).map((badge) => badge.label);
+      const unknown = freeForm.includes(spot.id);
+      expect([
+        spot.id,
+        labels.includes(unknown ? '屋根？' : '屋根あり'),
+      ]).toEqual([spot.id, true]);
+      expect([
+        spot.id,
+        labels.includes(unknown ? '電源？' : '電源あり'),
+      ]).toEqual([spot.id, true]);
+    }
+  });
 });
