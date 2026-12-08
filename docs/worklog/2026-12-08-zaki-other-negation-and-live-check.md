@@ -206,3 +206,11 @@ NOT_RUN：
 | `npm run build`                                                                                               | 成功                                               |
 | `npx playwright test tests/e2e/other-negation-filters-extra.spec.ts tests/e2e/search.spec.ts --repeat-each=3` | 24 passed・12 skipped                              |
 | `npx playwright test`（全体）                                                                                 | 441 passed・336 skipped                            |
+
+## 本番反映（2026-12-08）
+
+- PR #38 をマージ（CI 緑：`npm run check`、削除・巻き戻し・ブランチの確認）。
+- `npm run build && npx wrangler deploy`：Version ID `5aa8837c-eca2-4c95-9290-acc675e33556`。D1 のマイグレーションはなし。
+- `npm run check:live`（デプロイ直後）：OK 17件、WARN 1件、FAIL 0件。WARN は「画面のJS：再試行で回復（1回目）。最初：`/assets/main-B6cn1rpx.js` が 404」。デプロイ直後は新しいJSが配信先にまだ届かず、一時的に 404 になることが分かった（PR #37 のときの一時的な FAIL もこれと考えられる）。
+- `npm run check:live`（再実行）：OK 18件、WARN 0件、FAIL 0件。
+- 公開URL：ワンタップ「喫煙スペース」は0件（本番の25件に「喫煙」の記載が無いため、想定どおり）。ノリタケの森（`?spot=noritake-garden`）は「ベンチ」「椅子」が今までどおり出る。
