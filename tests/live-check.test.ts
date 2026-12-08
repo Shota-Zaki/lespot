@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PROTECTED_PATHS,
   MAP_STYLE_PATH,
+  RECOVERED,
+  formatLiveResults,
   TILE_JSON_URL,
   isAdminHtml,
   mainScriptPath,
@@ -555,5 +557,276 @@ describe('runLiveChecks（公開中のサイトの稼働点検）', () => {
   it('mainScriptPath は type="module" の script だけを拾う', () => {
     expect(mainScriptPath(html())).toBe(SCRIPT);
     expect(mainScriptPath('<script src="/assets/x.js"></script>')).toBeNull();
+  });
+});
+
+// 2026-12-08：FAIL の点検のやり直しと、結果の表示（計画の完了条件 B）
+describe('runLiveChecks の再試行', () => {
+  /** 呼ばれた回数ごとに違う応答を返す（最後の応答をくり返す） */
+  const sequence =
+    (...responses: Route[]): Route =>
+    () => {
+      const next = responses.length > 1 ? responses.shift()! : responses[0]!;
+      return next();
+    };
+
+  async function runRetry(
+    overrides: Record<string, Route> = {},
+    fetchImpl?: ReturnType<typeof vi.fn>,
+  ) {
+    const fetchMock = fetchImpl ?? fakeFetch(routes(overrides));
+    const sleep = vi.fn(async () => {});
+    const results = await runLiveChecks({
+      baseUrl: BASE,
+      fetch: fetchMock as unknown as typeof fetch,
+      today: TODAY,
+      retry: { delaysMs: [5, 10], sleep },
+    });
+    const urls = fetchMock.mock.calls.map(([u]) => String(u));
+    return { results, fetchMock, sleep, urls };
+  }
+  const count = (urls: string[], url: string) =>
+    urls.filter((u) => u === url).length;
+
+  it('B2：すべて正常なら、呼び出しの回数と URL は再試行なしと同じで、待たない', async () => {
+    const plain = await run();
+    const retry = await runRetry();
+    expect(retry.urls).toEqual(
+      plain.fetchMock.mock.calls.map(([u]) => String(u)),
+    );
+    expect(levels(retry.results, 'FAIL')).toEqual([]);
+    expect(levels(retry.results, 'WARN')).toEqual([]);
+    expect(retry.sleep).not.toHaveBeenCalled();
+    expect(retry.results).toEqual(plain.results);
+  });
+
+  it('B3：/api/spots が1回目だけ 503 なら、WARN（再試行で回復）にし、ほかの URL は1回ずつ', async () => {
+    const { results, urls, sleep } = await runRetry({
+      [`${BASE}/api/spots`]: sequence(
+        () => json({ error: 'x' }, 503),
+        () => json({ schemaVersion: 1, spots: [freshSpot] }),
+      ),
+    });
+    const r = find(results, '/api/spots');
+    expect(r?.level).toBe('WARN');
+    expect(r?.detail).toContain(RECOVERED);
+    expect(r?.detail).toContain('503');
+    expect(levels(results, 'FAIL')).toEqual([]);
+    expect(count(urls, `${BASE}/api/spots`)).toBe(2);
+    for (const url of new Set(urls))
+      if (url !== `${BASE}/api/spots`)
+        expect([url, count(urls, url)]).toEqual([url, 1]);
+    expect(sleep.mock.calls).toEqual([[5]]);
+    // 件数・期限切れは、やり直した後の結果
+    expect(find(results, '確認期限切れ')?.level).toBe('OK');
+  });
+
+  it('B4：/api/spots が毎回 503 なら FAIL のまま、呼び出しはちょうど3回', async () => {
+    const { results, urls, sleep } = await runRetry({
+      [`${BASE}/api/spots`]: () => json({ error: 'x' }, 503),
+    });
+    const r = find(results, '/api/spots');
+    expect(r?.level).toBe('FAIL');
+    expect(r?.detail).toContain('503');
+    expect(r?.detail).toContain('再試行2回');
+    expect(count(urls, `${BASE}/api/spots`)).toBe(3);
+    expect(sleep.mock.calls).toEqual([[5], [10]]);
+    expect(results.filter((x) => x.name === '/api/spots')).toHaveLength(1);
+  });
+
+  it('B5：古い版の HTML が指す JS が 404 でも、/ から取り直して新しい JS が 200 なら回復', async () => {
+    const OLD = '/assets/main-OLD000.js';
+    const { results, urls } = await runRetry({
+      [`${BASE}/`]: sequence(
+        () =>
+          new Response(html(OLD), { status: 200, headers: SECURITY_HEADERS }),
+        () => new Response(html(), { status: 200, headers: SECURITY_HEADERS }),
+      ),
+      [`${BASE}${OLD}`]: () => new Response('nf', { status: 404 }),
+    });
+    const js = find(results, '画面のJS');
+    expect(js?.level).toBe('WARN');
+    expect(js?.detail).toContain(RECOVERED);
+    expect(js?.detail).toContain('404');
+    expect(find(results, 'トップページ（/）')?.level).toBe('OK');
+    expect(count(urls, `${BASE}/`)).toBe(2);
+    expect(count(urls, `${BASE}${OLD}`)).toBe(1);
+    expect(count(urls, `${BASE}${SCRIPT}`)).toBe(1);
+    expect(levels(results, 'FAIL')).toEqual([]);
+  });
+
+  it('B6：【重大】の FAIL はやり直さない', async () => {
+    const { results, urls } = await runRetry({
+      [`${BASE}/api/admin/spots`]: () => json({ spots: [] }),
+    });
+    const r = find(results, '認証なしの /api/admin/spots');
+    expect(r?.level).toBe('FAIL');
+    expect(r?.detail).toContain('重大');
+    expect(r?.detail).not.toContain('再試行');
+    expect(count(urls, `${BASE}/api/admin/spots`)).toBe(1);
+  });
+
+  it('B7：WARN だけのまとまり（TileJSON）はやり直さない', async () => {
+    const { results, urls } = await runRetry({
+      [TILE_JSON_URL]: () => json({}, 500),
+    });
+    expect(find(results, 'TileJSON')?.level).toBe('WARN');
+    expect(count(urls, TILE_JSON_URL)).toBe(1);
+  });
+
+  it('B8：/ が1回目だけ接続失敗なら、トップページは回復し、残りの項目は普通に点検する', async () => {
+    const table = routes({
+      [`${BASE}/`]: sequence(
+        () => {
+          throw new TypeError('fetch failed');
+        },
+        () => new Response(html(), { status: 200, headers: SECURITY_HEADERS }),
+      ),
+    });
+    const { results } = await runRetry({}, fakeFetch(table));
+    const top = find(results, 'トップページ（/）');
+    expect(top?.level).toBe('WARN');
+    expect(top?.detail).toContain(RECOVERED);
+    expect(results.some((r) => r.detail.includes('省略'))).toBe(false);
+    expect(levels(results, 'FAIL')).toEqual([]);
+    expect(find(results, '/api/spots')?.level).toBe('OK');
+  });
+
+  it('B8：/ が3回とも接続失敗なら、/ の呼び出しは3回で、ほかの自サイトは呼ばずに「省略」の FAIL', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith(BASE)) throw new TypeError('fetch failed');
+      return json({
+        tilejson: '3.0.0',
+        vector_layers: [{ id: 'transportation' }],
+      });
+    });
+    const { results, urls } = await runRetry({}, fetchMock);
+    expect(urls.filter((u) => u.startsWith(BASE))).toEqual([
+      `${BASE}/`,
+      `${BASE}/`,
+      `${BASE}/`,
+    ]);
+    expect(find(results, 'トップページ（/）')?.level).toBe('FAIL');
+    for (const name of [
+      '/api/spots',
+      ...PROTECTED_PATHS.map((p) => `認証なしの ${p}`),
+    ]) {
+      const r = find(results, name);
+      expect(r?.level, name).toBe('FAIL');
+      expect(r?.detail, name).toContain('省略');
+    }
+  });
+
+  it('B9：やり直しを含むすべての呼び出しが GET で、ヘッダー・Cookie・本文を付けない', async () => {
+    const { fetchMock, urls } = await runRetry({
+      [`${BASE}/api/spots`]: () => json({ error: 'x' }, 503),
+      [`${BASE}/api/submissions`]: sequence(
+        () => json({}, 500),
+        () => json({ submissions: [] }),
+      ),
+    });
+    expect(urls.length).toBeGreaterThan(PROTECTED_PATHS.length + 8);
+    for (const [, init] of fetchMock.mock.calls as unknown as [
+      string,
+      RequestInit | undefined,
+    ][]) {
+      expect(init?.method).toBe('GET');
+      expect(init?.headers).toBeUndefined();
+      expect(init?.credentials).toBeUndefined();
+      expect(init?.body).toBeUndefined();
+    }
+  });
+
+  it('B10：200 で JSON でない本文なら、FAIL の detail に状態コードを入れ、本文は出さない', async () => {
+    const notJson = () =>
+      new Response('secret-body', {
+        headers: { 'content-type': 'application/json' },
+      });
+    for (const path of [
+      '/api/spots',
+      '/api/submissions',
+      '/api/auth-providers',
+    ]) {
+      const { results } = await run({ [`${BASE}${path}`]: notJson });
+      const r = find(results, path);
+      expect(r?.level, path).toBe('FAIL');
+      expect(r?.detail, path).toContain('200');
+      expect(r?.detail, path).not.toContain('secret-body');
+    }
+  });
+});
+
+describe('formatLiveResults（表示する行）', () => {
+  const sample: LiveResult[] = [
+    {
+      group: '画面',
+      name: 'トップページ（/）',
+      level: 'OK',
+      detail: '200 HTML',
+    },
+    {
+      group: '画面',
+      name: '画面のJS',
+      level: 'WARN',
+      detail: `${RECOVERED}（1回目）。最初：/assets/main-A.js が 404`,
+    },
+    {
+      group: '公開API',
+      name: '/api/spots',
+      level: 'FAIL',
+      detail: '状態 503（再試行2回でも失敗）',
+    },
+    {
+      group: '認証',
+      name: '認証なしの /api/favorites',
+      level: 'FAIL',
+      detail: '401を期待、状態 500',
+    },
+    {
+      group: '外部（タイル）',
+      name: 'TileJSON',
+      level: 'WARN',
+      detail: 'x が 500',
+    },
+  ];
+
+  it('B11：区分ごとの表の後、「結果：」の直前に FAIL と回復の一覧を出す', () => {
+    const lines = formatLiveResults(sample);
+    const last = lines.at(-1)!;
+    expect(last).toBe('結果：OK 1件、WARN 2件、FAIL 2件');
+    const failAt = lines.findIndex((l) => l.startsWith('FAIL の項目'));
+    const recoveredAt = lines.findIndex((l) =>
+      l.startsWith('再試行で回復した項目'),
+    );
+    const tableEnd = lines.findIndex((l) => l.includes('TileJSON'));
+    expect(tableEnd).toBeLessThan(failAt);
+    expect(failAt).toBeLessThan(recoveredAt);
+    expect(lines.slice(failAt + 1, failAt + 3)).toEqual([
+      '  - 公開API／/api/spots：状態 503（再試行2回でも失敗）',
+      '  - 認証／認証なしの /api/favorites：401を期待、状態 500',
+    ]);
+    expect(lines[recoveredAt + 1]).toBe(
+      `  - 画面／画面のJS：${RECOVERED}（1回目）。最初：/assets/main-A.js が 404`,
+    );
+    expect(lines.slice(recoveredAt + 2)).toEqual(['', last]);
+    expect(lines).toContain('■ 公開API');
+    expect(lines).toContain(
+      '  FAIL  /api/spots：状態 503（再試行2回でも失敗）',
+    );
+  });
+
+  it('B11：FAIL も回復も無ければ、表の後は今までと同じ「結果：」の行だけ', () => {
+    const ok = sample.filter((r) => r.level === 'OK' || r.name === 'TileJSON');
+    expect(formatLiveResults(ok)).toEqual([
+      '',
+      '■ 画面',
+      '  OK    トップページ（/）：200 HTML',
+      '',
+      '■ 外部（タイル）',
+      '  WARN  TileJSON：x が 500',
+      '',
+      '結果：OK 1件、WARN 1件、FAIL 0件',
+    ]);
   });
 });
