@@ -1,0 +1,61 @@
+/* 画面の知らせ（トースト）。検索欄・ワンタップ・右上の列に重ねないよう、下に置く。
+   PC：下のドック（下端 max(14px, 安全域)・高さ 72px）の 12px 上。横は中央。ただし中心は
+   左から 640px より左へ行かない（左のパネルと検索条件の面を避ける） */
+.bar {
+  position: absolute;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 84px);
+  left: max(50%, 640px);
+  transform: translateX(-50%);
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 288px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #172625;
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.45;
+  box-shadow: 0 8px 24px rgba(15, 25, 27, 0.28);
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 0.95rem;
+}
+
+.close:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+@media (max-width: 799px) {
+  /* スマホ：左端 12px、右端はズームのつまみの帯を避けて 56px あけ、その範囲の中央。
+     下端は画面の下から 146px（下のドックと同じ式で安全域を足す） */
+  .bar {
+    left: 12px;
+    right: 56px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 134px);
+    width: fit-content;
+    max-width: none;
+    margin-inline: auto;
+    transform: none;
+  }
+
+  /* パネル（または持ち上げた現在地ボタン）の上。高さは App が測って渡す */
+  .bar.lifted {
+    bottom: var(--notice-lift);
+  }
+}

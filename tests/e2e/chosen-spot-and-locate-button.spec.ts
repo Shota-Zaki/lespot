@@ -173,7 +173,7 @@ async function expectAt(page: Page, base: Box) {
 /** 起動時の位置情報の通知（トースト）を閉じる。閉じると、現在地ボタンの上の吹き出しに同じ知らせが出る */
 async function dismissToast(page: Page) {
   const close = page.getByRole('button', { name: '通知を閉じる' });
-  // 知らせは自分で消えることがある（4秒）。押す前に消えたら、そのまま進む
+  // 知らせは自分で消えることがある（8秒）。押す前に消えたら、そのまま進む
   await close.click({ timeout: 1000 }).catch(() => undefined);
   await expect(close).toHaveCount(0);
 }

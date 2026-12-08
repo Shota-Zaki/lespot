@@ -1926,9 +1926,9 @@ it('says nothing when a spot is chosen from the suggestions or the saved places 
 
 // ---- ここから下は、「絞り込みを外して表示しました」の知らせを残さない動き（2026-12-08、修正1周目） ----
 
-/** この長さのタイマーで知らせを消す（現在地の知らせと同じ4秒） */
-const NOTICE_MS = 4000;
-/** setTimeout を見張り、4秒のタイマーの中身を取り出せるようにする（4秒待たずに確かめるため） */
+/** この長さのタイマーで知らせを消す（現在地の知らせと同じ8秒） */
+const NOTICE_MS = 8000;
+/** setTimeout を見張り、8秒のタイマーの中身を取り出せるようにする（8秒待たずに確かめるため） */
 function watchNoticeTimers() {
   const spy = vi.spyOn(window, 'setTimeout');
   return {
@@ -2007,7 +2007,7 @@ it.each(['a one-tap filter', 'a filter in the drawer', 'the search text'])(
   },
 );
 
-it('removes the notice by itself after four seconds', async () => {
+it('removes the notice by itself after eight seconds', async () => {
   const timers = watchNoticeTimers();
   render(<App />);
   await ready();
@@ -2017,7 +2017,7 @@ it('removes the notice by itself after four seconds', async () => {
   await expectOpenedUnfiltered(spotB);
   expect(timers.callbacks()).toHaveLength(1);
 
-  // 4秒たった（タイマーの中身を動かす）
+  // 8秒たった（タイマーの中身を動かす）
   act(() => timers.callbacks()[0]?.());
   expect(screen.queryByText(UNFILTERED)).not.toBeInTheDocument();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -2029,8 +2029,8 @@ it('removes the notice by itself after four seconds', async () => {
   expect(currentPath()).toBe(`/?spot=${spotB.id}`);
 });
 
-it('does not remove another notice after four seconds, even one that replaced the unfiltered notice', async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined);
+it('does not remove another notice after eight seconds, even one that replaced the unfiltered notice', async () => {
+  const writeText = vi.fn().mockRejectedValue(new Error('denied'));
   vi.stubGlobal('navigator', { clipboard: { writeText } });
   const timers = watchNoticeTimers();
   render(<App />);
@@ -2039,17 +2039,17 @@ it('does not remove another notice after four seconds, even one that replaced th
   await chooseFromSuggestions('カフェ', spotB.name);
   await expectOpenedUnfiltered(spotB);
 
-  // 別の知らせに置き換わる（「リンクをコピーしました」は自分では消えない）
+  // 別の知らせに置き換わる（「リンクをコピーできませんでした…」は自分では消えない）
   await userEvent.click(screen.getByRole('button', { name: '共有' }));
-  expect(await screen.findByRole('status')).toHaveTextContent(COPIED);
+  expect(await screen.findByRole('status')).toHaveTextContent(COPY_FAILED);
   expect(timers.callbacks()).toHaveLength(1);
 
-  // 前の知らせの4秒がたっても、置き換わった知らせは消さない
+  // 前の知らせの8秒がたっても、置き換わった知らせは消さない
   act(() => timers.callbacks()[0]?.());
-  expect(screen.getByRole('status')).toHaveTextContent(COPIED);
+  expect(screen.getByRole('status')).toHaveTextContent(COPY_FAILED);
 });
 
-it('cancels the pending four seconds when the page goes away', async () => {
+it('cancels the pending eight seconds when the page goes away', async () => {
   const clear = vi.spyOn(window, 'clearTimeout');
   const set = vi.spyOn(window, 'setTimeout');
   const { unmount } = render(<App />);
