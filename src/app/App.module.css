@@ -575,8 +575,22 @@
     max-height: calc(100dvh - 122px);
   }
 
+  /* 「詳細を見る」：縦に並べ、詳細の入れ物がシートの残りの高さを使って、その中だけスクロールする。
+     見出し・ボタンの列は縮めない。シートははみ出しを切るので、入れ物がシートより長いと最後が届かなくなる */
   .placeExpanded {
+    display: flex;
+    flex-direction: column;
     max-height: min(74dvh, 720px);
+  }
+
+  .placeExpanded > * {
+    flex: none;
+  }
+
+  .placeExpanded > .expandedDetails {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
   }
 
   .panelHeader,
@@ -586,10 +600,6 @@
 
   .placeActions {
     padding: 3px 16px 15px;
-  }
-
-  .expandedDetails {
-    max-height: 45dvh;
   }
 
   .infoPanel {
