@@ -123,6 +123,53 @@ describe('published dataset', () => {
       expect(count({ deskLevels: [level] })).toBe(0);
   });
 
+  it('keeps seating types and reads smoking, Wi-Fi and air conditioning only from facility lines', () => {
+    // 2026-12-08：喫煙・Wi-Fi・空調・椅子の種類の打ち消し。椅子の種類は今までどおり（指揮役の決定 1）、
+    // 喫煙は conditions の「園内禁煙」を読まなくなるので、「禁煙（近くに喫煙所なし）」は 1→0件（既定の案）
+    expect(data.spots.length).toBe(25);
+    const ids = (filters: Partial<Filters>): string[] =>
+      searchSpots(
+        data.spots,
+        areas[0],
+        { ...defaultFilters, radius: 250000, ...filters },
+        '2026-12-05',
+      ).map(({ spot }) => spot.id);
+    expect(ids({})).toHaveLength(25);
+    expect(ids({ seatingTypes: ['bench'] })).toHaveLength(24);
+    expect(ids({ seatingTypes: ['bench'] })).not.toContain('tsuruma-park');
+    expect(ids({ seatingTypes: ['chair'] })).toEqual(['noritake-garden']);
+    expect(ids({ seatingTypes: ['single_chair'] })).toEqual([
+      'noritake-garden',
+    ]);
+    for (const type of [
+      'sofa',
+      'bench_backrest',
+      'bench_backless',
+      'counter',
+      'other',
+    ] as const)
+      expect([type, ids({ seatingTypes: [type] })]).toEqual([type, []]);
+    expect(ids({ smokingSpace: true })).toEqual([]);
+    for (const level of ['allowed', 'no_smoking_nearby', 'no_smoking'] as const)
+      expect([level, ids({ smokingLevels: [level] })]).toEqual([level, []]);
+    for (const level of ['strong', 'weak', 'none'] as const)
+      expect([level, ids({ acLevels: [level] })]).toEqual([level, []]);
+    for (const level of ['yes', 'no'] as const)
+      expect([level, ids({ wifiLevels: [level] })]).toEqual([level, []]);
+    const tagCount = (tag: string) =>
+      data.spots.filter((spot) => getSpotAmenityTags(spot).includes(tag))
+        .length;
+    expect(tagCount('ベンチ')).toBe(24);
+    expect(tagCount('椅子')).toBe(1);
+    for (const tag of ['ソファ', 'カウンター', 'Wi-Fi', '喫煙スペース'])
+      expect([tag, tagCount(tag)]).toEqual([tag, 0]);
+    for (const spot of data.spots)
+      expect([
+        spot.id,
+        getKeyBadges(spot).some((badge) => badge.kind === 'smoking'),
+      ]).toEqual([spot.id, false]);
+  });
+
   it('keeps reading added roof and power lines next to the published facility lines, except free-form ones', () => {
     // 公開中の設備の文は、屋根・電源の語を含まない。設備の項目の形に合う文（中立）は、足した「屋根あり」「電源あり」を変えない。
     // noritake-garden の文（「噴水ひろば・せせらぎ周辺に椅子・ベンチ…」）だけは形に合わないので、屋根・電源とも「？」のまま

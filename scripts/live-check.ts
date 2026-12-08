@@ -29,7 +29,20 @@ export interface LiveCheckOptions {
   localSpotCount?: number;
   /** 確認期限の判定に使う日付（テスト用）。既定は今日（UTC） */
   today?: string;
+  /**
+   * FAIL の点検のやり直し。既定はやり直さない（入口の scripts/check-live.ts が有効にする）。
+   * delaysMs の数だけ、FAIL を含む点検のまとまりを待ってからやり直す（例：[5000, 10000] は5秒後と、その10秒後）。
+   * 【重大】の FAIL と、WARN だけのまとまり（地図タイル）はやり直さない。sleep はテストで待たないためのもの
+   */
+  retry?: {
+    delaysMs: readonly number[];
+    sleep?: (ms: number) => Promise<void>;
+  };
 }
+
+/** やり直しで FAIL が無くなった項目の detail の先頭（その項目は WARN にする） */
+export const RECOVERED = '再試行で回復';
+const CRITICAL = '【重大】';
 
 /**
  * 地図のスタイル（自サイトの public/map-style.json。src/lib/roadMapStyle.ts の MAP_STYLE_PATH）と、
@@ -104,41 +117,125 @@ export async function runLiveChecks(
   const base = options.baseUrl.replace(/\/+$/, '');
   const today = options.today ?? new Date().toISOString().slice(0, 10);
   const results: LiveResult[] = [];
+  /** いま点検しているまとまりの結果の置き場（やり直しのため、まとまりごとに分ける） */
+  let sink: LiveResult[] = results;
   const add = (
     group: LiveResult['group'],
     name: string,
     level: LiveLevel,
     detail: string,
-  ) => results.push({ group, name, level, detail });
+  ) => sink.push({ group, name, level, detail });
+
+  /** いまの項目（step）で受け取った応答の状態コード。応答の後の失敗の説明に入れる */
+  let seen: { status?: number } = {};
 
   /**
    * GET だけ。ヘッダーは付けない。
    * 転送は、画面（/・JS・/admin.html）ではたどり、API では たどらずに 3xx のまま受け取る。
    */
-  const get = (url: string, redirect: RequestRedirect = 'follow') =>
-    options.fetch(url, {
+  const get = async (url: string, redirect: RequestRedirect = 'follow') => {
+    const target = seen;
+    const res = await options.fetch(url, {
       method: 'GET',
       redirect,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    target.status = res.status;
+    return res;
+  };
 
-  /** 1項目を調べる。例外（通信失敗・タイムアウト・JSONの解析失敗）は失敗時の段階にする */
+  /**
+   * 1項目を調べる。例外（通信失敗・タイムアウト・JSONの解析失敗）は失敗時の段階にする。
+   * 応答を受け取った後の失敗（JSON として読めない・形式が違う）は、状態コードを添える（本文は出さない）
+   */
   async function step(
     group: LiveResult['group'],
     name: string,
     onError: LiveLevel,
     body: () => Promise<void>,
   ) {
+    const outer = seen;
+    const own: { status?: number } = {};
+    seen = own;
     try {
       await body();
     } catch (error) {
-      add(group, name, onError, `確認できません：${message(error)}`);
+      const status = own.status === undefined ? '' : `（状態 ${own.status}）`;
+      add(group, name, onError, `確認できません：${message(error)}${status}`);
+    } finally {
+      seen = outer;
+    }
+  }
+
+  const delays = options.retry?.delaysMs ?? [];
+  const sleep =
+    options.retry?.sleep ??
+    ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+
+  /** まとまりを1回点検し、その結果を返す */
+  async function attempt(body: () => Promise<void>): Promise<LiveResult[]> {
+    const outer = sink;
+    const out: LiveResult[] = [];
+    sink = out;
+    try {
+      await body();
+    } finally {
+      sink = outer;
+    }
+    return out;
+  }
+
+  /** やり直すのは、FAIL があり、【重大】の FAIL も「省略」（通信していない）も無いまとまりだけ */
+  const retryable = (list: readonly LiveResult[]) =>
+    list.some((r) => r.level === 'FAIL') &&
+    !list.some(
+      (r) =>
+        (r.level === 'FAIL' && r.detail.includes(CRITICAL)) ||
+        r.detail.startsWith('省略'),
+    );
+
+  /**
+   * 点検のまとまり（1回の通信のまとまり）。FAIL があれば、retry の待ち時間の数だけやり直す。
+   * やり直しで FAIL が無くなれば、最初に FAIL だった項目を WARN（再試行で回復）にし、最初の detail を残す。
+   * 最後まで FAIL なら、最後の結果の FAIL にやり直しの回数を添える
+   */
+  async function unit(body: () => Promise<void>) {
+    const first = await attempt(body);
+    let last = first;
+    let tries = 0;
+    while (tries < delays.length && retryable(last)) {
+      await sleep(delays[tries]!);
+      tries += 1;
+      last = await attempt(body);
+    }
+    if (tries === 0) {
+      results.push(...last);
+      return;
+    }
+    const failed = last.some((r) => r.level === 'FAIL');
+    for (const r of last) {
+      const before = first.find(
+        (f) => f.level === 'FAIL' && f.group === r.group && f.name === r.name,
+      );
+      if (failed)
+        results.push(
+          r.level === 'FAIL'
+            ? { ...r, detail: `${r.detail}（再試行${tries}回でも失敗）` }
+            : r,
+        );
+      else if (before)
+        results.push({
+          ...r,
+          level: 'WARN',
+          detail: `${RECOVERED}（${tries}回目）。最初：${before.detail}`,
+        });
+      else results.push(r);
     }
   }
 
   /**
    * トップページに接続できない・時間切れなら、残りの自サイトの項目は待たずに FAIL として出す
-   * （応答のないホストで1項目ごとに10秒待たないため）
+   * （応答のないホストで1項目ごとに10秒待たないため）。自サイトの項目は1つずつ、FAIL ならやり直せるまとまりにする
    */
   let topReached = true;
   async function siteStep(
@@ -146,79 +243,86 @@ export async function runLiveChecks(
     name: string,
     body: () => Promise<void>,
   ) {
-    if (!topReached) {
-      add(group, name, 'FAIL', '省略（トップページに届かないため）');
-      return;
-    }
-    await step(group, name, 'FAIL', body);
+    await unit(async () => {
+      if (!topReached) {
+        add(group, name, 'FAIL', '省略（トップページに届かないため）');
+        return;
+      }
+      await step(group, name, 'FAIL', body);
+    });
   }
 
   // ---- 画面 ----
-  await step('画面', 'トップページ（/）', 'FAIL', async () => {
-    let res: Response;
-    try {
-      res = await get(`${base}/`);
-    } catch (error) {
-      topReached = false;
-      throw error;
-    }
-    if (res.status !== 200 || !isHtml(res)) {
+  // トップページ・セキュリティヘッダー・画面のJS・手元のビルドとの一致は1つのまとまり（やり直すときは / から取り直す。
+  // 反映の途中で古い版の HTML が指す JS が 404 になることがあるため）
+  await unit(() =>
+    step('画面', 'トップページ（/）', 'FAIL', async () => {
+      topReached = true;
+      let res: Response;
+      try {
+        res = await get(`${base}/`);
+      } catch (error) {
+        topReached = false;
+        throw error;
+      }
+      if (res.status !== 200 || !isHtml(res)) {
+        add(
+          '画面',
+          'トップページ（/）',
+          'FAIL',
+          `状態 ${res.status}、種類 ${res.headers.get('content-type') ?? 'なし'}（200のHTMLを期待）`,
+        );
+        return;
+      }
+      // 本文を読み終えてから OK を記録する（読み込みの失敗で OK と FAIL が両方出ないように）
+      const html = await res.text();
+      add('画面', 'トップページ（/）', 'OK', '200 HTML');
+
+      const missing = [
+        res.headers.get('content-security-policy') ? null : 'CSP',
+        res.headers.get('x-content-type-options')?.toLowerCase() === 'nosniff'
+          ? null
+          : 'X-Content-Type-Options: nosniff',
+        res.headers.get('referrer-policy') ? null : 'Referrer-Policy',
+        res.headers.get('permissions-policy') ? null : 'Permissions-Policy',
+      ].filter((x) => x !== null);
       add(
         '画面',
-        'トップページ（/）',
-        'FAIL',
-        `状態 ${res.status}、種類 ${res.headers.get('content-type') ?? 'なし'}（200のHTMLを期待）`,
+        'セキュリティヘッダー',
+        missing.length === 0 ? 'OK' : 'FAIL',
+        missing.length === 0
+          ? 'CSP・nosniff・Referrer-Policy・Permissions-Policy あり'
+          : `ありません：${missing.join('、')}（public/_headers を確認）`,
       );
-      return;
-    }
-    // 本文を読み終えてから OK を記録する（読み込みの失敗で OK と FAIL が両方出ないように）
-    const html = await res.text();
-    add('画面', 'トップページ（/）', 'OK', '200 HTML');
 
-    const missing = [
-      res.headers.get('content-security-policy') ? null : 'CSP',
-      res.headers.get('x-content-type-options')?.toLowerCase() === 'nosniff'
-        ? null
-        : 'X-Content-Type-Options: nosniff',
-      res.headers.get('referrer-policy') ? null : 'Referrer-Policy',
-      res.headers.get('permissions-policy') ? null : 'Permissions-Policy',
-    ].filter((x) => x !== null);
-    add(
-      '画面',
-      'セキュリティヘッダー',
-      missing.length === 0 ? 'OK' : 'FAIL',
-      missing.length === 0
-        ? 'CSP・nosniff・Referrer-Policy・Permissions-Policy あり'
-        : `ありません：${missing.join('、')}（public/_headers を確認）`,
-    );
+      const script = mainScriptPath(html);
+      if (!script) {
+        add('画面', '画面のJS', 'FAIL', 'HTMLに /assets/*.js がありません');
+        return;
+      }
+      await step('画面', '画面のJS', 'FAIL', async () => {
+        const js = await get(`${base}${script}`);
+        add(
+          '画面',
+          '画面のJS',
+          js.status === 200 ? 'OK' : 'FAIL',
+          `${script} が ${js.status}`,
+        );
+      });
 
-    const script = mainScriptPath(html);
-    if (!script) {
-      add('画面', '画面のJS', 'FAIL', 'HTMLに /assets/*.js がありません');
-      return;
-    }
-    await step('画面', '画面のJS', 'FAIL', async () => {
-      const js = await get(`${base}${script}`);
-      add(
-        '画面',
-        '画面のJS',
-        js.status === 200 ? 'OK' : 'FAIL',
-        `${script} が ${js.status}`,
-      );
-    });
-
-    if (options.distIndexHtml !== undefined) {
-      const local = mainScriptPath(options.distIndexHtml);
-      add(
-        '画面',
-        '手元のビルドとの一致',
-        local === script ? 'OK' : 'WARN',
-        local === script
-          ? `同じ版（${script}）`
-          : `配信中 ${script}、手元の dist は ${local ?? '不明'}（未デプロイか、手元のビルドが古い）`,
-      );
-    }
-  });
+      if (options.distIndexHtml !== undefined) {
+        const local = mainScriptPath(options.distIndexHtml);
+        add(
+          '画面',
+          '手元のビルドとの一致',
+          local === script ? 'OK' : 'WARN',
+          local === script
+            ? `同じ版（${script}）`
+            : `配信中 ${script}、手元の dist は ${local ?? '不明'}（未デプロイか、手元のビルドが古い）`,
+        );
+      }
+    }),
+  );
 
   await siteStep('画面', '管理画面（/admin.html）', async () => {
     const url = `${base}/admin.html`;
@@ -485,4 +589,38 @@ export async function runLiveChecks(
   });
 
   return results;
+}
+
+const MARK = { OK: 'OK  ', WARN: 'WARN', FAIL: 'FAIL' } as const;
+
+/**
+ * 結果を表示する行にする（scripts/check-live.ts が1行ずつ出す）。
+ * 区分ごとの表 → FAIL の一覧 → 再試行で回復した項目の一覧 → 「結果：」の行。
+ * 一覧は、FAIL・回復が1件以上あるときだけ出す（最後の行の近くで、何が落ちたかが分かるように）
+ */
+export function formatLiveResults(results: readonly LiveResult[]): string[] {
+  const lines: string[] = [];
+  let group = '';
+  for (const r of results) {
+    if (r.group !== group) {
+      group = r.group;
+      lines.push('', `■ ${group}`);
+    }
+    lines.push(`  ${MARK[r.level]}  ${r.name}：${r.detail}`);
+  }
+  const fails = results.filter((r) => r.level === 'FAIL');
+  const warns = results.filter((r) => r.level === 'WARN');
+  const recovered = warns.filter((r) => r.detail.startsWith(RECOVERED));
+  const list = (title: string, items: readonly LiveResult[]) => {
+    if (items.length === 0) return;
+    lines.push('', title);
+    for (const r of items) lines.push(`  - ${r.group}／${r.name}：${r.detail}`);
+  };
+  list(`FAIL の項目（${fails.length}件）`, fails);
+  list(`再試行で回復した項目（${recovered.length}件。WARN）`, recovered);
+  lines.push(
+    '',
+    `結果：OK ${results.length - fails.length - warns.length}件、WARN ${warns.length}件、FAIL ${fails.length}件`,
+  );
+  return lines;
 }
