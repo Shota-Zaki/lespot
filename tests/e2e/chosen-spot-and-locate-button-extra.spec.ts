@@ -43,10 +43,10 @@ async function start(page: Page) {
   await expect(listButton(page)).toHaveAttribute('aria-label', /（\d+件）/);
   await dismissToast(page);
 }
-/** 出ている知らせ（トースト）を閉じる。知らせは検索欄の上に重なって出る */
+/** 出ている知らせ（トースト）を閉じる。知らせは下のドックの上（スマホ幅はパネルの上か、画面の下のほう）に出る */
 async function dismissToast(page: Page) {
   const close = page.getByRole('button', { name: '通知を閉じる' });
-  // 知らせは自分で消えることがある（4秒）。押す前に消えたら、そのまま進む
+  // 知らせは自分で消えることがある（8秒）。押す前に消えたら、そのまま進む
   await close.click({ timeout: 1000 }).catch(() => undefined);
   await expect(close).toHaveCount(0);
 }
@@ -228,7 +228,7 @@ test('drops stacked filters from the filter drawer (category, cost tier, power) 
   await expect(notice(page)).toBeVisible();
   expect(pathOf(page)).toBe('/?spot=noritake-garden');
 
-  // 知らせは検索欄の上に重なるので、閉じてから検索条件を開く
+  // 知らせを閉じてから検索条件を開く（スマホ幅では、知らせが検索条件の面に重なるため）
   await dismissToast(page);
   await page.getByRole('button', { name: /^検索条件を開く/ }).click();
   await expect(page.getByLabel('カテゴリ')).toHaveValue('all');
