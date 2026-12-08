@@ -48,14 +48,21 @@ export type SearchResult = {
   fromUser?: number;
 };
 
-/** 設備の文から読む項目。屋根と電源は下の resolveRoofLevel・resolvePowerState で決める */
-const AMENITY_PATTERNS = {
+/**
+ * 設備の文から読むトイレ・机・自販機の語（下の readItemText で読む）。屋根と電源は resolveRoofLevel・resolvePowerState で決める。
+ * 机は「サイドテーブル」「小テーブル」を先に書く（一致した語の全体を取るため）。
+ * 同じ語は、設備の名前だけの行の部品にもある：トイレ・お手洗い・化粧室・自販機・自動販売機は OTHER_ITEM、
+ * サイドテーブル・小テーブル・机・テーブル・デスクは SEAT_ITEM。語を足すときは両方に足す（足さないと、その語の行は読めない行になる）
+ */
+const ITEM_TERMS = {
   toilet: /トイレ|お手洗い|化粧室/,
-  desk: /机|テーブル|デスク/,
+  desk: /サイドテーブル|小テーブル|机|テーブル|デスク/,
   vendingMachine: /自販機|自動販売機/,
 } as const;
+type TextItem = keyof typeof ITEM_TERMS;
+const TEXT_ITEMS = Object.keys(ITEM_TERMS) as TextItem[];
 
-type AmenityKey = keyof typeof AMENITY_PATTERNS | 'indoor' | 'power';
+type AmenityKey = TextItem | 'indoor' | 'power';
 
 /**
  * 設備の文（屋根・電源）の読み方。
@@ -66,6 +73,7 @@ type AmenityKey = keyof typeof AMENITY_PATTERNS | 'indoor' | 'power';
  * どれでもない文（「故障中」「屋内は有料」「館内工事中」「電源あり ※故障中」、料金・時間・場所のメモ）は、
  * どの設備への注記か分からないので、1つでもあればそのスポットの屋根・電源の両方を unclear（決められない）にし、「？」と出す。
  * 許すものを決めておく方式なので、知らない書き方は「あり」「なし」ではなく「？」になる。
+ * トイレ・机・自販機も同じ考え方で読む（readItemText。中立の文の項目の語を読み、読めない文があれば不明）。
  */
 type Form<R extends string> = readonly [form: RegExp, reading: R];
 
@@ -268,8 +276,12 @@ const DENIALS: ReadonlySet<FacilityReading> = new Set([
  * 限定（のみ・一部・専用・会員用）は入れない（入れると、屋根・電源への注記を中立と読んでしまう）。
  */
 const MATERIAL = String.raw`(?:木製|金属製|石製|鉄製|竹製|樹脂製|プラスチック製|コンクリート製)`;
-/** 座るもの・机。電源の利用条件が書かれやすいので、語尾は「あり」「なし」と数だけ（「可」「不可」「×」は許さない） */
-const SEAT_ITEM = String.raw`(?:ベンチ|椅子|イス|いす|チェア|ソファー?|スツール|カウンター|テーブル|机|デスク|背もたれ|ひじ掛け|肘掛け)`;
+/**
+ * 座るもの・机。電源の利用条件が書かれやすいので、語尾は「あり」「なし」と数だけ（「可」「不可」「×」は許さない）。
+ * 机の語（サイドテーブル・小テーブル・机・テーブル・デスク）は ITEM_TERMS.desk と対応する
+ */
+const SEAT_ITEM = String.raw`(?:ベンチ|椅子|イス|いす|チェア|ソファー?|スツール|カウンター|サイドテーブル|小テーブル|テーブル|机|デスク|背もたれ|ひじ掛け|肘掛け)`;
+/** トイレ・お手洗い・化粧室・自販機・自動販売機は ITEM_TERMS.toilet・vendingMachine と対応する */
 const OTHER_ITEM = String.raw`(?:トイレ|お手洗い|化粧室|おむつ替え|授乳室|自販機|自動販売機|wi-?fi|無線lan|空調|冷暖房|エアコン|冷房|暖房|喫煙所|喫煙スペース|喫煙ルーム|灰皿|水飲み場|水道|手洗い場|ゴミ箱|ごみ箱|時計|照明|街灯|段差|スロープ|エレベーター|エスカレーター|手すり|駐輪場|駐車場|売店)`;
 /** 「〇〇用」は決めた語だけ（利用できる人・時間を限る「会員用」「宿泊者用」「夜間用」は入れない） */
 const FOR_USE = String.raw`(?:テスト|車椅子|車いす|ベビーカー|子供|子ども|こども|幼児)用`;
@@ -277,8 +289,15 @@ const NEUTRAL_MODIFIER = String.raw`(?:(?:${FOR_USE}|親子|${MATERIAL}|[0-9]+�
 const NEUTRAL_COUNT = String.raw`(?:約?[0-9]+(?:台|脚|基|席|個|卓|人掛け|か所|ヶ所|カ所|箇所))?`;
 const YES_NO = String.raw`(?:${HAS}|${NONE})?`;
 const INSTALLED = String.raw`(?:${HAS}|${NONE}|付き|つき|完備|設置済み|設置)?`;
+/** トイレ・机・自販機の語（ITEM_TERMS と同じ） */
+const ITEM_WORD = String.raw`(?:${Object.values(ITEM_TERMS)
+  .map((term) => term.source)
+  .join('|')})`;
 /** 設備の項目の形（節全体が一致するときだけ中立） */
 const NEUTRAL_FORMS: readonly RegExp[] = [
+  // トイレ:あり・トイレはなし・机はありません・自販機があります（屋根の決まった形「屋根:なし」「屋根はありません」と同じ
+  // 「は・が・も」とコロン。トイレ・机・自販機の語だけ。「×」「不可」や空白入りは読まない）
+  new RegExp(String.raw`^${ITEM_WORD}(?:は|が|も)?:?(?:${HAS}|${NONE})$`),
   // ベンチ・ベンチ3台・木製ベンチ・テスト用ベンチ・背もたれなし・テーブルあり
   new RegExp(
     String.raw`^${NEUTRAL_MODIFIER}{0,3}${SEAT_ITEM}${NEUTRAL_COUNT}${YES_NO}$`,
@@ -478,6 +497,145 @@ function resolvePowerState(spot: Spot): PowerState {
   return text.has('other') ? 'available' : null;
 }
 
+/**
+ * トイレ・机・自販機の文の根拠。yes＝ある、no＝無い、side＝サイドテーブル・小テーブルがある、
+ * noSide＝サイドテーブル・小テーブルが無い（机が無いとは言っていない）、
+ * remark＝その項目の語を含む行が決まった形に合わない・読み方が決まらない（注記付き。指定値の「あり」も不明にする）、
+ * unclear＝どの項目の語も含まない読めない行がある（指定値は変えない）
+ */
+type ItemReading = 'yes' | 'no' | 'side' | 'noSide' | 'remark' | 'unclear';
+/** 節の語尾が打ち消し（トイレなし・机はありません） */
+const ENDS_WITH_NONE = new RegExp(String.raw`${NONE}$`);
+/** 節の語尾が肯定と明記されている（トイレあり・冷暖房完備・自販機設置） */
+const ENDS_WITH_HAS = new RegExp(
+  String.raw`(?:${HAS}|付き|つき|完備|設置済み|設置)$`,
+);
+const SIDE_TABLE = /サイドテーブル|小テーブル/;
+
+/**
+ * 設備の文から、トイレ・机・自販機の根拠を集める（屋根・電源と同じ考え方）。
+ * - 項目の語を含む文は、文の全体が中立の文（isNeutral）のときだけ根拠にする。合わなければその項目は remark
+ *   （「トイレ（故障中）」「トイレなし・現在工事中」「屋根あり・トイレあり」「トイレは2階」）。
+ * - 根拠にできる文では、語を含む節ごとに、語尾が打ち消しなら「無い」、それ以外は「ある」と読む。
+ *   語尾に肯定（あり・完備・設置など）が明記されていない節の後ろに打ち消しの節が続く文
+ *   （「トイレ・自販機なし」「多目的トイレ・自販機なし」「トイレ3か所・自販機なし」）は、その節の項目を remark にする
+ *   （打ち消しが前の節にもかかるかもしれないため）。
+ * - どの項目の語も含まず、屋根・電源の決まった形でも中立の文でもない文（「故障中」「2階」「ロッカー」）が1つでもあれば、
+ *   どの設備への注記か分からないので3項目とも unclear（屋根・電源を「？」にする文と同じ）。
+ */
+function readItemText(spot: Spot): Record<TextItem, Set<ItemReading>> {
+  const found: Record<TextItem, Set<ItemReading>> = {
+    toilet: new Set(),
+    desk: new Set(),
+    vendingMachine: new Set(),
+  };
+  for (const raw of spot.facilities) {
+    const item = normalizeFacility(raw).replace(SPACED_ENDING, '$1$2');
+    if (item === '') continue;
+    const named = TEXT_ITEMS.filter((key) => ITEM_TERMS[key].test(item));
+    if (named.length === 0) {
+      const clauses = item.split(CLAUSE_SEPARATORS).filter(Boolean);
+      const readable =
+        clauses.length > 0 &&
+        clauses.every((clause) =>
+          ALL_FORMS.some(([form]) => form.test(clause)),
+        );
+      if (!readable && !isNeutral(item))
+        TEXT_ITEMS.forEach((key) => found[key].add('unclear'));
+      continue;
+    }
+    if (!isNeutral(item)) {
+      named.forEach((key) => found[key].add('remark'));
+      continue;
+    }
+    // 中立の文なので、先頭の「OSM上のタグ：」と末尾のかっこ（設備の説明・未確認の断り書きだけ）は読まなくてよい
+    const body = item.replace(NEUTRAL_PREFIX, '');
+    const text = TRAILING_PARENS.exec(body)?.[1] ?? body;
+    const clauses = text.split(CLAUSE_SEPARATORS).filter(Boolean);
+    clauses.forEach((clause, at) => {
+      const denied = ENDS_WITH_NONE.test(clause);
+      for (const key of named) {
+        const term = ITEM_TERMS[key].exec(clause);
+        if (!term) continue;
+        if (
+          !denied &&
+          !ENDS_WITH_HAS.test(clause) &&
+          clauses.slice(at + 1).some((later) => ENDS_WITH_NONE.test(later))
+        ) {
+          found[key].add('remark');
+          continue;
+        }
+        const side = key === 'desk' && SIDE_TABLE.test(clause);
+        if (side) found[key].add(denied ? 'noSide' : 'side');
+        else found[key].add(denied ? 'no' : 'yes');
+      }
+    });
+  }
+  return found;
+}
+
+/**
+ * トイレ・自販機の区分をスポットごとに1つ決める（ワンタップ・設備タグが同じ値を使う）。true＝あり、false＝なし、null＝不明。
+ * amenities の true／false は、設備の文とはっきり矛盾しなければその値（どの項目の語も含まない読めない文だけでは変えない）。
+ * true でも、その項目の語を含む行が形に合わない（「トイレ（故障中）」など。remark）ときは不明にする（故障・注記付きを利用可としない）。
+ * false（管理画面の「なし」）は「なし」の根拠にする。
+ */
+function resolveItemState(
+  spot: Spot,
+  key: 'toilet' | 'vendingMachine',
+): boolean | null {
+  const text = readItemText(spot)[key];
+  const explicit = spot.amenities?.[key];
+  if (explicit === true)
+    return text.has('no') || text.has('remark') ? null : true;
+  if (explicit === false) return text.has('yes') ? null : false;
+  if (
+    text.has('unclear') ||
+    text.has('remark') ||
+    (text.has('yes') && text.has('no'))
+  )
+    return null;
+  if (text.has('yes')) return true;
+  return text.has('no') ? false : null;
+}
+
+/**
+ * 机の区分をスポットごとに1つ決める（ワンタップ「机あり」・検索条件「机の有無」・設備タグが同じ値を使う）。null は不明。
+ * 指定値は deskLevel を desk より先に見て、設備の文や desk とはっきり矛盾しなければその値。
+ * 指定値が yes・side_table でも、机の語を含む行が形に合わない（「机（故障中）」など。remark）ときは不明にする。
+ * 文だけのときは、机ありとサイドテーブルの両方があれば机あり（yes）を先にする。
+ * 「サイドテーブルなし」はサイドテーブルが無いとだけ読み、サイドテーブルがあるという根拠とだけ矛盾する。
+ */
+function resolveDeskLevel(spot: Spot): DeskLevel | null {
+  const text = readItemText(spot).desk;
+  const a = spot.amenities;
+  const explicit =
+    a?.deskLevel ??
+    (a?.desk === true ? 'yes' : a?.desk === false ? 'no' : undefined);
+  if (explicit) {
+    const affirmed = a?.desk === true || text.has('yes') || text.has('side');
+    const denied = a?.desk === false || text.has('no');
+    const contradicted =
+      explicit === 'no'
+        ? affirmed
+        : denied ||
+          text.has('remark') ||
+          (explicit === 'side_table' && text.has('noSide'));
+    return contradicted ? null : explicit;
+  }
+  const affirmed = text.has('yes') || text.has('side');
+  if (
+    text.has('unclear') ||
+    text.has('remark') ||
+    (affirmed && text.has('no')) ||
+    (text.has('side') && text.has('noSide'))
+  )
+    return null;
+  if (text.has('yes')) return 'yes';
+  if (text.has('side')) return 'side_table';
+  return text.has('no') ? 'no' : null;
+}
+
 const SEATING_PATTERNS: Record<SeatingType, RegExp> = {
   bench: /ベンチ/,
   chair: /椅子|イス|チェア/,
@@ -505,16 +663,12 @@ export function hasAmenity(spot: Spot, key: AmenityKey): boolean {
     const state = resolvePowerState(spot);
     return state === 'available' || state === 'paid_nearby';
   }
-  const a = spot.amenities;
+  // 机は「机あり」「サイドテーブル」、トイレ・自販機は「あり」のときだけ一致させる（不明・なしは一致しない）
   if (key === 'desk') {
-    if (a?.deskLevel === 'yes' || a?.deskLevel === 'side_table') return true;
-    if (a?.deskLevel === 'no') return false;
+    const level = resolveDeskLevel(spot);
+    return level === 'yes' || level === 'side_table';
   }
-  const explicit = a?.[key];
-  if (explicit === true) return true;
-  if (explicit === false) return false;
-  const pattern = AMENITY_PATTERNS[key];
-  return spot.facilities.some((item) => pattern.test(item));
+  return resolveItemState(spot, key) === true;
 }
 
 export function hasFreeAccess(spot: Spot): boolean {
@@ -558,16 +712,9 @@ export function hasSeatingType(spot: Spot, type: SeatingType): boolean {
   return spot.facilities.some((item) => pattern.test(item));
 }
 
+/** 選んだ区分と、スポットの机の区分が同じときだけ一致する（不明はどの区分にも一致しない） */
 export function matchesDeskLevel(spot: Spot, level: DeskLevel): boolean {
-  const explicit = spot.amenities?.deskLevel;
-  if (explicit) return explicit === level;
-  if (spot.amenities?.desk === true && level === 'yes') return true;
-  if (spot.amenities?.desk === false && level === 'no') return true;
-  const facText = spot.facilities.join(' ').normalize('NFKC');
-  if (level === 'side_table') return /サイドテーブル|小テーブル/.test(facText);
-  if (level === 'yes') return /机|テーブル|デスク/.test(facText);
-  if (level === 'no') return /机なし|テーブルなし/.test(facText);
-  return false;
+  return resolveDeskLevel(spot) === level;
 }
 
 /** 選んだ区分と、スポットの屋根の区分が同じときだけ一致する（不明はどの区分にも一致しない） */

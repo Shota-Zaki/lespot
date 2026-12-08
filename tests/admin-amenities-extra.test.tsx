@@ -238,10 +238,10 @@ describe('管理画面の設備（追加観点）', () => {
     mockApi([]);
     await login();
     for (const label of AMENITY_LABELS) {
-      const select = screen.getByRole('combobox', {
-        name: new RegExp(`^${label.replace(/[()（）]/g, '.')}`),
-      });
+      // 名前はラベルの文字だけ（選んでいる値を含まない。aria-labelledby）
+      const select = screen.getByRole('combobox', { name: label });
       expect(select).toBe(choice(label));
+      expect(select).toHaveAccessibleName(label);
       expect(select).toHaveAccessibleDescription(
         expect.stringContaining('未確認'),
       );

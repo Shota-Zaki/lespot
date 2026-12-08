@@ -84,10 +84,9 @@ async function openAdmin(page: Page) {
   return puts;
 }
 
+// select の名前はラベルの文字だけ（選んでいる値を含まない。aria-labelledby）なので、完全一致で探す
 const choice = (page: Page, label: string) =>
-  page.getByRole('combobox', {
-    name: new RegExp(`^${label.replace(/[()（）]/g, '.')}`),
-  });
+  page.getByRole('combobox', { name: label, exact: true });
 
 async function saveEdit(page: Page, puts: PutBody[], count: number) {
   await page.getByRole('button', { name: '変更を保存' }).click();
@@ -221,4 +220,89 @@ test('3択と設備欄は説明が結び付き、ログイン後・編集中の�
   }
   await expect(page.locator('body')).not.toContainText('確認済み設備');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+// select の名前はラベルの文字だけ（2026-12-08）。label の中の select は、そのままだと選んでいる値も名前に入る
+const SELECT_LABELS = [
+  'カテゴリ',
+  '料金',
+  '座れる人数の目安',
+  '屋内（屋根付き）',
+  'トイレ',
+  '充電',
+  '机',
+  '自販機',
+];
+
+test('管理画面の select の名前は、選んでいる値に関係なくラベルの文字だけで、id は重複しない', async ({
+  page,
+}) => {
+  await openAdmin(page);
+  await page.getByRole('button', { name: '編集' }).nth(2).click();
+  await expect(
+    page.getByRole('heading', { name: 'スポットを編集' }),
+  ).toBeVisible();
+  const addPhoto = page.getByRole('button', { name: '＋ 写真入力欄を追加' });
+  await addPhoto.click();
+  await addPhoto.click();
+
+  for (const label of SELECT_LABELS) {
+    await expect(page.getByLabel(label, { exact: true })).toHaveCount(1);
+    await expect(choice(page, label)).toHaveAccessibleName(label);
+  }
+  // 写真の「種別」は行の数だけある
+  const roles = page.getByLabel('種別', { exact: true });
+  await expect(roles).toHaveCount(2);
+  await expect(choice(page, '種別')).toHaveCount(2);
+
+  // 値を変えても名前は変わらない
+  for (const label of ['屋内（屋根付き）', 'トイレ', '充電', '机', '自販機']) {
+    for (const option of ['あり', 'なし', '未確認']) {
+      await choice(page, label).selectOption({ label: option });
+      await expect(choice(page, label)).toHaveAccessibleName(label);
+    }
+    // 3択の説明は今までどおり
+    await expect(choice(page, label)).toHaveAccessibleDescription(/未確認/);
+  }
+  for (const label of ['料金', '座れる人数の目安']) {
+    await choice(page, label).selectOption({ index: 1 });
+    await expect(choice(page, label)).toHaveAccessibleName(label);
+  }
+  await roles.nth(1).selectOption({ index: 1 });
+  for (const select of await roles.all())
+    await expect(select).toHaveAccessibleName('種別');
+
+  // カテゴリを喫煙所にすると、喫煙所の屋内／屋外の select が出る
+  await choice(page, 'カテゴリ').selectOption('smoking');
+  await expect(choice(page, 'カテゴリ')).toHaveAccessibleName('カテゴリ');
+  const area = '喫煙所の屋内／屋外';
+  await expect(page.getByLabel(area, { exact: true })).toHaveCount(1);
+  await choice(page, area).selectOption({ index: 1 });
+  await expect(choice(page, area)).toHaveAccessibleName(area);
+
+  const duplicated = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+    return ids.filter((id, at) => ids.indexOf(id) !== at);
+  });
+  expect(duplicated).toEqual([]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('select のラベルの文字を押すと、その select にフォーカスが移る', async ({
+  page,
+}) => {
+  await openAdmin(page);
+  await page.getByRole('button', { name: '編集' }).nth(2).click();
+  await expect(
+    page.getByRole('heading', { name: 'スポットを編集' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '＋ 写真入力欄を追加' }).click();
+  for (const label of ['カテゴリ', 'トイレ', '種別']) {
+    const select = choice(page, label);
+    await page
+      .locator('label', { has: select })
+      .getByText(label, { exact: true })
+      .click();
+    await expect(select).toBeFocused();
+  }
 });
