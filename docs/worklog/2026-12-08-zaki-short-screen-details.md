@@ -120,3 +120,13 @@ NOT_RUN：
 | `npm test`                                                                                   | 成功（28ファイル、1156件）                                                                                                                                                                                                                                                                                                                                                                           |
 | `short-screen-details.spec.ts`・`short-screen-details-extra.spec.ts` を `--repeat-each=3`    | 819件のうち273件成功、546件 skip、失敗0件                                                                                                                                                                                                                                                                                                                                                            |
 | `npx playwright test --trace off --reporter=line`                                            | 1回目：717件のうち420件成功、296件 skip、1件失敗（PR #34 の notice-close-and-detail-overflow.spec.ts「has a 44px square hit area on a one-line notice」[mobile]、スポットの見出しの toBeVisible がタイムアウト。390×664 で今回の規則は当たらない。その1件を --repeat-each=10 で30件成功、PR #34 の2つの spec をそのまま流して41件成功・52件 skip）。2回目：717件のうち421件成功、296件 skip、失敗0件 |
+
+## 本番反映（2026-12-08）
+
+- PR #35 をマージ（CI 緑：`npm run check`、削除・巻き戻し・ブランチの確認）。
+- `npm run build && npx wrangler deploy`：Version ID `48443bd3-e318-4f91-a0fc-ebcb97632bdb`。D1 のマイグレーションはなし。
+- `npm run check:live`：OK 18件、WARN 0件、FAIL 0件。
+- 公開URL（`/?spot=noritake-garden`）で「詳細を見る」を開いて確認：
+  - 740×360：シートの上端 94、「スポット詳細を閉じる」は 142〜178 で中心が押せる。最後まで送ると「出典・確認日」が 134〜153（画面の高さ 360）に出る。
+  - 844×390（PC の作り）：シートは 84〜366、「スポット詳細を閉じる」は 104〜140。最後まで送ると「出典・確認日」が 122〜161（画面の高さ 390）に出る。
+- 実機（iOS/Android の横向き）・読み上げソフト・投稿の詳細の公開URLでの確認：NOT_RUN。
