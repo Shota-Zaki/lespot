@@ -91,3 +91,12 @@ NOT_RUN：`npm ci`（指示により実行していない）。`npm run check` �
 - 管理画面の「確認済み設備テキスト」の入力欄には、書き方の説明が無い（今回は変えていない）。
 - `power: true` と `['有料充電スポット']` の組み合わせが「電源あり」になる件、`屋根なし・電源` と `屋根・電源なし` で結果が違う件は変えていない。
 - 本番へ反映する直前に、本番のデータで変更前後の比較をする（本番の D1 が正本で、管理画面から設備の行が変わりうるため）。
+
+## 本番への反映（2026-12-08）
+
+- PR：https://github.com/Shota-Zaki/lespot/pull/31 （CI の `npm run check` と「削除・巻き戻し・ブランチの確認」が成功してからマージ）
+- 反映の前に、本番のデータ（`https://lespot.zakkolab.com/api/spots`、読み取りだけ、25件）で変更前と変更後の `search.ts` を比べた。バッジ・設備タグの3関数と検索結果（3地域 × 半径3通り × 絞り込み11通り）の比較174件、差0件。
+- `npm run build` → `npx wrangler deploy`：成功。Version ID `57deac89-9e8b-46f3-aef3-156ce64d0027`。D1 のマイグレーションは無し。
+- `npm run check:live`：OK 18件、WARN 0件、FAIL 0件。
+- 公開URL：`/?spot=tsuruma-park` を開き、詳細が出て「屋根？」「電源？」「無料」と表示されることを確認した（変更前と同じ）。
+- NOT_RUN：実機（iOS Safari・Android Chrome）、公開URLでの絞り込みの操作（ローカルの E2E で確認）。
