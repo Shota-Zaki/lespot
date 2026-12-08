@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isFresh, parseDataset } from '../src/lib/validation';
 import { areas, defaultFilters } from '../src/lib/config';
-import { getKeyBadges, searchSpots, type Filters } from '../src/lib/search';
+import {
+  getKeyBadges,
+  getSpotAmenityTags,
+  searchSpots,
+  type Filters,
+} from '../src/lib/search';
 
 const data = parseDataset(
   JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')),
@@ -92,6 +97,30 @@ describe('published dataset', () => {
       'none',
     ] as const)
       expect(count({ powerLevels: [level] })).toBe(0);
+  });
+
+  it('shows no toilet, desk or vending machine for any published spot and matches none of them in those filters', () => {
+    // 公開中の25件は、トイレ・机・自販機の語も amenities の値も持たない（2026-12-08 の打ち消しの読み方の前後で同じ）
+    expect(data.spots.length).toBe(25);
+    for (const spot of data.spots) {
+      const tags = getSpotAmenityTags(spot);
+      for (const tag of ['トイレ', '机', '自販機'])
+        expect([spot.id, tags.includes(tag)]).toEqual([spot.id, false]);
+    }
+    const count = (filters: Partial<Filters>): number =>
+      searchSpots(
+        data.spots,
+        areas[0],
+        { ...defaultFilters, radius: 250000, ...filters },
+        '2026-12-05',
+      ).length;
+    // 0件が検索範囲の外のせいでないことを先に確かめる（条件なしなら25件すべてが出る）
+    expect(count({})).toBe(25);
+    expect(count({ toilet: true })).toBe(0);
+    expect(count({ desk: true })).toBe(0);
+    expect(count({ vendingMachine: true })).toBe(0);
+    for (const level of ['yes', 'side_table', 'no'] as const)
+      expect(count({ deskLevels: [level] })).toBe(0);
   });
 
   it('keeps reading added roof and power lines next to the published facility lines, except free-form ones', () => {

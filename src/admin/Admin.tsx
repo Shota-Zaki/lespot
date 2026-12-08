@@ -39,6 +39,18 @@ const AMENITY_CHOICES: ReadonlyArray<{
 
 const AMENITY_NOTE_ID = 'admin-amenity-note';
 const FACILITIES_HELP_ID = 'admin-facilities-help';
+/**
+ * select のラベルの文字の id。select は label の中にあるので、そのままだと Chrome は選んでいる値も名前に入れる
+ * （読み上げで値が2回読まれる）。aria-labelledby でラベルの文字だけを名前にする
+ */
+const SELECT_LABEL_ID = {
+  category: 'admin-select-label-category',
+  cost: 'admin-select-label-cost',
+  smokingArea: 'admin-select-label-smoking-area',
+  seatCapacity: 'admin-select-label-seat-capacity',
+  amenity: (key: AmenityBooleanKey) => `admin-select-label-amenity-${key}`,
+  photoRole: (index: number) => `admin-select-label-photo-role-${index}`,
+};
 
 function amenityChoiceValue(value: boolean | undefined): '' | 'yes' | 'no' {
   if (value === true) return 'yes';
@@ -521,8 +533,9 @@ export default function Admin() {
                 </div>
                 <div className={styles.two}>
                   <label>
-                    カテゴリ
+                    <span id={SELECT_LABEL_ID.category}>カテゴリ</span>
                     <select
+                      aria-labelledby={SELECT_LABEL_ID.category}
                       value={draft.category}
                       onChange={(e) =>
                         change('category', e.target.value as Spot['category'])
@@ -536,8 +549,9 @@ export default function Admin() {
                     </select>
                   </label>
                   <label>
-                    料金
+                    <span id={SELECT_LABEL_ID.cost}>料金</span>
                     <select
+                      aria-labelledby={SELECT_LABEL_ID.cost}
                       value={draft.cost}
                       onChange={(e) =>
                         change('cost', e.target.value as Spot['cost'])
@@ -553,8 +567,11 @@ export default function Admin() {
                 </div>
                 {draft.category === 'smoking' && (
                   <label>
-                    喫煙所の屋内／屋外
+                    <span id={SELECT_LABEL_ID.smokingArea}>
+                      喫煙所の屋内／屋外
+                    </span>
                     <select
+                      aria-labelledby={SELECT_LABEL_ID.smokingArea}
                       value={draft.smokingArea ?? ''}
                       onChange={(e) =>
                         change(
@@ -620,8 +637,11 @@ export default function Admin() {
 
                 <div className={styles.two}>
                   <label>
-                    座れる人数の目安
+                    <span id={SELECT_LABEL_ID.seatCapacity}>
+                      座れる人数の目安
+                    </span>
                     <select
+                      aria-labelledby={SELECT_LABEL_ID.seatCapacity}
                       value={draft.seatCapacity ?? ''}
                       onChange={(e) =>
                         change(
@@ -660,8 +680,11 @@ export default function Admin() {
                   <div className={styles.choiceGrid}>
                     {AMENITY_CHOICES.map((item) => (
                       <label key={item.key}>
-                        {item.label}
+                        <span id={SELECT_LABEL_ID.amenity(item.key)}>
+                          {item.label}
+                        </span>
                         <select
+                          aria-labelledby={SELECT_LABEL_ID.amenity(item.key)}
                           aria-describedby={AMENITY_NOTE_ID}
                           value={amenityChoiceValue(
                             draft.amenities?.[item.key],
@@ -721,8 +744,11 @@ export default function Admin() {
                       <div key={index} className={styles.photoRow}>
                         <div className={styles.photoRowTop}>
                           <label className={styles.photoRoleLabel}>
-                            種別
+                            <span id={SELECT_LABEL_ID.photoRole(index)}>
+                              種別
+                            </span>
                             <select
+                              aria-labelledby={SELECT_LABEL_ID.photoRole(index)}
                               value={photo.role ?? 'spot'}
                               onChange={(e) =>
                                 updatePhotoRow(index, {

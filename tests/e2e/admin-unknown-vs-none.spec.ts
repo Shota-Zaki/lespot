@@ -33,9 +33,9 @@ test('管理画面：未確認と「なし」を区別して開き、保存す�
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'PC の幅で1回だけ');
 
-  // 3択の名前は「ラベル＋選んでいる値」になるので、ラベルで始まる combobox を探す
+  // 3択の名前はラベルの文字だけ（選んでいる値を含まない。aria-labelledby）なので、完全一致で探す
   const choice = (label: string) =>
-    page.getByRole('combobox', { name: new RegExp(`^${label}`) });
+    page.getByRole('combobox', { name: label, exact: true });
 
   const puts: PutBody[] = [];
   await page.route('**/api/admin/spots', async (route: Route) => {

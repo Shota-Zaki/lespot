@@ -25,6 +25,28 @@ const record = {
 function dataset(changes: Record<string, unknown> = {}) {
   return { schemaVersion: 1, spots: [{ ...record, ...changes }] };
 }
+const DESK_LEVELS = ['yes', 'side_table', 'no'] as const;
+/** トイレ・机・自販機のワンタップ・設備タグ・検索条件「机の有無」が、同じ区分を見ている（2026-12-08） */
+function expectItemAgreement(s: Spot) {
+  const found = (filters: Partial<Filters>) =>
+    searchSpots([s], s, { ...defaultFilters, ...filters }, today).length === 1;
+  const tags = getSpotAmenityTags(s);
+  const v = {
+    toilet: found({ toilet: true }),
+    vendingMachine: found({ vendingMachine: true }),
+    desk: found({ desk: true }),
+    deskMatches: DESK_LEVELS.filter((lv) => found({ deskLevels: [lv] })),
+  };
+  expect(tags.includes('トイレ')).toBe(v.toilet);
+  expect(tags.includes('自販機')).toBe(v.vendingMachine);
+  expect(tags.includes('机')).toBe(v.desk);
+  // 机の区分は1つだけ。「机あり」と「机なし」が同時に一致することはない
+  expect(v.deskMatches.length).toBeLessThanOrEqual(1);
+  expect(v.desk).toBe(
+    v.deskMatches.includes('yes') || v.deskMatches.includes('side_table'),
+  );
+  return v;
+}
 describe('distance and filters', () => {
   it('same position and known equatorial distance', () => {
     expect(distanceMeters(spot, spot)).toBe(0);
@@ -586,6 +608,7 @@ describe('roof and power: precedence and combinations', () => {
     // コンセント・USB の絞り込みに出るのは、バッジが「電源あり」のスポットだけ
     if (v.powerMatches.some((lv) => lv !== 'paid_nearby' && lv !== 'none'))
       expect(v.power).toBe('電源あり');
+    expectItemAgreement(s);
     return v;
   };
 
@@ -2863,6 +2886,244 @@ describe('roof and power: precedence and combinations', () => {
       expect(v.quickPower).toBe(false);
       expect(v.roofMatches).toEqual([]);
       expect(v.powerMatches).toEqual([]);
+    }
+  });
+});
+
+// 2026-12-08：トイレ・机・自販機の文の打ち消しと注記（屋根・電源と同じ考え方。NEXT_WORK.md 候補10）
+describe('toilet, desk and vending machine: negation and remarks', () => {
+  const make = (changes: Record<string, unknown>): Spot =>
+    ({ ...spot, facilities: [], ...changes }) as Spot;
+  type ItemRow = [
+    facilities: string[],
+    amenities: Record<string, unknown> | undefined,
+    toilet: boolean,
+    vendingMachine: boolean,
+    desk: (typeof DESK_LEVELS)[number] | null,
+  ];
+  const each = (
+    list: string[][],
+    amenities: Record<string, unknown> | undefined,
+    toilet: boolean,
+    vendingMachine: boolean,
+    desk: ItemRow[4],
+  ): ItemRow[] =>
+    list.map((facilities) => [
+      facilities,
+      amenities,
+      toilet,
+      vendingMachine,
+      desk,
+    ]);
+  it.each<ItemRow>([
+    // A1 トイレなし
+    [['トイレなし'], undefined, false, false, null],
+    // A2
+    ...each(
+      [['トイレ'], ['トイレあり'], ['多目的トイレ'], ['公衆トイレ']],
+      undefined,
+      true,
+      false,
+      null,
+    ),
+    // A3 肯定と打ち消しの両方
+    [['トイレあり', 'トイレなし'], undefined, false, false, null],
+    // A4 注記付き・ほかの語と1行
+    ...each(
+      [
+        ['トイレ（故障中）'],
+        ['トイレなし・現在工事中'],
+        ['屋根あり・トイレあり'],
+      ],
+      undefined,
+      false,
+      false,
+      null,
+    ),
+    // A5 どの項目の語も含まない読めない行（判断1の既定の案）
+    ...each(
+      [
+        ['トイレあり', '故障中'],
+        ['トイレあり', 'ロッカー'],
+      ],
+      undefined,
+      false,
+      false,
+      null,
+    ),
+    // A7 語だけの節の後ろに打ち消し
+    [['トイレ・自販機なし'], undefined, false, false, null],
+    // A8・A9
+    ...each(
+      [['自販機なし'], ['自動販売機なし']],
+      undefined,
+      false,
+      false,
+      null,
+    ),
+    ...each([['自販機'], ['自動販売機あり']], undefined, false, true, null),
+    // A10〜A14 机
+    ...each(
+      [['机なし'], ['テーブルなし'], ['デスクなし']],
+      undefined,
+      false,
+      false,
+      'no',
+    ),
+    ...each(
+      [
+        ['机あり'],
+        ['テーブル席'],
+        ['テーブル3卓'],
+        ['テスト用の机（現物は未確認）'],
+      ],
+      undefined,
+      false,
+      false,
+      'yes',
+    ),
+    [['サイドテーブルあり'], undefined, false, false, 'side_table'],
+    [['サイドテーブルなし'], undefined, false, false, null],
+    [['机あり', '机なし'], undefined, false, false, null],
+    // A15〜A22 amenities の値と文
+    [['トイレなし'], { toilet: true }, false, false, null],
+    [['故障中'], { toilet: true }, true, false, null],
+    [['トイレあり'], { toilet: false }, false, false, null],
+    [['自販機なし'], { vendingMachine: true }, false, false, null],
+    [['机あり'], { deskLevel: 'no' }, false, false, null],
+    [[], { deskLevel: 'yes', desk: false }, false, false, null],
+    [[], { desk: false }, false, false, 'no'],
+    [[], { toilet: true, vendingMachine: true, desk: true }, true, true, 'yes'],
+    // 実装で決めた順・追加の確認
+    [['机あり', 'サイドテーブルあり'], undefined, false, false, 'yes'],
+    [
+      ['サイドテーブルあり', 'サイドテーブルなし'],
+      undefined,
+      false,
+      false,
+      null,
+    ],
+    [['机あり', 'サイドテーブルなし'], undefined, false, false, 'yes'],
+    [['サイドテーブルなし'], { deskLevel: 'side_table' }, false, false, null],
+    [['サイドテーブルなし'], { deskLevel: 'yes' }, false, false, 'yes'],
+    [['机・椅子なし'], undefined, false, false, null],
+    [['テーブルなし'], { desk: true }, false, false, null],
+    [['机あり'], { desk: false }, false, false, null],
+    [['机なし'], { desk: false }, false, false, 'no'],
+    [['トイレ'], { toilet: false }, false, false, null],
+    [['トイレなし'], { toilet: false }, false, false, null],
+    [[], { toilet: false, vendingMachine: false }, false, false, null],
+    // 修正1周目：指定値が「あり」でも、その項目の行が注記付きなら不明（故障中を利用可としない）
+    [['トイレ（故障中）'], { toilet: true }, false, false, null],
+    [['机（故障中）'], { desk: true }, false, false, null],
+    [['机（故障中）'], { deskLevel: 'side_table' }, false, false, null],
+    [['自販機（故障中）'], { vendingMachine: true }, false, false, null],
+    // 読めない行がどの項目の語も含まなければ、指定値は変えない（A16 と同じ）
+    [['故障中'], { desk: true, vendingMachine: true }, false, true, 'yes'],
+    // 指定値「なし」は、注記付きの行では変えない
+    [['机（故障中）'], { desk: false }, false, false, 'no'],
+    // 修正1周目：修飾・数の付いた節の後ろに打ち消しが続けば、その項目は不明
+    [['多目的トイレ・自販機なし'], undefined, false, false, null],
+    [['トイレ3か所・自販機なし'], undefined, false, false, null],
+    [['多目的トイレ・自販機なし'], { toilet: true }, false, false, null],
+    [['テーブル席・椅子なし'], undefined, false, false, null],
+    // 肯定の語尾が明記されていれば、後ろの打ち消しにかかわらず「あり」
+    [['トイレあり・自販機なし'], undefined, true, false, null],
+    [['多目的トイレあり・自販機なし'], undefined, true, false, null],
+    [['自販機設置・トイレなし'], undefined, false, true, null],
+    [['机あり・椅子なし'], undefined, false, false, 'yes'],
+    // 修正1周目：屋根・電源と同じ「は・が・も」とコロン
+    ...each(
+      [
+        ['トイレ：あり'],
+        ['トイレ:あり'],
+        ['トイレがあります'],
+        ['トイレもあり'],
+      ],
+      undefined,
+      true,
+      false,
+      null,
+    ),
+    [['自販機:あり'], undefined, false, true, null],
+    [['机はありません'], undefined, false, false, 'no'],
+    [['テーブル:なし'], undefined, false, false, 'no'],
+    [['サイドテーブルはあり'], undefined, false, false, 'side_table'],
+    // 「×」「不可」・空白入り・場所のメモは今までどおり不明
+    ...each(
+      [
+        ['トイレ×'],
+        ['トイレ:×'],
+        ['トイレは不可'],
+        ['トイレ は なし'],
+        ['トイレは2階'],
+        ['トイレ:2階'],
+      ],
+      undefined,
+      false,
+      false,
+      null,
+    ),
+    [['トイレ:あり'], { toilet: false }, false, false, null],
+    [['トイレはなし'], { toilet: true }, false, false, null],
+    [['トイレ（故障中）', '自販機あり'], undefined, false, true, null],
+    [['トイレあり・自販機'], undefined, true, true, null],
+    [['テスト用ベンチ', 'トイレ', '自販機'], undefined, true, true, null],
+    [['OSM上のタグ：トイレなし'], undefined, false, false, null],
+    // 半角カナはそろえて読む。「語＋空白＋あり」は屋根・電源と違って読まない（2026-12-08 は広げない）
+    [['ﾄｲﾚあり', '自販機'], undefined, true, true, null],
+    [['トイレ あり'], undefined, false, false, null],
+    [['お手洗いあり', '化粧室なし'], undefined, false, false, null],
+    [['屋根付きテーブル席'], undefined, false, false, null],
+    [['屋根あり', '電源あり', 'トイレあり'], undefined, true, false, null],
+  ])(
+    '%j %j → toilet %s, vending %s, desk %s',
+    (facilities, amenities, toilet, vendingMachine, desk) => {
+      const v = expectItemAgreement(
+        make({ facilities, ...(amenities ? { amenities } : {}) }),
+      );
+      expect(v.toilet).toBe(toilet);
+      expect(v.vendingMachine).toBe(vendingMachine);
+      expect(v.deskMatches).toEqual(desk ? [desk] : []);
+    },
+  );
+
+  it('reads 「トイレ:あり」「トイレはなし」 as item lines, so roof and power stay readable next to them', () => {
+    const label = (s: Spot, kind: string) =>
+      getKeyBadges(s).find((b) => b.kind === kind)?.label;
+    for (const extra of ['トイレ:あり', 'トイレはなし', '机はありません']) {
+      const s = make({ facilities: ['屋根あり', '電源あり', extra] });
+      expect([extra, label(s, 'roof'), label(s, 'power')]).toEqual([
+        extra,
+        '屋根あり',
+        '電源あり',
+      ]);
+    }
+    for (const extra of ['トイレ×', 'トイレは2階']) {
+      const s = make({ facilities: ['屋根あり', '電源あり', extra] });
+      expect([extra, label(s, 'roof'), label(s, 'power')]).toEqual([
+        extra,
+        '屋根？',
+        '電源？',
+      ]);
+    }
+  });
+
+  it('A6: keeps the roof badge when a toilet line sits next to it', () => {
+    const s = make({ facilities: ['屋根あり', 'トイレあり'] });
+    const v = expectItemAgreement(s);
+    expect(v.toilet).toBe(true);
+    expect(getKeyBadges(s).find((b) => b.kind === 'roof')?.label).toBe(
+      '屋根あり',
+    );
+  });
+
+  it('A26: reads 20 lines of 600 characters for the amenity tags within a second', () => {
+    for (const unit of ['ベンチ', '(', ' ', '宿泊者用', '背もたれなし', '1']) {
+      const line = unit.repeat(600).slice(0, 596) + '用ベンチ';
+      const started = performance.now();
+      getSpotAmenityTags(make({ facilities: Array<string>(20).fill(line) }));
+      expect(performance.now() - started).toBeLessThan(1000);
     }
   });
 });
