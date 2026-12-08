@@ -66,3 +66,11 @@
 - 管理画面には `roofLevel`・`powerLevels` などを選ぶ入力欄が無い（すでに入っている値は保存し直しても残る）。
 - `docs/ADDING_SPOTS.md` の `amenities` の表に `indoor`・`power`・`desk` の行が無い（下の段落で説明している）。
 - main へのマージと本番への反映はまだ。
+
+## 本番反映（2026-12-08）
+
+- PR #36 をマージ（CI 緑：`npm run check`、削除・巻き戻し・ブランチの確認）。
+- `npm run build && npx wrangler deploy`：Version ID `7ce55ebf-13ba-48af-ac73-c79c1229aea5`。D1 のマイグレーションはなし。
+- `npm run check:live`：OK 18件、WARN 0件、FAIL 0件。
+- 公開URL：`/admin` は 200（`/admin.html` は `/admin` へ 307）。配信中の管理画面のスクリプト（`admin-B0FNhy9_.js`）に「設備（出典の記載）」が入っている。`/api/admin/spots` はキーなしで 401（認証は今までどおり）。
+- 本番の管理画面でログインして3択を操作・保存する確認：NOT_RUN（管理キーはオーナーだけが扱うため）。
