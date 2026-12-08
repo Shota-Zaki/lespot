@@ -271,6 +271,28 @@
   border-radius: 24px;
 }
 
+/* 利用者の投稿の詳細：シートの高さの上限より長い投稿でも最後まで届くよう、シート全体をスクロールにし、
+   見出しと × は上に留める。中身（SubmissionDetail の .body）だけをスクロールにすると、ログインしていないときは
+   中にフォーカスできる要素が無く、キーボードで送れない（axe の scrollable-region-focusable） */
+.submissionPanel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* フォーカスで送られた要素が、上に留めた見出しの下に隠れないようにする
+     （見出しの高さの実測：PC 77px、スマホ幅 67px。名前が1行のとき。長い名前で折り返すと足りない） */
+  scroll-padding-top: 80px;
+}
+
+.submissionPanel > :first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #ffffff;
+}
+
+.submissionPanel > :last-child {
+  overflow-y: visible;
+}
+
 .placeHeaderBody {
   min-width: 0;
   flex: 1;
@@ -575,6 +597,16 @@
     max-height: calc(100dvh - 122px);
   }
 
+  /* 投稿の詳細の高さの上限は min(74dvh, 720px)（既定の文字の「詳細を見る」と同じ。背の低い画面では下の
+     メディアクエリでさらに 100dvh - 122px 以下にする）。320×568 や背の低い画面では、× が右上のボタン列
+     （.utilityDock、下端 170px）の高さに来るので、ボタン列より上に重ね、× が隠れないようにする
+     （検索欄 .searchDock と知らせはさらに上） */
+  .submissionPanel {
+    max-height: min(74dvh, 720px);
+    z-index: 1110;
+    scroll-padding-top: 72px;
+  }
+
   /* 「詳細を見る」：縦に並べ、詳細の入れ物がシートの残りの高さを使って、その中だけスクロールする。
      見出し・ボタンの列は縮めない。シートははみ出しを切るので、入れ物がシートより長いと最後が届かなくなる */
   .placeExpanded {
@@ -624,6 +656,79 @@
   .placeActions a,
   .placeActions button {
     padding: 7px 10px;
+  }
+}
+
+/* PC の作り：シートの上端が検索欄の範囲（一覧のシートの上端 84px）より上へ出ないよう、高さに上限を付ける。
+   「詳細を見る」は縦に並べ、詳細の入れ物（max-height は .expandedDetails のまま）が上限に合わせて縮む */
+@media (min-width: 800px) {
+  .placePanel {
+    max-height: calc(100dvh - 108px);
+  }
+
+  .placeExpanded {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .placeExpanded > * {
+    flex: none;
+  }
+
+  .placeExpanded > .expandedDetails {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+}
+
+/* 背の低い画面（スマホ横向き・ズーム・文字の拡大。高さは em で書き、ブラウザの文字サイズ設定にも合わせる）：
+   見出し・ボタン列だけで高さが尽き、詳細の入れ物が数 px になる。
+   シート全体を1つのスクロールにして、見出しから詳細・投稿の最後まで続けて読めるようにする */
+@media (max-width: 799px) and (max-height: 23.75em),
+  (min-width: 800px) and (max-height: 30em) {
+  .placePanel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .placeExpanded {
+    display: block;
+  }
+
+  .placeExpanded > .expandedDetails {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  /* 見出しを上に留めると読める高さが減るので、背の低い画面では留めない */
+  .submissionPanel > :first-child {
+    position: static;
+  }
+
+  .submissionPanel {
+    scroll-padding-top: 0;
+  }
+
+  /* 画面より高い下限（360px）があると、シートの下端が画面の外に出て最後まで届かない */
+  .shell {
+    min-height: 0;
+  }
+}
+
+/* スマホの作りの背の低い画面：小さい表示でシートを送った後に「詳細を見る」を開いても、
+   シートが低くならないようにする（低くなると、フォーカスしている「詳細を閉じる」が画面の下へ押し出される）。
+   「詳細を見る」の間は右上のボタン列（.utilityDock）より上に重ね、× が隠れないようにする
+   （検索欄 .searchDock と知らせはさらに上） */
+@media (max-width: 799px) and (max-height: 23.75em) {
+  .placeExpanded {
+    max-height: max(calc(100dvh - 122px), min(74dvh, 720px));
+    z-index: 1110;
+  }
+
+  /* 投稿の詳細は見出しを上に留めないので、上端を 122px より上に上げない
+     （上げると、見出しの1行目が検索欄のチップの列（.searchDock）に隠れる。「詳細を見る」はつまみの分だけ下がるので隠れない） */
+  .submissionPanel {
+    max-height: min(74dvh, 720px, calc(100dvh - 122px));
   }
 }
 
