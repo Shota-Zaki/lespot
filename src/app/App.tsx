@@ -1322,7 +1322,7 @@ export default function App() {
       {selectedSubmission && (
         <section
           ref={panelRef}
-          className={`${styles.overlayPanel} ${styles.placePanel}`}
+          className={`${styles.overlayPanel} ${styles.placePanel} ${styles.submissionPanel}`}
           aria-labelledby="selected-submission-title"
           onKeyDown={handlePanelKeyDown}
         >

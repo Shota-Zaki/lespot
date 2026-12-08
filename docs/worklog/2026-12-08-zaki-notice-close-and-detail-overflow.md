@@ -125,3 +125,11 @@ skip は、幅が合わないテスト（PC だけ・スマホ幅だけ、決め
 ## この PR に一緒に入るもの
 
 前の PR #33 の本番反映の記録（`docs/worklog/2026-12-08-zaki-notices.md` への追記、コミット 11ec9c0）も、この PR に一緒に入る。
+
+## 本番反映（2026-12-08）
+
+- PR #34 をマージ（CI 緑：`npm run check`、削除・巻き戻し・ブランチの確認）。
+- `npm run build && npx wrangler deploy`：Version ID `35ec2413-a6be-460c-971f-08307be42648`。D1 のマイグレーションはなし。
+- `npm run check:live`：OK 18件、WARN 0件、FAIL 0件。
+- 公開URL（390×664）：知らせの×が 44×44px。一覧から先頭のスポットを開いて「詳細を見る」→ 詳細の中を最後までスクロールすると「出典・確認日」が画面内（上端 419px・下端 458px／高さ 664px）に出ることを確認。
+- 実機（iOS/Android）：NOT_RUN。
