@@ -22,23 +22,35 @@
   box-shadow: 0 8px 24px rgba(15, 25, 27, 0.28);
 }
 
+/* 「通知を閉じる」。押せる範囲は 44×44px の四角。見た目は直径 22px の円で、背景に描く。
+   外側の余白を負にして、並べたときの大きさは 22×22px のまま（知らせの高さ・幅・置き場所を変えない）。
+   左は文との間 10px、右は知らせの右の余白 14px の中に収まる。円と × の中心は、22px の位置のまま */
 .close {
   display: grid;
   place-items: center;
   flex: none;
-  width: 22px;
-  height: 22px;
-  min-height: 22px;
-  padding: 0;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: -11px -12px -11px -10px;
+  padding: 0 2px 0 0;
   border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
+  border-radius: 0;
+  background: radial-gradient(
+    circle at 21px 50%,
+    rgba(255, 255, 255, 0.16) 11px,
+    transparent 11.5px
+  );
   color: #ffffff;
   font-size: 0.95rem;
 }
 
 .close:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: radial-gradient(
+    circle at 21px 50%,
+    rgba(255, 255, 255, 0.28) 11px,
+    transparent 11.5px
+  );
 }
 
 @media (max-width: 799px) {
