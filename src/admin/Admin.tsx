@@ -22,16 +22,29 @@ import styles from './Admin.module.css';
 
 type Stored = { revision: number; data: Dataset };
 
-const AMENITY_CHECKBOXES: ReadonlyArray<{
-  key: 'indoor' | 'toilet' | 'power' | 'desk' | 'vendingMachine';
+type AmenityBooleanKey =
+  'indoor' | 'toilet' | 'power' | 'desk' | 'vendingMachine';
+
+/** 未確認／あり／なしの3択。未確認はキーを持たない（`undefined`）で保存する */
+const AMENITY_CHOICES: ReadonlyArray<{
+  key: AmenityBooleanKey;
   label: string;
 }> = [
   { key: 'indoor', label: '屋内（屋根付き）' },
-  { key: 'toilet', label: 'トイレあり' },
-  { key: 'power', label: '充電あり' },
-  { key: 'desk', label: '机あり' },
-  { key: 'vendingMachine', label: '自販機あり' },
+  { key: 'toilet', label: 'トイレ' },
+  { key: 'power', label: '充電' },
+  { key: 'desk', label: '机' },
+  { key: 'vendingMachine', label: '自販機' },
 ];
+
+const AMENITY_NOTE_ID = 'admin-amenity-note';
+const FACILITIES_HELP_ID = 'admin-facilities-help';
+
+function amenityChoiceValue(value: boolean | undefined): '' | 'yes' | 'no' {
+  if (value === true) return 'yes';
+  if (value === false) return 'no';
+  return '';
+}
 
 const SEATING_CHECKBOXES: ReadonlyArray<{
   value: SeatingType;
@@ -70,14 +83,8 @@ function blank(): Spot {
     seatCapacity: undefined,
     smokingArea: undefined,
     seatDetail: undefined,
-    amenities: {
-      indoor: false,
-      toilet: false,
-      power: false,
-      desk: false,
-      seatingTypes: [],
-      vendingMachine: false,
-    },
+    // 屋内・トイレ・充電・机・自販機は未確認（キーなし）で始める
+    amenities: { seatingTypes: [] },
     photos: [],
     conditions: '',
     facilities: [],
@@ -196,6 +203,9 @@ export default function Admin() {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  // 設備（出典の記載）の入力中の文字列。改行・行の途中の空白を入力中に消さないよう、
+  // 配列への分割は保存するときだけ行う
+  const [facilitiesText, setFacilitiesText] = useState('');
 
   async function request(
     method: 'GET' | 'PUT',
@@ -239,17 +249,17 @@ export default function Admin() {
     setDraft((current) => ({ ...current, [field]: value }));
   }
 
-  function toggleAmenityBoolean(
-    key: 'indoor' | 'toilet' | 'power' | 'desk' | 'vendingMachine',
-    checked: boolean,
+  /** `undefined`（未確認）はキーごと外す。`null` や `false` で埋めない */
+  function setAmenityBoolean(
+    key: AmenityBooleanKey,
+    value: boolean | undefined,
   ) {
-    setDraft((current) => ({
-      ...current,
-      amenities: {
-        ...current.amenities,
-        [key]: checked,
-      },
-    }));
+    setDraft((current) => {
+      const amenities: SpotAmenities = { ...current.amenities };
+      if (value === undefined) delete amenities[key];
+      else amenities[key] = value;
+      return { ...current, amenities };
+    });
   }
 
   function toggleSeatingType(type: SeatingType, checked: boolean) {
@@ -313,22 +323,19 @@ export default function Admin() {
     setEditing(spot.id);
     setDraft({
       ...spot,
-      amenities: {
-        indoor: spot.amenities?.indoor ?? false,
-        toilet: spot.amenities?.toilet ?? false,
-        power: spot.amenities?.power ?? false,
-        desk: spot.amenities?.desk ?? false,
-        seatingTypes: spot.amenities?.seatingTypes ?? [],
-        vendingMachine: spot.amenities?.vendingMachine ?? false,
-      },
+      // 元の amenities の全キー（roofLevel・powerLevels など）をそのまま残す。
+      // 未設定の真偽値を false で埋めない（未確認と「なし」を区別する）
+      amenities: spot.amenities ? { ...spot.amenities } : undefined,
       photos: spot.photos ? spot.photos.map((p) => ({ ...p })) : [],
     });
+    setFacilitiesText(spot.facilities.join('\n'));
     setMessage('');
   }
 
   function startAdd() {
     setEditing(null);
     setDraft(blank());
+    setFacilitiesText('');
     setMessage('');
   }
 
@@ -356,7 +363,12 @@ export default function Admin() {
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!record) return;
-    const cleanedDraft = normalizeDraftForSave(draft);
+    // 今までと同じ分け方：改行で分け、前後の空白を除き、空行を捨てる
+    const facilities = facilitiesText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const cleanedDraft = normalizeDraftForSave({ ...draft, facilities });
     const next = editing
       ? record.data.spots.map((s) => (s.id === editing ? cleanedDraft : s))
       : [...record.data.spots, cleanedDraft];
@@ -641,18 +653,34 @@ export default function Admin() {
                 </div>
 
                 <fieldset className={styles.fieldset}>
-                  <legend>こだわり設備（チェックでON）</legend>
-                  <div className={styles.checkboxGrid}>
-                    {AMENITY_CHECKBOXES.map((item) => (
-                      <label key={item.key} className={styles.checkboxLabel}>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(draft.amenities?.[item.key])}
+                  <legend>こだわり設備（出典で確かめたものだけ選ぶ）</legend>
+                  <p id={AMENITY_NOTE_ID} className={styles.help}>
+                    「未確認」の項目は保存しません（利用者画面では「？」）。屋根・電源は「なし」を選んでも利用者画面は「？」のままです（屋根なし・電源なしと出すには、下の「設備（出典の記載）」に「屋根なし」「電源なし」と書きます）。
+                  </p>
+                  <div className={styles.choiceGrid}>
+                    {AMENITY_CHOICES.map((item) => (
+                      <label key={item.key}>
+                        {item.label}
+                        <select
+                          aria-describedby={AMENITY_NOTE_ID}
+                          value={amenityChoiceValue(
+                            draft.amenities?.[item.key],
+                          )}
                           onChange={(e) =>
-                            toggleAmenityBoolean(item.key, e.target.checked)
+                            setAmenityBoolean(
+                              item.key,
+                              e.target.value === 'yes'
+                                ? true
+                                : e.target.value === 'no'
+                                  ? false
+                                  : undefined,
+                            )
                           }
-                        />
-                        <span>{item.label}</span>
+                        >
+                          <option value="">未確認</option>
+                          <option value="yes">あり</option>
+                          <option value="no">なし</option>
+                        </select>
                       </label>
                     ))}
                   </div>
@@ -764,21 +792,18 @@ export default function Admin() {
                   />
                 </label>
                 <label>
-                  確認済み設備テキスト（1行に1件）
+                  設備（出典の記載）
                   <textarea
                     rows={3}
-                    value={draft.facilities.join('\n')}
-                    onChange={(e) =>
-                      change(
-                        'facilities',
-                        e.target.value
-                          .split('\n')
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      )
-                    }
+                    aria-describedby={FACILITIES_HELP_ID}
+                    value={facilitiesText}
+                    onChange={(e) => setFacilitiesText(e.target.value)}
                   />
                 </label>
+                <p id={FACILITIES_HELP_ID} className={styles.help}>
+                  1行に1つのことだけ書きます（例：屋根あり、コンセントあり、トイレあり、ベンチ3台）。屋根・電源は決まった形で書きます。屋根は「屋根あり」「屋根付きベンチ」「東屋」「屋内」「屋根なし」、電源は「コンセントあり」「USBポートあり」「電源あり」「充電可」「電源なし」、有料の電源は「コンセント有料」。料金・故障・時間・使える人などの条件はここではなく「休憩利用条件」に書きます（形に合わない行が1行でもあると、利用者画面の屋根・電源は「？」になります）。詳しくは
+                  docs/ADDING_SPOTS.md。
+                </p>
                 <label>
                   出典URL（HTTPS）
                   <input
