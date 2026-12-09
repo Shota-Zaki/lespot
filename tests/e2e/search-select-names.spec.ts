@@ -143,12 +143,21 @@ test('finds each select by its label once, focuses it from the label text, and h
   await page.goto('/');
   await openFilters(page);
   for (const label of LABELS) {
-    // Playwright の getByLabel は label の中の option の文字も含めて比べるので、exact にはしない
-    // （Chrome の名前は上のテストのとおりラベルの文字だけ）
+    // exact なしの getByLabel でも1件だけ取れる
     const byLabel = page.getByLabel(label);
     await expect(byLabel).toHaveCount(1);
     expect(
       await byLabel.evaluate(
+        (el, other) => el === other,
+        await choice(page, label).elementHandle(),
+      ),
+    ).toBe(true);
+    // aria-labelledby でラベルの文字だけを名前にしたので、exact でも1件取れる（2026-12-09。前は0件）
+    const byExactLabel = page.getByLabel(label, { exact: true });
+    await expect(byExactLabel).toHaveCount(1);
+    await expect(choice(page, label)).toHaveCount(1);
+    expect(
+      await byExactLabel.evaluate(
         (el, other) => el === other,
         await choice(page, label).elementHandle(),
       ),
