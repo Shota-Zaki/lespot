@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   acLevelLabels,
   areas,
@@ -279,6 +279,12 @@ export function SearchControls({
   spots: Spot[];
   onChooseSuggestion: (spot: Spot) => void;
 }) {
+  // select のラベルの文字の id。select は label の中にあるので、そのままだと選んでいる値も名前に入れる
+  // ブラウザがある（読み上げで値が2回読まれる）。aria-labelledby でラベルの文字だけを名前にする（管理画面と同じ）
+  const selectLabelId = useId();
+  const areaLabelId = `${selectLabelId}-area`;
+  const categoryLabelId = `${selectLabelId}-category`;
+  const radiusLabelId = `${selectLabelId}-radius`;
   const [open, setOpen] = useState(false);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -804,8 +810,12 @@ export function SearchControls({
 
           <div className={styles.location}>
             <label>
-              検索する地域
-              <select value={area} onChange={(e) => chooseArea(e.target.value)}>
+              <span id={areaLabelId}>検索する地域</span>
+              <select
+                aria-labelledby={areaLabelId}
+                value={area}
+                onChange={(e) => chooseArea(e.target.value)}
+              >
                 {area === 'map' && <option value="map">地図の表示範囲</option>}
                 {area === 'current' && <option value="current">現在地</option>}
                 {area === 'spot' && (
@@ -831,8 +841,9 @@ export function SearchControls({
           {/* カテゴリと直線距離を席のタイプなどの上に配置 */}
           <div className={styles.filters}>
             <label>
-              カテゴリ
+              <span id={categoryLabelId}>カテゴリ</span>
               <select
+                aria-labelledby={categoryLabelId}
                 value={filters.category}
                 onChange={(e) =>
                   setFilters({
@@ -850,8 +861,9 @@ export function SearchControls({
               </select>
             </label>
             <label>
-              直線距離
+              <span id={radiusLabelId}>直線距離</span>
               <select
+                aria-labelledby={radiusLabelId}
                 value={filters.radius}
                 onChange={(e) =>
                   setFilters({ ...filters, radius: Number(e.target.value) })

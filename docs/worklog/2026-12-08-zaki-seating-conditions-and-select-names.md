@@ -100,3 +100,11 @@ PR #38 の残り（`NEXT_WORK.md` 候補18）。オーナー指示で、作業1�
 - オーナー判断の既定の案（違えば直す）：`から`・`まで` は条件に入れない／`ベンチ（屋根なし）` は未確認のまま／「〜の」は `N階の` だけ（`本館2階のベンチ`・`東側のベンチ` は未確認）／`数台` などは設備の名前だけの行（`NEUTRAL_COUNT`）には足さない／作業2は検索条件の3つだけ。
 - 投稿のシート（`src/components/sheets/SubmitSheet.tsx`）の select 2つに同じ問題があるかは未確認（検索条件の select では Chrome の名前に値は混ざらなかった）。
 - 実機の読み上げソフト（VoiceOver・TalkBack）での確認は未実施。
+
+## 本番反映（2026-12-09）
+
+- PR #39 をマージ（CI 緑：`npm run check`、削除・巻き戻し・ブランチの確認）。
+- `npm run build && npx wrangler deploy`：Version ID `9d493d39-7ed0-422c-9da9-fd05c02aa7ad`。D1 のマイグレーションはなし。
+- `npm run check:live`：OK 18件、WARN 0件、FAIL 0件。
+- 公開URL：`/api/spots` は25件。ノリタケの森（`?spot=noritake-garden`）の対応設備は「ベンチ」「椅子」のまま。
+- 検索条件の select の名前：アプリ内ブラウザのアクセシビリティ表示では、3つの select の名前が選んでいる値（「選んだスポット」「すべて」「3km以内」）として出た。Chrome そのものの名前（CDP の `Accessibility.getFullAXTree`）は E2E でラベルの文字だけと確かめているが、読み上げソフトや別の計算方式では値が名前に出る可能性がある。管理画面と同じ `aria-labelledby` で直すかは次の候補にする。実機の読み上げソフトでの確認は NOT_RUN。
