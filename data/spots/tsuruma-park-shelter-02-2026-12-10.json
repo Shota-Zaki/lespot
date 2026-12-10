@@ -1,0 +1,30 @@
+{
+  "id": "tsuruma-park-shelter-02-2026-12-10",
+  "name": "鶴舞公園・浮見堂（休憩所02）",
+  "category": "rest",
+  "lat": 35.1550229,
+  "lon": 136.9226428,
+  "address": "名古屋市昭和区（鶴舞公園周辺・正確な番地は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで記録された地点（way 47192512）です。料金区分は公式資料で未確定のため未確認としています。OSM記録上、周辺に園内近接トイレ・飲料自販機が併設されています。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2016-11-27、version 6）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "あずまや・屋根付き休憩所（OpenStreetMap上の記録・屋根あり）・屋根材：スレート（現物・空席は未確認）",
+    "近接トイレあり（約32m圏内・OSM記録・現物未確認）",
+    "飲料自動販売機あり（約131m圏内・OSM記録・現物未確認）",
+    "園内案内図・案内板の記録あり（1か所・OSM記録）"
+  ],
+  "sourceUrl": "https://tsurumapark.info/",
+  "sourceLabel": "鶴舞公園公式案内・名古屋市公園一覧（鶴舞公園・浮見堂（休憩所02））",
+  "rights": "施設公式案内（https://tsurumapark.info/）の事実を独自に要約（写真・本文転載なし）。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/47192512、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-10",
+  "validUntil": "2027-01-09",
+  "published": true,
+  "fixture": false,
+  "accessNote": "鶴舞公園周辺。約32m圏内にトイレ記録あり",
+  "seatDetail": "屋根付きあずまや・休憩所",
+  "amenities": {
+    "toilet": true,
+    "vendingMachine": true,
+    "roofLevel": "roofed"
+  }
+}

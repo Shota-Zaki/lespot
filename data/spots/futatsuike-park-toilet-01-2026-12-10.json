@@ -1,0 +1,28 @@
+{
+  "id": "futatsuike-park-toilet-01-2026-12-10",
+  "name": "二ツ池公園の公衆トイレ（01）",
+  "category": "toilet",
+  "lat": 35.1643557,
+  "lon": 136.9510319,
+  "address": "名古屋市千種区菊坂町３丁目（二ツ池公園）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、千種区 No.10）掲載の都市公園「二ツ池公園」（所在地：千種区菊坂町３丁目、面積：0.33ha、昭和27年（1952年）開園）内にOpenStreetMapで記録された地点です。都市公園の一般入園は無料ですが、園内の有料施設・駐車場は別料金です。OSM記録上、周辺に飲料自販機が併設されています。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2021-03-11、version 2）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公衆トイレ（OpenStreetMap上の記録）・無料（fee=no）・車いす非対応（wheelchair=no）・水洗式・便器仕様：squat（現物・清潔さは未確認）",
+    "公式都市公園データ：二ツ池公園（名古屋市公園一覧 令和8年4月1日現在 千種区 No.10／面積 0.33ha／昭和27年（1952年）開園）",
+    "飲料自動販売機あり（約46m圏内・OSM記録・現物未確認）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html",
+  "sourceLabel": "名古屋市都市公園一覧（千種区 No.10）・OpenStreetMap：二ツ池公園の公衆トイレ（01）",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、千種区 No.10）を参照。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/node/2697641499、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-10",
+  "validUntil": "2027-01-09",
+  "published": true,
+  "fixture": false,
+  "accessNote": "千種区の都市公園「二ツ池公園」（面積0.33ha）",
+  "amenities": {
+    "costTier": "free",
+    "toilet": true,
+    "vendingMachine": true
+  }
+}

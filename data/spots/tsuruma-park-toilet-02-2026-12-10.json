@@ -1,0 +1,25 @@
+{
+  "id": "tsuruma-park-toilet-02-2026-12-10",
+  "name": "鶴舞公園のバリアフリートイレ（02）",
+  "category": "toilet",
+  "lat": 35.1561953,
+  "lon": 136.9179264,
+  "address": "名古屋市中区（鶴舞公園周辺・正確な番地は未確認）",
+  "cost": "free",
+  "conditions": "OpenStreetMapで記録された地点（way 1043619275）です。OSMタグでは無料（fee=no）と記録されています。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2025-01-02、version 3）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公衆トイレ（OpenStreetMap上の記録）・無料（fee=no）・車いす対応（wheelchair=yes）・水洗式（現物・清潔さは未確認）"
+  ],
+  "sourceUrl": "https://tsurumapark.info/",
+  "sourceLabel": "鶴舞公園公式案内・名古屋市公園一覧（鶴舞公園のバリアフリートイレ（02））",
+  "rights": "施設公式案内（https://tsurumapark.info/）の事実を独自に要約（写真・本文転載なし）。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/1043619275、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-10",
+  "validUntil": "2027-01-09",
+  "published": true,
+  "fixture": false,
+  "accessNote": "鶴舞公園周辺",
+  "amenities": {
+    "costTier": "free",
+    "toilet": true
+  }
+}

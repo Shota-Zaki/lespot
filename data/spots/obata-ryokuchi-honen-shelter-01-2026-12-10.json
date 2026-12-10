@@ -1,0 +1,28 @@
+{
+  "id": "obata-ryokuchi-honen-shelter-01-2026-12-10",
+  "name": "小幡緑地(本園)の休憩所（01）",
+  "category": "rest",
+  "lat": 35.2171463,
+  "lon": 136.9862342,
+  "address": "名古屋市守山区（小幡緑地(本園)周辺・正確な番地は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで記録された地点（way 1218779631）です。料金区分は公式資料で未確定のため未確認としています。OSM記録上、周辺に園内近接トイレ・水飲み場が併設されています。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2024-08-27、version 2）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "あずまや・屋根付き休憩所（OpenStreetMap上の記録・屋根あり）・高さ記録：3.5m（現物・空席は未確認）",
+    "近接トイレあり（約129m圏内・OSM記録・無料・車いす対応・水洗・現物未確認）",
+    "水飲み場あり（約121m圏内・車いす対応・ボトル給水対応・OSM記録・現物未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/way/1218779631",
+  "sourceLabel": "OpenStreetMap：小幡緑地(本園)の休憩所（01）（way 1218779631）",
+  "rights": "座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/1218779631、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-10",
+  "validUntil": "2027-01-09",
+  "published": true,
+  "fixture": false,
+  "accessNote": "小幡緑地(本園)周辺。約129m圏内にトイレ記録あり",
+  "seatDetail": "屋根付きあずまや・休憩所",
+  "amenities": {
+    "toilet": true,
+    "roofLevel": "roofed"
+  }
+}

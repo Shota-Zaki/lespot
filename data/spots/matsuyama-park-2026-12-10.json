@@ -1,0 +1,26 @@
+{
+  "id": "matsuyama-park-2026-12-10",
+  "name": "松山公園",
+  "category": "rest",
+  "lat": 35.172703,
+  "lon": 136.9168298,
+  "address": "名古屋市東区東桜二丁目（松山公園）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、東区 No.7）掲載の都市公園「松山公園」（所在地：東区東桜二丁目、面積：0.08ha、昭和29年（1954年）開園）の代表地点です。都市公園の一般入園は無料ですが、園内の有料施設・駐車場は別料金です。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2022-04-08、version 3）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "都市公園内の休憩スペース（松山公園代表地点。個別ベンチ位置・空席は未確認）",
+    "公式都市公園データ：松山公園（名古屋市公園一覧 令和8年4月1日現在 東区 No.7／面積 0.08ha／昭和29年（1954年）開園）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html",
+  "sourceLabel": "名古屋市都市公園一覧（東区 No.7）・OpenStreetMap：松山公園",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、東区 No.7）を参照。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/196222604、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-10",
+  "validUntil": "2027-01-09",
+  "published": true,
+  "fixture": false,
+  "accessNote": "東区の都市公園「松山公園」（面積0.08ha）",
+  "seatDetail": "公園全体代表地点（個別座席未確認）",
+  "amenities": {
+    "costTier": "free"
+  }
+}
