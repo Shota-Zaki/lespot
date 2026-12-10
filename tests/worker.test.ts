@@ -136,6 +136,49 @@ describe('Cloudflare Worker API (D1)', () => {
     expect(pub.spots[0]!.name).toMatch(/（改）$/);
   });
 
+  it('keeps an unknown amenity as a missing key and rejects null', async () => {
+    const stored = (await (
+      await request('/api/admin/spots', {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      })
+    ).json()) as {
+      revision: number;
+      data: { schemaVersion: 1; spots: { id: string; amenities?: unknown }[] };
+    };
+    const targetId = stored.data.spots[0]!.id;
+    const withAmenities = (amenities: unknown) => ({
+      ...stored.data,
+      spots: stored.data.spots.map((s, i) =>
+        i === 0 ? { ...s, amenities } : s,
+      ),
+    });
+
+    // 未確認の indoor はキーを持たないまま保存され、false で埋めない
+    const saved = await adminPut({
+      revision: 1,
+      data: withAmenities({ power: true }),
+    });
+    expect(saved.status).toBe(200);
+    const after = (await (
+      await request('/api/admin/spots', {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      })
+    ).json()) as typeof stored;
+    const spot = after.data.spots.find((s) => s.id === targetId)!;
+    expect(spot.amenities).toEqual({ power: true });
+    expect('indoor' in (spot.amenities as object)).toBe(false);
+
+    // 未確認を null で送るのは検査で弾く
+    expect(
+      (
+        await adminPut({
+          revision: after.revision,
+          data: withAmenities({ indoor: null }),
+        })
+      ).status,
+    ).toBe(400);
+  });
+
   it('passes non-API paths to static assets and 404s unknown APIs', async () => {
     expect(await (await request('/')).text()).toBe('asset');
     expect((await request('/api/unknown')).status).toBe(404);

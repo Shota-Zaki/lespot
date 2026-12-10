@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import styles from './WhooBottomDock.module.css';
 
 export type DockTab = 'post' | 'saved';
@@ -10,6 +11,7 @@ export function WhooBottomDock({
   geoPending,
   geoActive,
   geoMessage,
+  locateLift,
 }: {
   activeTab: DockTab | null;
   onSelectTab: (tab: DockTab) => void;
@@ -18,6 +20,11 @@ export function WhooBottomDock({
   geoPending: boolean;
   geoActive: boolean;
   geoMessage: string | null;
+  /**
+   * スマホ幅で、詳細のシート（小さい表示）の上へ現在地ボタンを持ち上げる高さ（画面の下端からの px）。
+   * null のときは右下の元の位置。PC の幅では CSS が無視する。
+   */
+  locateLift: number | null;
 }) {
   return (
     <>
@@ -93,7 +100,12 @@ export function WhooBottomDock({
 
       {/* 右下：現在地へ戻るボタン（ワンタップ復帰・背面地図へのイベント伝播防止） */}
       <div
-        className={styles.locateDock}
+        className={`${styles.locateDock} ${locateLift !== null ? styles.locateLifted : ''}`}
+        style={
+          locateLift !== null
+            ? ({ '--locate-lift': `${locateLift}px` } as CSSProperties)
+            : undefined
+        }
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
@@ -109,6 +121,7 @@ export function WhooBottomDock({
           className={`${styles.locateButton} ${geoActive ? styles.locateActive : ''} ${geoPending ? styles.locatePending : ''}`}
           aria-label="現在地から探す"
           title="現在地に戻る"
+          data-locate-button=""
           aria-busy={geoPending}
           disabled={geoPending}
           onClick={(e) => {

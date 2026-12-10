@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLayoutEffect } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -16,7 +16,16 @@ const mapMock = vi.hoisted(() => ({
   cameraKey: 0,
   /** 画面の更新（commit）の直後、後回しの effect が走る前に呼ばれる。順序のテストだけが使う */
   onCommitted: null as (() => void) | null,
+  /** 地図を動かしたときの報告（「このエリアを検索」を出す）。起点のテストだけが使う */
+  onViewportChange: null as ((viewport: Viewport) => void) | null,
 }));
+type Viewport = {
+  center: { lat: number; lon: number };
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+};
 
 // 地図の代わりに、ピンと同じ名前のボタンだけを出す
 vi.mock('../src/components/map/MapView', () => ({
@@ -26,6 +35,7 @@ vi.mock('../src/components/map/MapView', () => ({
     userLocation,
     cameraKey,
     onSelect,
+    onViewportChange,
     submissions = [],
     onSelectSubmission,
   }: {
@@ -34,12 +44,14 @@ vi.mock('../src/components/map/MapView', () => ({
     userLocation: { lat: number; lon: number } | null;
     cameraKey: number;
     onSelect: (id: string) => void;
+    onViewportChange: (viewport: Viewport) => void;
     submissions?: { id: string; name: string }[];
     onSelectSubmission?: (id: string) => void;
   }) {
     mapMock.origin = origin;
     mapMock.userLocation = userLocation;
     mapMock.cameraKey = cameraKey;
+    mapMock.onViewportChange = onViewportChange;
     useLayoutEffect(() => {
       queueMicrotask(() => mapMock.onCommitted?.());
     });
@@ -109,6 +121,7 @@ beforeEach(() => {
   mapMock.userLocation = null;
   mapMock.cameraKey = 0;
   mapMock.onCommitted = null;
+  mapMock.onViewportChange = null;
   vi.mocked(loadSpots).mockReset();
   vi.mocked(loadSpots).mockResolvedValue({ schemaVersion: 1, spots });
 });
@@ -328,12 +341,23 @@ it('keeps the linked details open when the current location is far away, and wri
   for (const value of ['34.95', '137.17']) expect(stored).not.toContain(value);
   expect(currentPath()).toBe(`/?spot=${spotB.id}`);
 
-  // 詳細を閉じたら、ふだんどおり現在地の更新で起点が現在地へ移る
+  // 詳細を閉じても、起点はそのスポットのまま（現在地の更新で勝手に現在地へ移さない）。
+  // 現在地の印だけが新しい値になる
   await userEvent.click(
     screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
   );
   act(() => watched?.(position(FAR)));
-  expect(mapMock.origin).toEqual({ lat: 34.95, lon: 137.17 });
+  expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
+  expect(mapMock.userLocation).toMatchObject({ lat: 34.95, lon: 137.17 });
+  expect(mapMock.cameraKey).toBe(cameraBefore);
+  await userEvent.click(
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
+  );
+  expect(
+    screen.getByText(`${spotB.name}から近い順 · 直線距離`),
+  ).toBeInTheDocument();
+  for (const value of ['34.95', '137.17'])
+    expect(urlAndStorage()).not.toContain(value);
 });
 
 it('still follows the current location for a spot opened from a pin', async () => {
@@ -1209,4 +1233,832 @@ it('shows nothing for a second press while the first share sheet is still open, 
   expect(writeText.mock.calls).toEqual([
     [`${window.location.origin}/?spot=${spotB.id}`],
   ]);
+});
+
+// ---- ここから下は、起点（検索の中心）の種類「スポット」と、現在地の更新・再試行の動き（2026-12-07） ----
+
+const NOT_MATCHING =
+  '共有されたスポットは、いまの検索条件に合わないため表示していません';
+const heading = (name: string) => `${name}から近い順 · 直線距離`;
+
+async function openList(): Promise<void> {
+  await userEvent.click(
+    screen.getByRole('button', { name: /スポット一覧を開く/ }),
+  );
+}
+/** 検索条件を開いて、「検索する地域」の選択欄を返す */
+async function areaSelect(): Promise<HTMLSelectElement> {
+  await userEvent.click(
+    screen.getByRole('button', { name: /^検索条件を開く/ }),
+  );
+  return screen.getByLabelText('検索する地域');
+}
+function optionLabels(select: HTMLSelectElement): string[] {
+  return Array.from(select.options).map((option) => option.textContent ?? '');
+}
+/** URL のクエリが spot だけで、URL とストレージに座標の数字が無い */
+function expectNoCoordinates(values: string[]): void {
+  const keys = [...new URL(window.location.href).searchParams.keys()];
+  expect(keys.filter((key) => key !== 'spot')).toEqual([]);
+  for (const value of values) expect(urlAndStorage()).not.toContain(value);
+}
+
+it('names the linked spot as the origin in the list heading and the area select', async () => {
+  visit(`/?spot=${spotB.id}`);
+  render(<App />);
+  await placeHeading(spotB.name);
+  await openList();
+  expect(screen.getByText(heading(spotB.name))).toBeInTheDocument();
+  expect(screen.queryByText(/栄から近い順/)).not.toBeInTheDocument();
+
+  const select = await areaSelect();
+  expect(select).toHaveValue('spot');
+  expect(optionLabels(select)).toContain('選んだスポット');
+  // 地域を選ぶと、その地域が起点になり「選んだスポット」は消える
+  await userEvent.selectOptions(select, 'yaba');
+  expect(screen.getByText(heading('矢場町'))).toBeInTheDocument();
+  expect(select).toHaveValue('yaba');
+  expect(optionLabels(select)).not.toContain('選んだスポット');
+});
+
+it('names the spot chosen from a suggestion as the origin', async () => {
+  render(<App />);
+  await ready();
+  await userEvent.type(screen.getByLabelText('スポット名・場所'), 'カフェ');
+  await userEvent.click(
+    await screen.findByRole('option', { name: new RegExp(spotB.name) }),
+  );
+  await placeHeading(spotB.name);
+  expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
+  await openList();
+  expect(screen.getByText(heading(spotB.name))).toBeInTheDocument();
+  expect(screen.queryByText(/栄から近い順/)).not.toBeInTheDocument();
+  const select = await areaSelect();
+  expect(select).toHaveValue('spot');
+  await userEvent.selectOptions(select, 'yaba');
+  expect(screen.getByText(heading('矢場町'))).toBeInTheDocument();
+  expect(optionLabels(select)).not.toContain('選んだスポット');
+});
+
+it('names the spot chosen from the saved places as the origin', async () => {
+  window.localStorage.setItem(
+    'lespot.favorites.v1',
+    JSON.stringify([spotC.id]),
+  );
+  render(<App />);
+  await ready();
+  await userEvent.click(
+    screen.getByRole('button', { name: /^保存済みの場所/ }),
+  );
+  await userEvent.click(
+    within(screen.getByRole('dialog', { name: '保存済みの場所' })).getByRole(
+      'button',
+      { name: new RegExp(`^${spotC.name}(?!の保存をやめる)`) },
+    ),
+  );
+  await placeHeading(spotC.name);
+  expect(mapMock.origin).toEqual({ lat: spotC.lat, lon: spotC.lon });
+  await openList();
+  expect(screen.getByText(heading(spotC.name))).toBeInTheDocument();
+  expect(await areaSelect()).toHaveValue('spot');
+});
+
+it('keeps the origin and its name when a spot is opened from a pin or a list card', async () => {
+  render(<App />);
+  await ready();
+  const originBefore = mapMock.origin;
+  await userEvent.click(
+    screen.getByRole('button', { name: `${spotB.name}を選択` }),
+  );
+  await placeHeading(spotB.name);
+  await openList();
+  expect(screen.getByText(heading('栄'))).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: spotC.name }));
+  await placeHeading(spotC.name);
+  await openList();
+  expect(screen.getByText(heading('栄'))).toBeInTheDocument();
+  expect(mapMock.origin).toEqual(originBefore);
+  const select = await areaSelect();
+  expect(select).toHaveValue('sakae');
+  expect(optionLabels(select)).not.toContain('選んだスポット');
+});
+
+it.each(['a suggestion', 'the saved places'])(
+  'keeps a far spot opened from %s through location updates',
+  async (route) => {
+    const far = {
+      ...spotA,
+      id: 'far-away',
+      name: '架空テスト用の遠い場所',
+      lat: 35.3,
+    };
+    vi.mocked(loadSpots).mockResolvedValue({
+      schemaVersion: 1,
+      spots: [...spots, far],
+    });
+    if (route === 'the saved places')
+      window.localStorage.setItem(
+        'lespot.favorites.v1',
+        JSON.stringify([far.id]),
+      );
+    const geo = stubGeolocation();
+    render(<App />);
+    await ready();
+    await waitFor(() => expect(geo.located).not.toBeNull());
+    act(() => geo.located?.(position(NEAR)));
+    await openList();
+    expect(screen.getByText(heading('現在地'))).toBeInTheDocument();
+    await waitFor(() => expect(geo.watched).not.toBeNull());
+
+    if (route === 'a suggestion') {
+      await userEvent.type(screen.getByLabelText('スポット名・場所'), '遠い');
+      await userEvent.click(
+        await screen.findByRole('option', { name: new RegExp(far.name) }),
+      );
+    } else {
+      await userEvent.click(
+        screen.getByRole('button', { name: /^保存済みの場所/ }),
+      );
+      await userEvent.click(
+        within(
+          screen.getByRole('dialog', { name: '保存済みの場所' }),
+        ).getByRole('button', {
+          name: new RegExp(`^${far.name}(?!の保存をやめる)`),
+        }),
+      );
+    }
+    await placeHeading(far.name);
+    const cameraBefore = mapMock.cameraKey;
+
+    // 現在地の更新が2回届いても、詳細は出たまま、起点はそのスポットのまま
+    act(() =>
+      geo.watched?.(position({ latitude: 35.1713, longitude: 136.9088 })),
+    );
+    act(() =>
+      geo.watched?.(position({ latitude: 35.1715, longitude: 136.909 })),
+    );
+    expect(
+      screen.getByRole('heading', { name: far.name, level: 2 }),
+    ).toBeInTheDocument();
+    expect(currentPath()).toBe(`/?spot=${far.id}`);
+    expect(mapMock.origin).toEqual({ lat: far.lat, lon: far.lon });
+    expect(mapMock.cameraKey).toBe(cameraBefore);
+    expect(mapMock.userLocation).toMatchObject({ lat: 35.1715, lon: 136.909 });
+    expectNoCoordinates(['35.1711', '35.1713', '35.1715', '136.908']);
+
+    // 閉じた後も、起点はそのスポットのまま
+    await userEvent.click(
+      screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
+    );
+    act(() => geo.watched?.(position(NEAR)));
+    expect(mapMock.origin).toEqual({ lat: far.lat, lon: far.lon });
+    await openList();
+    expect(screen.getByText(heading(far.name))).toBeInTheDocument();
+  },
+);
+
+it('keeps the details chosen from a suggestion when the first location arrives', async () => {
+  const geo = stubGeolocation();
+  render(<App />);
+  await ready();
+  await waitFor(() => expect(geo.located).not.toBeNull());
+  await userEvent.type(screen.getByLabelText('スポット名・場所'), 'カフェ');
+  await userEvent.click(
+    await screen.findByRole('option', { name: new RegExp(spotB.name) }),
+  );
+  await placeHeading(spotB.name);
+  const cameraBefore = mapMock.cameraKey;
+
+  // 起動時の最初の現在地（遠く）：印と徒歩の目安だけを更新する
+  act(() => geo.located?.(position(FAR)));
+  expect(
+    screen.getByRole('heading', { name: spotB.name, level: 2 }),
+  ).toBeInTheDocument();
+  expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
+  expect(mapMock.cameraKey).toBe(cameraBefore);
+  expect(mapMock.userLocation).toMatchObject({ lat: 34.95, lon: 137.17 });
+  expect(screen.getByRole('img', { name: '現在地' })).toBeInTheDocument();
+  expect(screen.getByText(/徒歩約\d+分/)).toBeInTheDocument();
+  expect(currentPath()).toBe(`/?spot=${spotB.id}`);
+  expectNoCoordinates(['34.95', '137.17']);
+});
+
+it('keeps the map area as the origin when the location updates after 「このエリアを検索」', async () => {
+  const geo = stubGeolocation();
+  render(<App />);
+  await ready();
+  await waitFor(() => expect(geo.located).not.toBeNull());
+  act(() => geo.located?.(position(NEAR)));
+  await waitFor(() => expect(geo.watched).not.toBeNull());
+
+  // 地図を動かす（スポットAとBだけが入る範囲）→「このエリアを検索」
+  const center = { lat: 35.1714, lon: 136.9084 };
+  act(() =>
+    mapMock.onViewportChange?.({
+      center,
+      north: 35.18,
+      south: 35.16,
+      east: 136.92,
+      west: 136.9,
+    }),
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: 'このエリアを検索' }),
+  );
+  expect(screen.getByText(heading('表示範囲'))).toBeInTheDocument();
+  expect(screen.getAllByRole('article')).toHaveLength(2);
+  expect(mapMock.origin).toEqual(center);
+
+  act(() =>
+    geo.watched?.(position({ latitude: 35.1713, longitude: 136.9088 })),
+  );
+  act(() => geo.watched?.(position(FAR)));
+  expect(screen.getByText(heading('表示範囲'))).toBeInTheDocument();
+  expect(screen.queryByText(/現在地から近い順/)).not.toBeInTheDocument();
+  expect(screen.getAllByRole('article')).toHaveLength(2);
+  expect(mapMock.origin).toEqual(center);
+  expect(mapMock.userLocation).toMatchObject({ lat: 34.95, lon: 137.17 });
+  const select = await areaSelect();
+  expect(select).toHaveValue('map');
+  expect(optionLabels(select)).toContain('地図の表示範囲');
+});
+
+it.each(['the locate button', '「現在地から探す」 in the filters'])(
+  'moves the origin to the current location when %s is pressed over linked details',
+  async (control) => {
+    const geo = stubGeolocation();
+    visit(`/?spot=${spotB.id}`);
+    render(<App />);
+    await placeHeading(spotB.name);
+    // 起動時の最初の現在地は、詳細を出している間は起点を動かさない（取得が終わるとボタンを押せる）
+    await waitFor(() => expect(geo.located).not.toBeNull());
+    act(() => geo.located?.(position(NEAR)));
+    expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
+    if (control === 'the locate button') {
+      // 右下の現在地ボタン
+      await userEvent.click(screen.getByTitle('現在地に戻る'));
+    } else {
+      await userEvent.click(
+        screen.getByRole('button', { name: /^検索条件を開く/ }),
+      );
+      await userEvent.click(
+        within(
+          screen.getByRole('region', { name: 'こだわり条件メニュー' }),
+        ).getByRole('button', { name: '現在地から探す' }),
+      );
+    }
+    // 押した後の取得の結果を届ける
+    act(() => geo.located?.(position(FAR)));
+    expect(mapMock.origin).toEqual({ lat: 34.95, lon: 137.17 });
+    await openList();
+    expect(screen.getByText(heading('現在地'))).toBeInTheDocument();
+    expect(screen.queryByText(heading(spotB.name))).not.toBeInTheDocument();
+    expectNoCoordinates(['34.95', '137.17']);
+  },
+);
+
+it('shows the list and says so when a retry finds the linked spot hidden by the current filters', async () => {
+  const geo = stubGeolocation();
+  vi.mocked(loadSpots)
+    .mockReset()
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValue({ schemaVersion: 1, spots });
+  visit(`/?utm_source=x&spot=${spotB.id}`);
+  render(<App />);
+  await screen.findByRole('alert');
+  // 読み込みに失敗している間に、スポットBが外れる絞り込みを入れる
+  const search = screen.getByLabelText('スポット名・場所');
+  await userEvent.type(search, '休憩場所A');
+  expect(currentPath()).toBe(`/?utm_source=x&spot=${spotB.id}`);
+  const originBefore = mapMock.origin;
+  const cameraBefore = mapMock.cameraKey;
+
+  await userEvent.click(screen.getByRole('button', { name: '再試行' }));
+
+  // 一覧が出て、知らせが出る。詳細は開かない
+  expect(await screen.findByText(NOT_MATCHING)).toBeInTheDocument();
+  expect(screen.getAllByRole('article')).toHaveLength(1);
+  expect(
+    screen.getByRole('heading', { name: /休憩スポット/, level: 2 }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'スポット詳細を閉じる' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(NOT_FOUND)).not.toBeInTheDocument();
+  // spot だけを外し、絞り込み・起点・カメラは変えない
+  await waitFor(() => expect(currentPath()).toBe('/?utm_source=x'));
+  expect(search).toHaveValue('休憩場所A');
+  expect(mapMock.origin).toEqual(originBefore);
+  expect(mapMock.cameraKey).toBe(cameraBefore);
+  expect(screen.getByText(heading('栄'))).toBeInTheDocument();
+
+  // 共有URLで開いた扱いは残っていない：最初の現在地で、今までどおり起点が現在地へ移る
+  act(() => geo.located?.(position(FAR)));
+  expect(mapMock.origin).toEqual({ lat: 34.95, lon: 137.17 });
+});
+
+// ---- ここから下は、テスト役が足した確認（2026-12-07。起点の種類の引き継ぎ・現在地の操作・起動時の絞り込み） ----
+
+it('names the spot reached by back or forward as the origin', async () => {
+  render(<App />);
+  await ready();
+  act(() => {
+    visit(`/?spot=${spotC.id}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await placeHeading(spotC.name);
+  expect(mapMock.origin).toEqual({ lat: spotC.lat, lon: spotC.lon });
+  await openList();
+  expect(screen.getByText(heading(spotC.name))).toBeInTheDocument();
+  expect(screen.queryByText(heading('栄'))).not.toBeInTheDocument();
+  expect(await areaSelect()).toHaveValue('spot');
+  expectNoCoordinates([]);
+});
+
+it('keeps the chosen spot as the origin after its details are closed, and renames it when another spot is chosen', async () => {
+  visit(`/?spot=${spotB.id}`);
+  render(<App />);
+  await placeHeading(spotB.name);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
+  );
+  expect(currentPath()).toBe('/');
+  // 閉じても起点はそのスポットのまま。ピンからほかのスポットを開いても、起点の名前は変わらない
+  await userEvent.click(
+    screen.getByRole('button', { name: `${spotC.name}を選択` }),
+  );
+  await placeHeading(spotC.name);
+  expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
+  await openList();
+  expect(screen.getByText(heading(spotB.name))).toBeInTheDocument();
+  expect(screen.queryByText(heading(spotC.name))).not.toBeInTheDocument();
+
+  // 検索候補から別のスポットを選ぶと、起点とその名前が入れ替わる
+  await userEvent.type(screen.getByLabelText('スポット名・場所'), '施設C');
+  await userEvent.click(
+    await screen.findByRole('option', { name: new RegExp(spotC.name) }),
+  );
+  await placeHeading(spotC.name);
+  expect(mapMock.origin).toEqual({ lat: spotC.lat, lon: spotC.lon });
+  await openList();
+  expect(screen.getByText(heading(spotC.name))).toBeInTheDocument();
+  expect(screen.queryByText(heading(spotB.name))).not.toBeInTheDocument();
+  const select = await areaSelect();
+  expect(select).toHaveValue('spot');
+  expect(
+    optionLabels(select).filter((label) => label === '選んだスポット'),
+  ).toHaveLength(1);
+});
+
+it('follows the location again after the locate button moved the origin off a chosen spot', async () => {
+  const geo = stubGeolocation();
+  visit(`/?spot=${spotB.id}`);
+  render(<App />);
+  await placeHeading(spotB.name);
+  await waitFor(() => expect(geo.located).not.toBeNull());
+  act(() => geo.located?.(position(NEAR)));
+  await waitFor(() => expect(geo.watched).not.toBeNull());
+  // 起点がスポットの間は、継続更新で起点が動かない
+  act(() => geo.watched?.(position(NEAR)));
+  expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
+
+  await userEvent.click(screen.getByTitle('現在地に戻る'));
+  act(() => geo.located?.(position(NEAR)));
+  expect(mapMock.origin).toEqual({ lat: 35.1711, lon: 136.9086 });
+  // 起点が現在地になった後は、継続更新で起点が新しい現在地へ動く
+  act(() =>
+    geo.watched?.(position({ latitude: 35.1713, longitude: 136.9088 })),
+  );
+  expect(mapMock.origin).toEqual({ lat: 35.1713, lon: 136.9088 });
+  await openList();
+  expect(screen.getByText(heading('現在地'))).toBeInTheDocument();
+  const select = await areaSelect();
+  expect(select).toHaveValue('current');
+  expect(optionLabels(select)).not.toContain('選んだスポット');
+  expectNoCoordinates(['35.1711', '35.1713', '136.908']);
+});
+
+it('moves the origin to the current location from 「現在地から探す」 when the first location had failed', async () => {
+  // 最初の取得は失敗し、押した後の取得だけが成功する
+  const calls: { success: PositionCallback; error: PositionErrorCallback }[] =
+    [];
+  vi.stubGlobal('navigator', {
+    geolocation: {
+      getCurrentPosition: (
+        success: PositionCallback,
+        error: PositionErrorCallback,
+      ) => {
+        calls.push({ success, error });
+      },
+      watchPosition: () => 1,
+      clearWatch: () => undefined,
+    },
+  });
+  visit(`/?spot=${spotB.id}`);
+  render(<App />);
+  await placeHeading(spotB.name);
+  await waitFor(() => expect(calls).toHaveLength(1));
+  act(() => calls[0]?.error({ code: 1 } as GeolocationPositionError));
+  expect(mapMock.userLocation).toBeNull();
+  const cameraBefore = mapMock.cameraKey;
+
+  await userEvent.click(
+    screen.getByRole('button', { name: /^検索条件を開く/ }),
+  );
+  await userEvent.click(
+    within(
+      screen.getByRole('region', { name: 'こだわり条件メニュー' }),
+    ).getByRole('button', { name: '現在地から探す' }),
+  );
+  await waitFor(() => expect(calls).toHaveLength(2));
+  // 取れるまでは、起点はスポットのまま
+  expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
+  act(() => calls[1]?.success(position(FAR)));
+  expect(mapMock.origin).toEqual({ lat: 34.95, lon: 137.17 });
+  expect(mapMock.cameraKey).toBeGreaterThan(cameraBefore);
+  expect(screen.getByLabelText('検索する地域')).toHaveValue('current');
+  expectNoCoordinates(['34.95', '137.17']);
+});
+
+it('shows the list and says so when the spots finish loading after a search that hides the linked spot', async () => {
+  // 失敗ではなく、読み込みが遅い場合（再試行なし）
+  let finish: (value: { schemaVersion: 1; spots: typeof spots }) => void = () =>
+    undefined;
+  vi.mocked(loadSpots)
+    .mockReset()
+    .mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+  visit(`/?spot=${spotB.id}`);
+  render(<App />);
+  const search = screen.getByLabelText('スポット名・場所');
+  await userEvent.type(search, '休憩場所A');
+  expect(currentPath()).toBe(`/?spot=${spotB.id}`);
+  const originBefore = mapMock.origin;
+  await act(async () => {
+    finish({ schemaVersion: 1, spots });
+    await Promise.resolve();
+  });
+
+  expect(await screen.findByText(NOT_MATCHING)).toBeInTheDocument();
+  expect(screen.getAllByRole('article')).toHaveLength(1);
+  expect(
+    screen.queryByRole('button', { name: 'スポット詳細を閉じる' }),
+  ).not.toBeInTheDocument();
+  await waitFor(() => expect(currentPath()).toBe('/'));
+  expect(search).toHaveValue('休憩場所A');
+  expect(mapMock.origin).toEqual(originBefore);
+  expect(screen.getByText(heading('栄'))).toBeInTheDocument();
+});
+
+it('keeps a one-tap filter that hides the linked spot through a retry, and says so', async () => {
+  vi.mocked(loadSpots)
+    .mockReset()
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValue({ schemaVersion: 1, spots });
+  visit(`/?spot=${spotB.id}`);
+  render(<App />);
+  await screen.findByRole('alert');
+  // テストのスポットは、どれも電源が不明（「充電」では0件）
+  const chip = within(
+    screen.getByRole('group', { name: 'ワンタップ絞り込み' }),
+  ).getByRole('button', { name: '充電' });
+  await userEvent.click(chip);
+  expect(chip).toHaveAttribute('aria-pressed', 'true');
+  expect(currentPath()).toBe(`/?spot=${spotB.id}`);
+
+  await userEvent.click(screen.getByRole('button', { name: '再試行' }));
+
+  expect(await screen.findByText(NOT_MATCHING)).toBeInTheDocument();
+  // 一覧のパネルは出る（何も無い画面にならない）。絞り込みは入れたまま
+  expect(
+    screen.getByRole('heading', { name: /休憩スポット/, level: 2 }),
+  ).toBeInTheDocument();
+  expect(screen.queryAllByRole('article')).toHaveLength(0);
+  expect(
+    screen.queryByRole('button', { name: 'スポット詳細を閉じる' }),
+  ).not.toBeInTheDocument();
+  expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await waitFor(() => expect(currentPath()).toBe('/'));
+  expect(screen.getByText(heading('栄'))).toBeInTheDocument();
+});
+
+// ---- ここから下は、名前で選んだスポットが絞り込みに合わないときの動き（2026-12-08） ----
+
+const UNFILTERED = '絞り込みを外して表示しました';
+
+function quickChip(name: string): HTMLElement {
+  return within(
+    screen.getByRole('group', { name: 'ワンタップ絞り込み' }),
+  ).getByRole('button', { name });
+}
+/** 検索欄に文字を入れ、候補からそのスポットを選ぶ */
+async function chooseFromSuggestions(
+  text: string,
+  name: string,
+): Promise<void> {
+  await userEvent.type(screen.getByLabelText('スポット名・場所'), text);
+  await userEvent.click(
+    await screen.findByRole('option', { name: new RegExp(name) }),
+  );
+}
+/** 詳細が出て、絞り込みを外した知らせが出ている */
+async function expectOpenedUnfiltered(target: {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+}): Promise<void> {
+  expect(await placeHeading(target.name)).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(UNFILTERED).closest('[role="status"]'),
+  ).not.toBeNull();
+  expect(quickChip('充電')).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByLabelText('スポット名・場所')).toHaveValue(target.name);
+  expect(currentPath()).toBe(`/?spot=${target.id}`);
+  expect(mapMock.origin).toEqual({ lat: target.lat, lon: target.lon });
+}
+
+it('opens a spot chosen from the suggestions after dropping a one-tap filter that hides it, and says so', async () => {
+  render(<App />);
+  await ready();
+  // テストのスポットは、どれも電源が不明（「充電」では0件）
+  await userEvent.click(quickChip('充電'));
+  expect(quickChip('充電')).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    screen.getByRole('button', { name: 'スポット一覧を開く（0件）' }),
+  ).toBeInTheDocument();
+
+  await chooseFromSuggestions('カフェ', spotB.name);
+
+  await expectOpenedUnfiltered(spotB);
+  await openList();
+  expect(screen.getByText(heading(spotB.name))).toBeInTheDocument();
+  expect(screen.getAllByRole('article')).toHaveLength(1);
+  expectNoCoordinates([]);
+});
+
+it('drops a category that hides the spot chosen from the suggestions, and keeps the radius', async () => {
+  render(<App />);
+  await ready();
+  await areaSelect();
+  // スポットBはカフェ。違うカテゴリを選ぶ
+  await userEvent.selectOptions(screen.getByLabelText('カテゴリ'), 'rest');
+  await userEvent.selectOptions(screen.getByLabelText('直線距離'), '500');
+
+  await chooseFromSuggestions('カフェ', spotB.name);
+
+  await expectOpenedUnfiltered(spotB);
+  await areaSelect();
+  expect(screen.getByLabelText('カテゴリ')).toHaveValue('all');
+  // 半径は今までどおり（いまの値と 10km の大きいほう）
+  expect(screen.getByLabelText('直線距離')).toHaveValue('10000');
+});
+
+it('opens a spot chosen from the saved places after dropping the filters that hide it', async () => {
+  window.localStorage.setItem(
+    'lespot.favorites.v1',
+    JSON.stringify([spotC.id]),
+  );
+  render(<App />);
+  await ready();
+  await userEvent.click(quickChip('充電'));
+  await userEvent.click(
+    screen.getByRole('button', { name: /^保存済みの場所/ }),
+  );
+  await userEvent.click(
+    within(screen.getByRole('dialog', { name: '保存済みの場所' })).getByRole(
+      'button',
+      { name: new RegExp(`^${spotC.name}(?!の保存をやめる)`) },
+    ),
+  );
+
+  await expectOpenedUnfiltered(spotC);
+  await openList();
+  expect(screen.getByText(heading(spotC.name))).toBeInTheDocument();
+});
+
+it('opens the first suggestion on Enter after dropping the filters that hide it', async () => {
+  render(<App />);
+  await ready();
+  await userEvent.click(quickChip('充電'));
+  await userEvent.type(
+    screen.getByLabelText('スポット名・場所'),
+    'カフェ{Enter}',
+  );
+  await expectOpenedUnfiltered(spotB);
+});
+
+it('keeps the unfiltered spot as the origin when the first location arrives, until the locate button is pressed', async () => {
+  const geo = stubGeolocation();
+  render(<App />);
+  await ready();
+  await waitFor(() => expect(geo.located).not.toBeNull());
+  await userEvent.click(quickChip('充電'));
+  await chooseFromSuggestions('カフェ', spotB.name);
+  await expectOpenedUnfiltered(spotB);
+  const cameraBefore = mapMock.cameraKey;
+
+  // 起動時の最初の現在地（遠く）：詳細は出たまま、起点はスポットのまま、印だけ新しい値
+  act(() => geo.located?.(position(FAR)));
+  expect(
+    screen.getByRole('heading', { name: spotB.name, level: 2 }),
+  ).toBeInTheDocument();
+  expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
+  expect(mapMock.cameraKey).toBe(cameraBefore);
+  expect(mapMock.userLocation).toMatchObject({ lat: 34.95, lon: 137.17 });
+  expect(currentPath()).toBe(`/?spot=${spotB.id}`);
+
+  // 詳細を閉じて現在地ボタンを押し、取得の結果が届くと、起点は現在地になる
+  await userEvent.click(
+    screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
+  );
+  expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
+  await userEvent.click(screen.getByTitle('現在地に戻る'));
+  act(() => geo.located?.(position({ latitude: 34.96, longitude: 137.18 })));
+  expect(mapMock.origin).toEqual({ lat: 34.96, lon: 137.18 });
+  await openList();
+  expect(screen.getByText(heading('現在地'))).toBeInTheDocument();
+  expectNoCoordinates(['34.95', '137.17', '34.96', '137.18']);
+});
+
+it('keeps a filter that the chosen spot matches, and says nothing', async () => {
+  render(<App />);
+  await ready();
+  // スポットAは無料
+  await userEvent.click(quickChip('無料'));
+  await chooseFromSuggestions('休憩場所A', spotA.name);
+  expect(await placeHeading(spotA.name)).toBeInTheDocument();
+  expect(quickChip('無料')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByText(UNFILTERED)).not.toBeInTheDocument();
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  expect(currentPath()).toBe(`/?spot=${spotA.id}`);
+});
+
+it('says nothing when a spot is chosen from the suggestions or the saved places without filters', async () => {
+  window.localStorage.setItem(
+    'lespot.favorites.v1',
+    JSON.stringify([spotC.id]),
+  );
+  render(<App />);
+  await ready();
+  await chooseFromSuggestions('カフェ', spotB.name);
+  expect(await placeHeading(spotB.name)).toBeInTheDocument();
+  expect(screen.queryByText(UNFILTERED)).not.toBeInTheDocument();
+
+  await userEvent.click(
+    screen.getByRole('button', { name: /^保存済みの場所/ }),
+  );
+  await userEvent.click(
+    within(screen.getByRole('dialog', { name: '保存済みの場所' })).getByRole(
+      'button',
+      { name: new RegExp(`^${spotC.name}(?!の保存をやめる)`) },
+    ),
+  );
+  expect(await placeHeading(spotC.name)).toBeInTheDocument();
+  expect(screen.queryByText(UNFILTERED)).not.toBeInTheDocument();
+});
+
+// ---- ここから下は、「絞り込みを外して表示しました」の知らせを残さない動き（2026-12-08、修正1周目） ----
+
+/** この長さのタイマーで知らせを消す（現在地の知らせと同じ8秒） */
+const NOTICE_MS = 8000;
+/** setTimeout を見張り、8秒のタイマーの中身を取り出せるようにする（8秒待たずに確かめるため） */
+function watchNoticeTimers() {
+  const spy = vi.spyOn(window, 'setTimeout');
+  return {
+    callbacks: () =>
+      spy.mock.calls
+        .filter(([, delay]) => delay === NOTICE_MS)
+        .map(([callback]) => callback as () => void),
+  };
+}
+
+/** 保存済みの一覧を開いて、そのスポットを選ぶ */
+async function chooseFromSaved(name: string): Promise<void> {
+  await userEvent.click(
+    screen.getByRole('button', { name: /^保存済みの場所/ }),
+  );
+  await userEvent.click(
+    within(screen.getByRole('dialog', { name: '保存済みの場所' })).getByRole(
+      'button',
+      { name: new RegExp(`^${name}(?!の保存をやめる)`) },
+    ),
+  );
+}
+
+it('removes the old notice when the next spot chosen by name matches the filters', async () => {
+  window.localStorage.setItem(
+    'lespot.favorites.v1',
+    JSON.stringify([spotB.id, spotC.id]),
+  );
+  render(<App />);
+  await ready();
+  await userEvent.click(quickChip('充電'));
+  await chooseFromSaved(spotB.name);
+  await expectOpenedUnfiltered(spotB);
+
+  // 知らせを閉じず、絞り込みにも触れずに、次のスポットを選ぶ（今回は絞り込みを外さない）
+  await chooseFromSaved(spotC.name);
+  expect(await placeHeading(spotC.name)).toBeInTheDocument();
+  expect(screen.queryByText(UNFILTERED)).not.toBeInTheDocument();
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+it('removes the old notice when the visitor adds a filter and chooses a spot that matches it', async () => {
+  render(<App />);
+  await ready();
+  await userEvent.click(quickChip('充電'));
+  await chooseFromSuggestions('カフェ', spotB.name);
+  await expectOpenedUnfiltered(spotB);
+
+  // 知らせを閉じずに「無料」を入れ、無料のスポットAを選ぶ
+  await userEvent.click(quickChip('無料'));
+  await userEvent.clear(screen.getByLabelText('スポット名・場所'));
+  await chooseFromSuggestions('休憩場所A', spotA.name);
+  expect(await placeHeading(spotA.name)).toBeInTheDocument();
+  expect(quickChip('無料')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByText(UNFILTERED)).not.toBeInTheDocument();
+});
+
+it.each(['a one-tap filter', 'a filter in the drawer', 'the search text'])(
+  'removes the notice when the visitor changes %s',
+  async (control) => {
+    render(<App />);
+    await ready();
+    await userEvent.click(quickChip('充電'));
+    await chooseFromSuggestions('カフェ', spotB.name);
+    await expectOpenedUnfiltered(spotB);
+
+    if (control === 'a one-tap filter') {
+      await userEvent.click(quickChip('無料'));
+    } else if (control === 'a filter in the drawer') {
+      await areaSelect();
+      await userEvent.selectOptions(screen.getByLabelText('カテゴリ'), 'cafe');
+    } else {
+      await userEvent.type(screen.getByLabelText('スポット名・場所'), 'x');
+    }
+    expect(screen.queryByText(UNFILTERED)).not.toBeInTheDocument();
+  },
+);
+
+it('removes the notice by itself after eight seconds', async () => {
+  const timers = watchNoticeTimers();
+  render(<App />);
+  await ready();
+  await userEvent.click(quickChip('充電'));
+  expect(timers.callbacks()).toHaveLength(0);
+  await chooseFromSuggestions('カフェ', spotB.name);
+  await expectOpenedUnfiltered(spotB);
+  expect(timers.callbacks()).toHaveLength(1);
+
+  // 8秒たった（タイマーの中身を動かす）
+  act(() => timers.callbacks()[0]?.());
+  expect(screen.queryByText(UNFILTERED)).not.toBeInTheDocument();
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  // 詳細・絞り込み・URL はそのまま
+  expect(
+    screen.getByRole('heading', { name: spotB.name, level: 2 }),
+  ).toBeInTheDocument();
+  expect(quickChip('充電')).toHaveAttribute('aria-pressed', 'false');
+  expect(currentPath()).toBe(`/?spot=${spotB.id}`);
+});
+
+it('does not remove another notice after eight seconds, even one that replaced the unfiltered notice', async () => {
+  const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  const timers = watchNoticeTimers();
+  render(<App />);
+  await ready();
+  await userEvent.click(quickChip('充電'));
+  await chooseFromSuggestions('カフェ', spotB.name);
+  await expectOpenedUnfiltered(spotB);
+
+  // 別の知らせに置き換わる（「リンクをコピーできませんでした…」は自分では消えない）
+  await userEvent.click(screen.getByRole('button', { name: '共有' }));
+  expect(await screen.findByRole('status')).toHaveTextContent(COPY_FAILED);
+  expect(timers.callbacks()).toHaveLength(1);
+
+  // 前の知らせの8秒がたっても、置き換わった知らせは消さない
+  act(() => timers.callbacks()[0]?.());
+  expect(screen.getByRole('status')).toHaveTextContent(COPY_FAILED);
+});
+
+it('cancels the pending eight seconds when the page goes away', async () => {
+  const clear = vi.spyOn(window, 'clearTimeout');
+  const set = vi.spyOn(window, 'setTimeout');
+  const { unmount } = render(<App />);
+  await ready();
+  await userEvent.click(quickChip('充電'));
+  await chooseFromSuggestions('カフェ', spotB.name);
+  await expectOpenedUnfiltered(spotB);
+  const index = set.mock.calls.findIndex(([, delay]) => delay === NOTICE_MS);
+  const id = set.mock.results[index]?.value as unknown;
+  unmount();
+  expect(clear.mock.calls.map(([value]) => value as unknown)).toContain(id);
 });

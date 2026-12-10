@@ -25,21 +25,26 @@ const LOW_ACCURACY_FALLBACK_OPTIONS: PositionOptions = {
   maximumAge: 60000,
 };
 
+/**
+ * onNotice は、画面の知らせ（トースト）として出す文を呼び出し側へ渡す（出し方・消し方は呼び出し側が決める）。
+ * 同じ文は message にも入り、現在地ボタンの吹き出しと検索条件の中に残る。
+ */
 export function useGeolocation(
   onLocated: (point: LocatedPoint, meta: LocateCallbackMeta) => void,
+  onNotice: (text: string) => void,
 ) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const requestId = useRef(0);
   const watchId = useRef<number | null>(null);
-  const toastTimer = useRef<number | null>(null);
   const statusTimer = useRef<number | null>(null);
   const onLocatedRef = useRef(onLocated);
+  const onNoticeRef = useRef(onNotice);
 
   useEffect(() => {
     onLocatedRef.current = onLocated;
-  }, [onLocated]);
+    onNoticeRef.current = onNotice;
+  }, [onLocated, onNotice]);
 
   const clearWatch = useCallback((): void => {
     if (
@@ -53,13 +58,6 @@ export function useGeolocation(
     watchId.current = null;
   }, []);
 
-  const clearToastTimer = useCallback((): void => {
-    if (toastTimer.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(toastTimer.current);
-      toastTimer.current = null;
-    }
-  }, []);
-
   const clearStatusTimer = useCallback((): void => {
     if (statusTimer.current !== null && typeof window !== 'undefined') {
       window.clearTimeout(statusTimer.current);
@@ -67,39 +65,22 @@ export function useGeolocation(
     }
   }, []);
 
-  const showTransientToast = useCallback(
-    (text: string): void => {
-      clearToastTimer();
-      setToastMessage(text);
-      if (typeof window !== 'undefined') {
-        toastTimer.current = window.setTimeout(() => {
-          setToastMessage(null);
-          toastTimer.current = null;
-        }, 4000);
-      }
-    },
-    [clearToastTimer],
-  );
-
   useEffect(
     () => () => {
       requestId.current++;
       clearWatch();
-      clearToastTimer();
       clearStatusTimer();
     },
-    [clearWatch, clearToastTimer, clearStatusTimer],
+    [clearWatch, clearStatusTimer],
   );
 
   const cancel = useCallback((): void => {
     requestId.current++;
     clearWatch();
-    clearToastTimer();
     clearStatusTimer();
     setPending(false);
     setMessage('');
-    setToastMessage(null);
-  }, [clearWatch, clearToastTimer, clearStatusTimer]);
+  }, [clearWatch, clearStatusTimer]);
 
   const startRealtimeWatch = useCallback(
     (id: number): void => {
@@ -152,7 +133,7 @@ export function useGeolocation(
       if (!result.success) {
         const msg = '現在地を取得できませんでした。地域を選んで探せます。';
         setMessage(msg);
-        showTransientToast(msg);
+        onNoticeRef.current(msg);
         return;
       }
       const accuracy =
@@ -174,7 +155,7 @@ export function useGeolocation(
       }
       startRealtimeWatch(id);
     },
-    [clearStatusTimer, showTransientToast, startRealtimeWatch],
+    [clearStatusTimer, startRealtimeWatch],
   );
 
   const handleFinalError = useCallback(
@@ -188,9 +169,9 @@ export function useGeolocation(
         '現在地を取得できませんでした。もう一度試すか、地域を選んでください。';
       const nextMsg = error.code === 1 ? deniedMsg : unavailableMsg;
       setMessage(nextMsg);
-      showTransientToast(nextMsg);
+      onNoticeRef.current(nextMsg);
     },
-    [clearStatusTimer, showTransientToast],
+    [clearStatusTimer],
   );
 
   const locate = useCallback(
@@ -200,7 +181,7 @@ export function useGeolocation(
         const msg =
           'この環境は位置情報に対応していません。地域を選んで探せます。';
         setMessage(msg);
-        showTransientToast(msg);
+        onNoticeRef.current(msg);
         return;
       }
       const id = ++requestId.current;
@@ -227,16 +208,12 @@ export function useGeolocation(
         HIGH_ACCURACY_OPTIONS,
       );
     },
-    [clearStatusTimer, handleFinalError, handleSuccess, showTransientToast],
+    [clearStatusTimer, handleFinalError, handleSuccess],
   );
-
-  const dismissToast = useCallback(() => setToastMessage(null), []);
 
   return {
     pending,
     message,
-    toastMessage,
-    dismissToast,
     locate,
     cancel,
   };

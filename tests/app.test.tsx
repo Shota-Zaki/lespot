@@ -652,7 +652,10 @@ it('supports extended 30-spot fields in Admin, without a demand-count section', 
     screen.getByLabelText('詳細席数（120文字以内）'),
     '約9席（ベンチ3台）',
   );
-  await userEvent.click(screen.getByLabelText('屋内（屋根付き）'));
+  await userEvent.selectOptions(
+    screen.getByLabelText('屋内（屋根付き）'),
+    'あり',
+  );
   await userEvent.click(screen.getByLabelText('ベンチ'));
 
   await userEvent.click(

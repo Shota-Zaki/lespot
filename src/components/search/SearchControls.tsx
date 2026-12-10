@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   acLevelLabels,
   areas,
@@ -261,6 +261,7 @@ export function SearchControls({
   onResetFilters,
   resultCount,
   geo,
+  onLocate,
   onShowResults,
   spots,
   onChooseSuggestion,
@@ -272,10 +273,18 @@ export function SearchControls({
   onResetFilters: () => void;
   resultCount: number;
   geo: ReturnType<typeof useGeolocation>;
+  /** 「現在地から探す」。現在地を起点にする操作は App がまとめて扱う（右下の現在地ボタンと同じ） */
+  onLocate: () => void;
   onShowResults: () => void;
   spots: Spot[];
   onChooseSuggestion: (spot: Spot) => void;
 }) {
+  // select のラベルの文字の id。select は label の中にあるので、そのままだと選んでいる値も名前に入れる
+  // ブラウザがある（読み上げで値が2回読まれる）。aria-labelledby でラベルの文字だけを名前にする（管理画面と同じ）
+  const selectLabelId = useId();
+  const areaLabelId = `${selectLabelId}-area`;
+  const categoryLabelId = `${selectLabelId}-category`;
+  const radiusLabelId = `${selectLabelId}-radius`;
   const [open, setOpen] = useState(false);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -801,10 +810,17 @@ export function SearchControls({
 
           <div className={styles.location}>
             <label>
-              検索する地域
-              <select value={area} onChange={(e) => chooseArea(e.target.value)}>
+              <span id={areaLabelId}>検索する地域</span>
+              <select
+                aria-labelledby={areaLabelId}
+                value={area}
+                onChange={(e) => chooseArea(e.target.value)}
+              >
                 {area === 'map' && <option value="map">地図の表示範囲</option>}
                 {area === 'current' && <option value="current">現在地</option>}
+                {area === 'spot' && (
+                  <option value="spot">選んだスポット</option>
+                )}
                 {areas.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -815,7 +831,7 @@ export function SearchControls({
             <button
               type="button"
               className={styles.locate}
-              onClick={() => geo.locate()}
+              onClick={onLocate}
               disabled={geo.pending}
             >
               {geo.pending ? '取得中…' : '現在地から探す'}
@@ -825,8 +841,9 @@ export function SearchControls({
           {/* カテゴリと直線距離を席のタイプなどの上に配置 */}
           <div className={styles.filters}>
             <label>
-              カテゴリ
+              <span id={categoryLabelId}>カテゴリ</span>
               <select
+                aria-labelledby={categoryLabelId}
                 value={filters.category}
                 onChange={(e) =>
                   setFilters({
@@ -844,8 +861,9 @@ export function SearchControls({
               </select>
             </label>
             <label>
-              直線距離
+              <span id={radiusLabelId}>直線距離</span>
               <select
+                aria-labelledby={radiusLabelId}
                 value={filters.radius}
                 onChange={(e) =>
                   setFilters({ ...filters, radius: Number(e.target.value) })

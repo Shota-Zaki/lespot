@@ -35,6 +35,7 @@ import { SpotCard } from '../components/spots/SpotCard';
 import { StatusPanel } from '../components/ui/StatusPanel';
 import { MapBoundary } from '../components/ui/MapBoundary';
 import { SheetGrip } from '../components/ui/SheetGrip';
+import { NoticeBar, type Notice } from '../components/ui/NoticeBar';
 import {
   WhooBottomDock,
   type DockTab,
@@ -62,11 +63,37 @@ const NEAR_CURRENT_LOCATION_METERS = 30;
  * この距離以内なら、その中心では投稿させない（ほかの人の投稿の場所で送らないため）
  */
 const NEAR_PREVIEWED_METERS = 10;
+/** 持ち上げた現在地ボタンの下端と、詳細のシートの上端のあいだ（px） */
+const LOCATE_LIFT_GAP = 12;
+/** 持ち上げた現在地ボタンの上端と、右上の列のいちばん下のボタンのあいだに要る最小の間（px） */
+const LOCATE_LIFT_CLEARANCE = 8;
+/** スマホ幅でパネルの上に置く知らせの下端と、パネルの上端のあいだ（px） */
+const NOTICE_PANEL_GAP = 12;
+/** 同じく、持ち上げた現在地ボタンの上端とのあいだ（px） */
+const NOTICE_LOCATE_GAP = 8;
+/** パネルの上に置く知らせの上端と、左上・右上の部品の下端のあいだに要る最小の間（px） */
+const NOTICE_TOP_CLEARANCE = 8;
+/**
+ * 地図の中心のまわりで、知らせを重ねない範囲（中心から上下左右へこの px）。
+ * 名前や共有URLで選んだスポットのピン（34×40px）と、投稿する場所の十字が、ここに来る
+ */
+const NOTICE_MAP_CENTER_HALF = 24;
+/**
+ * 知らせの種類。種類ごとに消す判断に使う（文の比較はしない）。
+ * unfiltered：名前で選んだスポットのために絞り込みを外した／geo：現在地／other：それ以外
+ */
+type NoticeKind = 'unfiltered' | 'geo' | 'other';
+interface AppNotice extends Notice {
+  kind: NoticeKind;
+}
 type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
 
 export default function App() {
   const data = useSpots();
+  /** 起点の種類：地域のID（sakae など）／'current'（現在地）／'map'（表示範囲）／'spot'（スポット） */
   const [area, setArea] = useState('sakae');
+  /** 起点の種類が 'spot' のときの、起点にしたスポットのID（見出しに名前を出す）。メモリだけに持つ */
+  const [originSpotId, setOriginSpotId] = useState<string | null>(null);
   const [origin, setOrigin] = useState<Coordinates>(areas[0]);
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [selected, setSelected] = useState<string | null>(null);
@@ -83,7 +110,15 @@ export default function App() {
   const [userLocation, setUserLocation] = useState<LocatedPoint | null>(null);
 
   const [activeDockTab, setActiveDockTab] = useState<DockTab | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  /**
+   * 画面の知らせ（トースト）。出すのは1つだけで、新しい知らせが前の知らせに置き換わる。
+   * count は今までに出した数（知らせの番号に使う）。メモリだけに持つ。
+   */
+  const [noticeState, setNoticeState] = useState<{
+    count: number;
+    notice: AppNotice | null;
+  }>({ count: 0, notice: null });
+  const notice = noticeState.notice;
   // ログイン状態。null は「まだ確かめていない」。
   // ログインしたことがある端末だけ起動時に確かめ、それ以外はアカウント画面を開いたときに確かめる。
   const [auth, setAuth] = useState<AuthState | null>(null);
@@ -120,20 +155,53 @@ export default function App() {
   const [pendingLink, setPendingLink] = useState<SpotLink | null>(() =>
     readSpotParam(window.location.search),
   );
-  /** 共有URLから開いたスポット。その詳細を出している間は、現在地の取得で起点・カメラ・選択を変えない */
-  const [linkedId, setLinkedId] = useState<string | null>(null);
-  const linkedOpen =
-    linkedId !== null && selected === linkedId && panel === 'place';
-  // ほかのスポットを開く・閉じるなどで共有URLの詳細でなくなったら、ふつうの動きへ戻す
-  if (linkedId !== null && !linkedOpen) setLinkedId(null);
   /**
-   * 現在地のコールバックが読む、いまの linkedOpen。画面の更新と同時に書く（useLayoutEffect）。
+   * 起点として開いたスポット（共有URL・検索候補・保存済み）。
+   * その詳細を出している間は、現在地の取得で起点・カメラ・選択を変えない
+   */
+  const [anchoredId, setAnchoredId] = useState<string | null>(null);
+  const anchoredOpen =
+    anchoredId !== null && selected === anchoredId && panel === 'place';
+  // ほかのスポットを開く・閉じるなどで、起点として開いた詳細でなくなったら、ふつうの動きへ戻す
+  if (anchoredId !== null && !anchoredOpen) setAnchoredId(null);
+  /**
+   * 現在地のコールバックが読む、いまの anchoredOpen と起点の種類。画面の更新と同時に書く（useLayoutEffect）。
    * コールバックに閉じ込めた値だと、詳細を開いた直後に届いた現在地が古い値を見て詳細を閉じてしまう。
    */
-  const linkedOpenRef = useRef(false);
+  const anchoredOpenRef = useRef(false);
+  const areaRef = useRef(area);
   useLayoutEffect(() => {
-    linkedOpenRef.current = linkedOpen;
+    anchoredOpenRef.current = anchoredOpen;
+    areaRef.current = area;
   });
+  const today = new Date().toISOString().slice(0, 10);
+
+  /**
+   * 知らせを出す。autoDismiss は、読み逃しても困らない知らせ（結果が画面に見えている、
+   * または同じ文がほかに残る）だけ true にする。失敗と、次の操作が要る知らせは × まで残す。
+   */
+  function showNotice(
+    text: string,
+    options: { kind?: NoticeKind; autoDismiss?: boolean } = {},
+  ): void {
+    setNoticeState(({ count }) => ({
+      count: count + 1,
+      notice: {
+        id: count + 1,
+        text,
+        kind: options.kind ?? 'other',
+        autoDismiss: options.autoDismiss ?? false,
+      },
+    }));
+  }
+  /** 出ている知らせを消す。kind を渡すと、その種類の知らせだけ消す（別の知らせは消さない） */
+  function clearNotice(kind?: NoticeKind): void {
+    setNoticeState((state) =>
+      state.notice && (!kind || state.notice.kind === kind)
+        ? { ...state, notice: null }
+        : state,
+    );
+  }
 
   /**
    * 共有URLの spot を処理する。スポットがあれば詳細（peek）を開いて地図をそこへ動かす。
@@ -142,27 +210,47 @@ export default function App() {
    */
   function applySpotLink(link: SpotLink, spots: Spot[]): void {
     if (link.kind === 'none') return;
-    const spot =
-      link.kind === 'spot'
-        ? spots.find((item) => item.id === link.id)
-        : undefined;
+    const spot = findLinkedSpot(link, spots);
     if (!spot) {
-      setToastMessage('共有されたスポットが見つかりませんでした');
+      showNotice('共有されたスポットが見つかりませんでした');
       return;
     }
     setOrigin({ lat: spot.lat, lon: spot.lon });
+    setArea('spot');
+    setOriginSpotId(spot.id);
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
     setSelected(spot.id);
     setExpanded(false);
     setPanel('place');
-    setLinkedId(spot.id);
+    setAnchoredId(spot.id);
+  }
+  function findLinkedSpot(link: SpotLink, spots: Spot[]): Spot | undefined {
+    return link.kind === 'spot'
+      ? spots.find((item) => item.id === link.id)
+      : undefined;
+  }
+  /** 起点をそのスポットへ移したとき、いまの絞り込みで結果に入るか（入らなければ詳細を描けない） */
+  function drawableAsOrigin(spot: Spot): boolean {
+    return searchSpots(data.spots, spot, filters, today).some(
+      (result) => result.spot.id === spot.id,
+    );
   }
   // 読み込みが終わったら、起動時のURLを1回だけ処理する（読み込み中・失敗の間は何もしない）
   if (pendingLink !== null && data.status === 'ready') {
     setPendingLink(null);
-    applySpotLink(pendingLink, data.spots);
+    const linked = findLinkedSpot(pendingLink, data.spots);
+    if (linked && !drawableAsOrigin(linked)) {
+      // 読み込みを待つ間に変えた絞り込みに合わない。絞り込み・選択・起点・カメラは変えず、
+      // 詳細を開かずに一覧を出して知らせる（開くと、何も描かれない画面になる）
+      showNotice(
+        '共有されたスポットは、いまの検索条件に合わないため表示していません',
+      );
+      openResults();
+    } else {
+      applySpotLink(pendingLink, data.spots);
+    }
   }
   const linkSettled = pendingLink === null && data.status === 'ready';
 
@@ -202,11 +290,38 @@ export default function App() {
     void loadAuthState().then(setAuth);
   }
 
-  const geo = useGeolocation((point, meta) => {
+  const geo = useGeolocation(handleLocated, (text) => {
+    // 現在地の知らせ。同じ文が吹き出しと検索条件に残るので、自動で消す。
+    // ほかの知らせが出ている間は出さない（文は吹き出しに残る）
+    setNoticeState((state) =>
+      state.notice && state.notice.kind !== 'geo'
+        ? state
+        : {
+            count: state.count + 1,
+            notice: {
+              id: state.count + 1,
+              text,
+              kind: 'geo',
+              autoDismiss: true,
+            },
+          },
+    );
+  });
+  function handleLocated(
+    point: LocatedPoint,
+    meta: { shouldFocusCamera: boolean },
+  ): void {
+    // 取得できたので、前の失敗の知らせが出ていれば消す（成功の吹き出しが見えるようにする）。
+    // 現在地以外の知らせは消さない
+    clearNotice('geo');
     setUserLocation(point);
-    // 共有URLで開いた詳細を出している間は、現在地の印と徒歩の目安だけを更新する。
+    // 起点として開いたスポット（共有URL・検索候補・保存済み）の詳細を出している間は、
+    // 現在地の印と徒歩の目安だけを更新する。
     // 起点を現在地へ移すと、3kmより離れた利用者ではそのスポットが結果から外れて詳細が消える。
-    if (linkedOpenRef.current) return;
+    if (anchoredOpenRef.current) return;
+    // 継続更新は、起点の種類が「現在地」のときだけ起点を動かす
+    // （利用者が選んだ地域・表示範囲・スポットの起点を、勝手に現在地へ変えない）
+    if (!meta.shouldFocusCamera && areaRef.current !== 'current') return;
     setOrigin({ lat: point.lat, lon: point.lon });
     setArea('current');
     if (meta.shouldFocusCamera) {
@@ -215,7 +330,7 @@ export default function App() {
       setPendingViewport(null);
       setSelected(null);
     }
-  });
+  }
   const { locate: requestInitialLocation } = geo;
   useEffect(() => {
     requestInitialLocation({ silentIfUnsupported: true });
@@ -226,8 +341,6 @@ export default function App() {
     origin.lat === userLocation.lat &&
     origin.lon === userLocation.lon,
   );
-  const activeToast = toastMessage ?? geo.toastMessage;
-  const today = new Date().toISOString().slice(0, 10);
   const results = useMemo(() => {
     const found = searchSpots(
       data.spots,
@@ -263,7 +376,10 @@ export default function App() {
       ? '現在地'
       : area === 'map'
         ? '表示範囲'
-        : (areas.find((item) => item.id === area)?.name ?? '栄');
+        : area === 'spot'
+          ? (data.spots.find((item) => item.id === originSpotId)?.name ??
+            '選んだスポット')
+          : (areas.find((item) => item.id === area)?.name ?? '栄');
   const filtered =
     filters.query !== defaultFilters.query ||
     filters.category !== defaultFilters.category ||
@@ -343,16 +459,9 @@ export default function App() {
       // ページ内リンク（「地図へスキップ」）を押しても popstate が届く。URLの spot が
       // いま描いているスポットと同じなら何もしない（展開・起点・現在地の追従を変えない）
       if (link.kind === 'spot' && link.id === shownSpotId) return;
-      const spot =
-        link.kind === 'spot'
-          ? data.spots.find((item) => item.id === link.id)
-          : undefined;
+      const spot = findLinkedSpot(link, data.spots);
       // 起点をそのスポットへ移しても、いまの絞り込みで結果に入らなければ詳細を描けない
-      const drawable =
-        spot !== undefined &&
-        searchSpots(data.spots, spot, filters, today).some(
-          (result) => result.spot.id === spot.id,
-        );
+      const drawable = spot !== undefined && drawableAsOrigin(spot);
       if (!drawable && panel === 'place') closePanel();
       // 描けないスポットは開かない（選択と共有URLの印だけが残り、現在地で起点が動かなくなるため）。
       // 絞り込みは変えない。詳細を出していなければ画面が変わらず「URLへの反映」が走らないので、
@@ -403,19 +512,177 @@ export default function App() {
         ?.focus({ preventScroll: true });
   }, [renderedPanel, panel]);
 
-  function showToast(msg: string): void {
-    setToastMessage(msg);
-  }
+  /**
+   * スマホ幅で、詳細のシート（小さい表示）の上へ現在地ボタンを持ち上げる高さ（画面の下端からの px）。
+   * 持ち上げないときは null。シートの高さは中身で変わるので、描いているシートを測る。
+   * メモリだけに持つ。幅の判定と位置は CSS（799px 以下）が行うので、PC では使われない。
+   */
+  const [locateLift, setLocateLift] = useState<number | null>(null);
+  // 持ち上げるのは、スポットの詳細（「詳細を見る」で開いていない間）と、利用者の投稿の詳細だけ
+  const liftable =
+    (renderedPanel === 'place' && !expanded) || renderedPanel === 'submission';
+  useLayoutEffect(() => {
+    const sheet = panelRef.current;
+    // シートの高さを測れない環境（ResizeObserver が無い）では、今までどおりの位置のまま
+    if (!liftable || !sheet || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void => {
+      const frame = sheet.offsetParent;
+      const list = listButtonRef.current;
+      const button = document.querySelector<HTMLElement>(
+        '[data-locate-button]',
+      );
+      if (!(frame instanceof HTMLElement) || !list || !button) {
+        setLocateLift(null);
+        return;
+      }
+      const lift = sheet.offsetHeight + LOCATE_LIFT_GAP;
+      const liftedTop = frame.clientHeight - lift - button.offsetHeight;
+      const listBottom =
+        list.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
+      // 右上の列（スポット一覧のボタン）に近づきすぎる高さなら、持ち上げない
+      setLocateLift(
+        liftedTop >= listBottom + LOCATE_LIFT_CLEARANCE ? lift : null,
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(sheet);
+    // シートが出た最初の描画から、ボタンを上に出す（ResizeObserver の最初の知らせを待たない）
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      setLocateLift(null);
+    };
+  }, [liftable, renderedPanel]);
 
-  function dismissActiveToast(): void {
-    setToastMessage(null);
-    geo.dismissToast();
-  }
+  /**
+   * スマホ幅で、描いているパネル（一覧・詳細・投稿の詳細・情報）の上に知らせを置く高さ
+   * （画面の下端から知らせの下端までの px）。現在地ボタンを持ち上げている間は、そのボタンの上。
+   * 次のどれかに当たるとき、測れない環境、パネルが無いときは null（既定の位置：画面の下から 146px）。
+   * - 左上・右上の部品に近づきすぎる
+   * - 「投稿の続きを書く」に重なる
+   * - 地図の中心のまわり（選んだスポットのピン、投稿する場所の十字）に重なる
+   * 現在地ボタンの持ち上げと同じく、メモリだけに持ち、幅の判定と位置は CSS（799px 以下）が行うので、
+   * PC では使われない。
+   */
+  const [noticeLift, setNoticeLift] = useState<number | null>(null);
+  const searchHereRef = useRef<HTMLButtonElement | null>(null);
+  const noticeId = notice?.id ?? null;
+  const appliedLocateLift = liftable ? locateLift : null;
+  const searchHereShown = pendingViewport !== null;
+  const resumeShown = Boolean(draftWaiting && mapCenter && !preview);
+  useLayoutEffect(() => {
+    const sheet = renderedPanel ? panelRef.current : null;
+    if (noticeId === null || !sheet || typeof ResizeObserver === 'undefined')
+      return;
+    const search = document.querySelector('section[aria-label="スポット検索"]');
+    const map = document.getElementById('spot-map');
+    const measure = (): void => {
+      const bar = document.querySelector<HTMLElement>('[data-notice-bar]');
+      const frame = bar?.offsetParent;
+      if (!bar || !(frame instanceof HTMLElement)) {
+        setNoticeLift(null);
+        return;
+      }
+      const frameTop = frame.getBoundingClientRect().top;
+      const height = bar.offsetHeight;
+      const barRect = bar.getBoundingClientRect();
+      const resume = document
+        .querySelector('[data-submit-resume]')
+        ?.getBoundingClientRect();
+      // 知らせの下端を置く高さ（入れ物の上端から）
+      let bottomEdge =
+        sheet.getBoundingClientRect().top - frameTop - NOTICE_PANEL_GAP;
+      const button = document.querySelector<HTMLElement>(
+        '[data-locate-button]',
+      );
+      if (appliedLocateLift !== null && button)
+        bottomEdge = Math.min(
+          bottomEdge,
+          frame.clientHeight -
+            appliedLocateLift -
+            button.offsetHeight -
+            NOTICE_LOCATE_GAP,
+        );
+      // 重ねてはいけない部品：検索の入れ物（開いた検索条件・全画面の検索を含む）、
+      // 地図の警告、ピンの名前のボタン、「このエリアを検索」、右上の列
+      const warning = map?.querySelector('[role="status"]')?.parentElement;
+      const blockers: (Element | null | undefined)[] = [
+        search,
+        ...(search ? Array.from(search.children) : []),
+        warning,
+        map?.querySelector('button[aria-label^="ピンの名前"]'),
+        searchHereRef.current,
+        listButtonRef.current,
+      ];
+      const limit = Math.max(
+        0,
+        ...blockers.map((item) =>
+          item ? item.getBoundingClientRect().bottom - frameTop : 0,
+        ),
+      );
+      // 重ねない箱：「投稿の続きを書く」と、地図の中心のまわり
+      const mapRect = map?.getBoundingClientRect();
+      const keepClear: DOMRect[] = [];
+      if (resume) keepClear.push(resume);
+      if (mapRect)
+        keepClear.push(
+          new DOMRect(
+            mapRect.left + mapRect.width / 2 - NOTICE_MAP_CENTER_HALF,
+            mapRect.top + mapRect.height / 2 - NOTICE_MAP_CENTER_HALF,
+            NOTICE_MAP_CENTER_HALF * 2,
+            NOTICE_MAP_CENTER_HALF * 2,
+          ),
+        );
+      const top = bottomEdge - height + frameTop;
+      const covers = keepClear.some(
+        (box) =>
+          barRect.left < box.right &&
+          box.left < barRect.right &&
+          top < box.bottom &&
+          box.top < top + height,
+      );
+      setNoticeLift(
+        bottomEdge - height >= limit + NOTICE_TOP_CLEARANCE && !covers
+          ? frame.clientHeight - bottomEdge
+          : null,
+      );
+    };
+    const resized = new ResizeObserver(measure);
+    resized.observe(sheet);
+    const bar = document.querySelector('[data-notice-bar]');
+    if (bar) resized.observe(bar);
+    if (search) resized.observe(search);
+    // 地図の警告・ピンの名前のボタン・開いた検索条件は、知らせより後に出ることがある
+    const changed =
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver(measure);
+    if (map) changed?.observe(map, { childList: true, subtree: true });
+    if (search) changed?.observe(search, { childList: true });
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      resized.disconnect();
+      changed?.disconnect();
+      window.removeEventListener('resize', measure);
+      setNoticeLift(null);
+    };
+  }, [
+    noticeId,
+    renderedPanel,
+    appliedLocateLift,
+    searchHereShown,
+    resumeShown,
+  ]);
 
   function chooseArea(id: string): void {
     const next = areas.find((item) => item.id === id);
     if (!next) return;
     geo.cancel();
+    // 現在地の知らせが出ていれば消す（地域を選んだので、古い情報になる）
+    clearNotice('geo');
     setUserLocation(null);
     setArea(id);
     setOrigin(next);
@@ -426,6 +693,8 @@ export default function App() {
     setPanel('results');
   }
   function updateFilters(next: Filters): void {
+    // 絞り込みが変わったら、「外しました」の知らせは古い情報になる
+    clearNotice('unfiltered');
     setFilters(next);
     setMapBounds(null);
     setPendingViewport(null);
@@ -452,19 +721,42 @@ export default function App() {
     setPanel('results');
     setExpanded(false);
   }
+  /**
+   * 名前で選んだスポット（検索候補・Enter・検索履歴・保存済み）を、起点にして必ず開く。
+   * いまの絞り込みに合わないときだけ、検索語と半径以外の絞り込みを既定へ戻して知らせる
+   * （残すと、詳細も一覧も出ない画面になる）。共有URL・戻る進むは、絞り込みを残す別の決まり。
+   */
   function chooseSuggestion(spot: Spot): void {
-    setFilters({
+    const kept: Filters = {
       ...filters,
       query: spot.name,
       radius: Math.max(filters.radius, 10000),
-    });
+    };
+    const matches = searchSpots(data.spots, spot, kept, today).some(
+      (result) => result.spot.id === spot.id,
+    );
+    if (matches) {
+      // 前に選んだスポットのときの知らせが残っていれば消す（今回は絞り込みを外していない）
+      clearNotice('unfiltered');
+      setFilters(kept);
+    } else {
+      setFilters({ ...defaultFilters, query: kept.query, radius: kept.radius });
+      // 結果（詳細が開き、絞り込みが外れた）が画面に見えているので、自動で消す
+      showNotice('絞り込みを外して表示しました', {
+        kind: 'unfiltered',
+        autoDismiss: true,
+      });
+    }
     setOrigin({ lat: spot.lat, lon: spot.lon });
+    setArea('spot');
+    setOriginSpotId(spot.id);
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
     setSelected(spot.id);
     setExpanded(false);
     setPanel('place');
+    setAnchoredId(spot.id);
   }
   function searchHere(): void {
     if (!pendingViewport) return;
@@ -600,7 +892,7 @@ export default function App() {
   }
   function toggleFavorite(spotId: string): void {
     void favorites.toggle(spotId).then((error) => {
-      if (error) showToast(error);
+      if (error) showNotice(error);
     });
   }
   /**
@@ -612,7 +904,7 @@ export default function App() {
     const failed =
       'リンクをコピーできませんでした。アドレスバーのURLを共有してください';
     if (!url) {
-      showToast(failed);
+      showNotice(failed);
       return;
     }
     if (typeof navigator.share === 'function') {
@@ -629,15 +921,31 @@ export default function App() {
     }
     try {
       await navigator.clipboard.writeText(url);
-      showToast('リンクをコピーしました');
+      // 成功の確認だけなので、自動で消す
+      showNotice('リンクをコピーしました', { autoDismiss: true });
     } catch {
       // クリップボードが無い・許可されていない
-      showToast(failed);
+      showNotice(failed);
     }
   }
+  /**
+   * 知らせが無くなるとき、フォーカスの戻り先が無い場合の行き先。
+   * モーダルのシートを開いている間は、外の画面が inert でフォーカスを受けられないので、
+   * いちばん手前のシートの見出し（シートを開いたときにフォーカスが行く要素）。無ければ「スポット一覧を開く」。
+   */
+  function noticeFallbackFocus(): HTMLElement | null {
+    const dialog = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+    ).at(-1);
+    if (!dialog) return listButtonRef.current;
+    const labelId = dialog.getAttribute('aria-labelledby');
+    const label = labelId ? document.getElementById(labelId) : null;
+    return label && dialog.contains(label) ? label : dialog;
+  }
   function handleLocateReturn(): void {
-    // 現在地ボタンは利用者が現在地へ戻る操作なので、共有URLの詳細を出していても現在地を優先する
-    setLinkedId(null);
+    // 右下の現在地ボタンと検索条件の「現在地から探す」は、利用者が現在地へ戻る操作なので、
+    // 起点として開いたスポットの詳細を出していても現在地を優先する
+    setAnchoredId(null);
     if (userLocation) {
       setOrigin({ lat: userLocation.lat, lon: userLocation.lon });
       setCameraKey((n) => n + 1);
@@ -696,26 +1004,13 @@ export default function App() {
 
       {pendingViewport && (
         <button
+          ref={searchHereRef}
           className={styles.searchHere}
           type="button"
           onClick={searchHere}
         >
           このエリアを検索
         </button>
-      )}
-
-      {activeToast && (
-        <div className={styles.toastBar} role="status" aria-live="polite">
-          <span>{activeToast}</span>
-          <button
-            type="button"
-            className={styles.toastClose}
-            aria-label="通知を閉じる"
-            onClick={dismissActiveToast}
-          >
-            ×
-          </button>
-        </div>
       )}
 
       {/* マップ上部は現在のデザイン・構成を維持 */}
@@ -728,6 +1023,7 @@ export default function App() {
           onResetFilters={() => updateFilters({ ...defaultFilters })}
           resultCount={results.length}
           geo={geo}
+          onLocate={handleLocateReturn}
           onShowResults={openResults}
           spots={data.spots}
           onChooseSuggestion={chooseSuggestion}
@@ -813,6 +1109,15 @@ export default function App() {
         </button>
       </div>
 
+      {/* 知らせ（トースト）。下のドックの上に出すので、DOM の順もドックの直前に置く。
+          モーダルのシートが inert にしないよう、role="status" の要素をここへ直接描く */}
+      <NoticeBar
+        notice={notice}
+        onDismiss={() => clearNotice()}
+        fallbackFocus={noticeFallbackFocus}
+        lift={noticeLift}
+      />
+
       {/* whoo風 下部2ボタン（左から「投稿」「保存済みの場所」）+ 右下現在地ボタン */}
       <WhooBottomDock
         activeTab={activeDockTab}
@@ -821,7 +1126,8 @@ export default function App() {
         onLocate={handleLocateReturn}
         geoPending={geo.pending}
         geoActive={hasUserLocation}
-        geoMessage={activeToast ? null : geo.message}
+        geoMessage={notice ? null : geo.message}
+        locateLift={liftable ? locateLift : null}
       />
 
       {activePanel === 'results' && (
@@ -855,6 +1161,7 @@ export default function App() {
             <div className={styles.resetBar}>
               <button
                 onClick={() => {
+                  clearNotice('unfiltered');
                   setFilters({ ...defaultFilters });
                   setSelected(null);
                 }}
@@ -894,7 +1201,12 @@ export default function App() {
                 >
                   <p>地域や検索条件を変更してみてください。</p>
                   {filtered && (
-                    <button onClick={() => setFilters({ ...defaultFilters })}>
+                    <button
+                      onClick={() => {
+                        clearNotice('unfiltered');
+                        setFilters({ ...defaultFilters });
+                      }}
+                    >
                       条件をクリア
                     </button>
                   )}
@@ -1010,7 +1322,7 @@ export default function App() {
       {selectedSubmission && (
         <section
           ref={panelRef}
-          className={`${styles.overlayPanel} ${styles.placePanel}`}
+          className={`${styles.overlayPanel} ${styles.placePanel} ${styles.submissionPanel}`}
           aria-labelledby="selected-submission-title"
           onKeyDown={handlePanelKeyDown}
         >
@@ -1204,7 +1516,7 @@ export default function App() {
             closePanel();
             previewedAt.current = { lat: item.lat, lon: item.lon };
             setPreview(previewedAt.current);
-            showToast(
+            showNotice(
               '目印を出しました。投稿するときは、地図を動かしてから「投稿」を開いてください',
             );
           }}
