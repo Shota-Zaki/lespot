@@ -304,9 +304,11 @@ test('on phone widths the locate button sits above the place sheet in peek size,
   await expectAt(page, base);
   expect(await locateOnTop(page)).toBe(true);
 
-  // 一覧のシートでは持ち上げない（今までどおり）
+  // 一覧のボタンで開く half は、この画面（mobile・narrow）では持ち上げる場所が無いので、
+  // ボタンを動かさずに隠す（2026-12-12。持ち上げる場合は locate-button-over-results.spec.ts）
   await listButton(page).click();
   await expect(page.locator('#results')).toBeVisible();
+  await expect(locateButton(page)).toBeHidden();
   await expectAt(page, base);
 });
 

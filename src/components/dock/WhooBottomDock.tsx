@@ -12,6 +12,7 @@ export function WhooBottomDock({
   geoActive,
   geoMessage,
   locateLift,
+  locateCovered,
 }: {
   activeTab: DockTab | null;
   onSelectTab: (tab: DockTab) => void;
@@ -21,10 +22,15 @@ export function WhooBottomDock({
   geoActive: boolean;
   geoMessage: string | null;
   /**
-   * スマホ幅で、詳細のシート（小さい表示）の上へ現在地ボタンを持ち上げる高さ（画面の下端からの px）。
-   * null のときは右下の元の位置。PC の幅では CSS が無視する。
+   * スマホ幅で、シート（一覧、詳細の小さい表示、投稿の詳細）の上へ現在地ボタンを持ち上げる高さ
+   * （画面の下端からの px）。null のときは右下の元の位置。PC の幅では CSS が無視する。
    */
   locateLift: number | null;
+  /**
+   * スマホ幅で、一覧のシートの下に隠れて持ち上げる場所も無いとき true。現在地ボタンを描かず、
+   * フォーカスもさせない（位置情報の吹き出しは読み上げ用に残す）。PC の幅では CSS が無視する。
+   */
+  locateCovered: boolean;
 }) {
   return (
     <>
@@ -118,7 +124,7 @@ export function WhooBottomDock({
         )}
         <button
           type="button"
-          className={`${styles.locateButton} ${geoActive ? styles.locateActive : ''} ${geoPending ? styles.locatePending : ''}`}
+          className={`${styles.locateButton} ${geoActive ? styles.locateActive : ''} ${geoPending ? styles.locatePending : ''} ${locateCovered ? styles.locateCovered : ''}`}
           aria-label="現在地から探す"
           title="現在地に戻る"
           data-locate-button=""
