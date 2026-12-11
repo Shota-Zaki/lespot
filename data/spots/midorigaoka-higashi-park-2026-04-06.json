@@ -1,0 +1,22 @@
+{
+  "id": "midorigaoka-higashi-park-2026-04-06",
+  "name": "緑ヶ丘東公園",
+  "category": "rest",
+  "lat": 35.1347962,
+  "lon": 136.9571543,
+  "address": "名古屋市瑞穂区弥富町字緑ヶ丘周辺（緑ヶ丘東公園・正確な番地は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで記録された公園「緑ヶ丘東公園」（way 1282746187）の代表地点です。名古屋市公園一覧（令和8年4月1日現在）の瑞穂区掲載公園は1〜16号データと一部区画名称の照合が未確定のため、面積・料金区分は未確認としています。2026年4月6日にOverpass APIで座標を確認しました（最終編集 2024-05-14、version 1）。個別のベンチ位置・空席は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公園内の休憩スペース（緑ヶ丘東公園代表地点・個別ベンチ位置・空席は未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/way/1282746187",
+  "sourceLabel": "OpenStreetMap：緑ヶ丘東公園（way 1282746187）",
+  "rights": "座標・名称タグはOpenStreetMap（https://www.openstreetmap.org/way/1282746187、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-04-06確認）を利用。現況・料金区分・個別座席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-04-06",
+  "validUntil": "2026-05-06",
+  "published": true,
+  "fixture": false,
+  "accessNote": "八事駅西側・瑞穂区弥富町エリアの公園周辺",
+  "seatDetail": "公園全体代表地点（個別座席未確認）"
+}

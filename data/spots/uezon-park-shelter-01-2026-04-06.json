@@ -1,0 +1,26 @@
+{
+  "id": "uezon-park-shelter-01-2026-04-06",
+  "name": "植園公園の休憩所（01）",
+  "category": "rest",
+  "lat": 35.1538339,
+  "lon": 136.9915902,
+  "address": "名古屋市名東区植園町３丁目（植園公園）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、名東区 No.2）掲載の都市公園「植園公園」（所在地：名東区植園町３丁目、面積：1.00ha、昭和35年（1960年）開園）内にOpenStreetMapで記録された地点です。都市公園の一般入園は無料ですが、園内の有料施設・駐車場は別料金です。2026年4月6日にOverpass APIで座標・タグを確認しました（最終編集 2024-08-20、version 2）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "あずまや・屋根付き休憩所（OpenStreetMap上の記録・屋根あり）・高さ記録：4.5m（現物・空席は未確認）",
+    "公式都市公園データ：植園公園（名古屋市公園一覧 令和8年4月1日現在 名東区 No.2／面積 1.00ha／昭和35年（1960年）開園）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html",
+  "sourceLabel": "名古屋市都市公園一覧（名東区 No.2）・OpenStreetMap：植園公園の休憩所（01）",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、名東区 No.2）を参照。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/770591395、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-04-06 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-04-06",
+  "validUntil": "2026-05-06",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名東区の都市公園「植園公園」（面積1.00ha）",
+  "seatDetail": "屋根付きあずまや・休憩所",
+  "amenities": {
+    "roofLevel": "roofed"
+  }
+}

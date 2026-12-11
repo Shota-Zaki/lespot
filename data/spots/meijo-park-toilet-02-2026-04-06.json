@@ -1,0 +1,25 @@
+{
+  "id": "meijo-park-toilet-02-2026-04-06",
+  "name": "名城公園のバリアフリートイレ（02）",
+  "category": "toilet",
+  "lat": 35.1901147,
+  "lon": 136.9027881,
+  "address": "名古屋市中区本丸、二の丸、三の丸一丁目、三の丸二丁目、三の丸三丁目、三の丸四丁目北区名城一丁目西区樋の口町東区白壁一丁目（名城公園）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、中村区 No.2）掲載の都市公園「名城公園」（所在地：中区本丸、二の丸、三の丸一丁目、三の丸二丁目、三の丸三丁目、三の丸四丁目北区名城一丁目西区樋の口町東区白壁一丁目、面積：79.78ha、昭和6年（1931年）開園）内にOpenStreetMapで記録された地点です。都市公園の一般入園は無料ですが、園内の有料施設・駐車場は別料金です。OSM記録上、周辺に園内ベンチ・休憩設備・水飲み場・飲料自販機が併設されています。2026年4月6日にOverpass APIで座標・タグを確認しました（最終編集 2026-02-10、version 1）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公衆トイレ（OpenStreetMap上の記録）・無料（fee=no）・車いす対応（wheelchair=yes）・水洗式（現物・清潔さは未確認）",
+    "公式都市公園データ：名城公園（名古屋市公園一覧 令和8年4月1日現在 中村区 No.2／面積 79.78ha／昭和6年（1931年）開園）",
+    "近接休憩設備：ベンチ2基（最短約152m）（園内OSM記録・現物未確認）",
+    "水飲み場あり（約142m圏内・OSM記録・現物未確認）",
+    "飲料自動販売機あり（約148m圏内・ootsuka・OSM記録・現物未確認）"
+  ],
+  "sourceUrl": "https://www.meijyo-fp.com/facility/index.html",
+  "sourceLabel": "名城公園公式施設案内・名古屋市公園一覧（名城公園のバリアフリートイレ（02））",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、中村区 No.2）を参照。施設公式案内（https://www.meijyo-fp.com/facility/index.html）の事実を独自に要約（写真・本文転載なし）。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/1476260650、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-04-06 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-04-06",
+  "validUntil": "2026-05-06",
+  "published": true,
+  "fixture": false,
+  "accessNote": "中村区の都市公園「名城公園」（面積79.78ha）"
+}

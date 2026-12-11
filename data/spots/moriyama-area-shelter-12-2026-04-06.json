@@ -1,0 +1,27 @@
+{
+  "id": "moriyama-area-shelter-12-2026-04-06",
+  "name": "守山区・緑地周辺の休憩所（12）",
+  "category": "rest",
+  "lat": 35.2352021,
+  "lon": 137.0441357,
+  "address": "名古屋市守山区（記録座標 35.2352021, 137.0441357・正確な住所は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで記録された地点（way 406143903）です。料金区分は公式資料で未確定のため未確認としています。OSM記録上、周辺に園内近接トイレ・水飲み場が併設されています。2026年4月6日にOverpass APIで座標・タグを確認しました（最終編集 2016-03-28、version 1）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "あずまや・屋根付き休憩所（OpenStreetMap上の記録・屋根あり）（現物・空席は未確認）",
+    "近接トイレあり（約27m圏内・OSM記録・水洗・現物未確認）",
+    "水飲み場あり（約107m圏内・OSM記録・現物未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/way/406143903",
+  "sourceLabel": "OpenStreetMap：守山区・緑地周辺の休憩所（12）（way 406143903）",
+  "rights": "座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/406143903、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-04-06 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-04-06",
+  "validUntil": "2026-05-06",
+  "published": true,
+  "fixture": false,
+  "accessNote": "約27m圏内にトイレ記録あり",
+  "seatDetail": "屋根付きあずまや・休憩所",
+  "amenities": {
+    "roofLevel": "roofed"
+  }
+}

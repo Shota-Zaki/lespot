@@ -1,0 +1,24 @@
+{
+  "id": "ms-tea-shop-shiogamaguchi-2026-04-06",
+  "name": "M'S Tea Shop",
+  "category": "cafe",
+  "lat": 35.1321712,
+  "lon": 136.9788749,
+  "address": "名古屋市天白区塩釜口・八幡山周辺（正確な番地は未確認）",
+  "cost": "paid",
+  "conditions": "塩釜口駅・名城大学天白キャンパス南側エリアにOpenStreetMapで記録されたカフェ・ドリンクショップ「M'S Tea Shop」（node 7958507991、cuisine=tapioka;drinks）です。店舗利用による有料休憩が前提です。2026年4月6日にOverpass APIで座標・タグを確認しました（最終編集 2020-09-30、version 1）。最新の営業状況・座席有無・営業時間は現地表示を優先してください。",
+  "facilities": [
+    "カフェ・ドリンクショップ（飲食注文による有料休憩スペース・OpenStreetMap上の記録・現物・営業状況は未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/node/7958507991",
+  "sourceLabel": "OpenStreetMap：M'S Tea Shop（node 7958507991）",
+  "rights": "座標・名称タグはOpenStreetMap（https://www.openstreetmap.org/node/7958507991、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-04-06確認）を利用。現況・営業時間は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-04-06",
+  "validUntil": "2026-05-06",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学天白キャンパス南側・地下鉄塩釜口駅北側エリア",
+  "amenities": {
+    "roofLevel": "indoor"
+  }
+}
