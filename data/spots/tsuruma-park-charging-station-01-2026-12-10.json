@@ -1,0 +1,23 @@
+{
+  "id": "tsuruma-park-charging-station-01-2026-12-10",
+  "name": "鶴舞公園の充電スポット",
+  "category": "charging",
+  "lat": 35.1528403,
+  "lon": 136.9190942,
+  "address": "名古屋市中区（鶴舞公園周辺・正確な番地は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで記録された地点（node 13629067543）です。料金区分は公式資料で未確定のため未確認としています。OSM記録上、周辺に園内近接トイレ・水飲み場が併設されています。OSM現地確認日タグ：2026-03-09。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2026-03-09、version 2）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "充電設備（OpenStreetMap上の記録：amenity=charging_station。対応端子・出力・空き状況は現地未確認）",
+    "近接トイレあり（約69m圏内・OSM記録・無料・現物未確認）",
+    "水飲み場あり（約113m圏内・OSM記録・現物未確認）"
+  ],
+  "sourceUrl": "https://tsurumapark.info/",
+  "sourceLabel": "鶴舞公園公式案内・名古屋市公園一覧（鶴舞公園の充電スポット）",
+  "rights": "施設公式案内（https://tsurumapark.info/）の事実を独自に要約（写真・本文転載なし）。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/node/13629067543、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-10",
+  "validUntil": "2027-01-09",
+  "published": true,
+  "fixture": false,
+  "accessNote": "鶴舞公園周辺。約69m圏内にトイレ記録あり"
+}

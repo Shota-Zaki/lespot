@@ -1,0 +1,24 @@
+{
+  "id": "nagoya-urban-park-2026-12-10",
+  "name": "徳川園",
+  "category": "rest",
+  "lat": 35.1843288,
+  "lon": 136.932936,
+  "address": "名古屋市東区徳川町（徳川園）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、東区 No.3）掲載の都市公園「徳川園」（所在地：東区徳川町、面積：4.53ha、昭和7年（1932年）開園）の代表地点です。都市公園の一般入園は無料ですが、園内の有料施設・駐車場は別料金です。OSM記録上、周辺に飲料自販機が併設されています。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2026-08-25、version 9）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "都市公園内の休憩スペース（徳川園代表地点。個別ベンチ位置・空席は未確認）",
+    "公式都市公園データ：徳川園（名古屋市公園一覧 令和8年4月1日現在 東区 No.3／面積 4.53ha／昭和7年（1932年）開園）",
+    "飲料自動販売機あり（約144m圏内・OSM記録・現物未確認）"
+  ],
+  "sourceUrl": "https://www.tokugawaen.aichi.jp/",
+  "sourceLabel": "徳川園公式案内・名古屋市公園一覧（徳川園）",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、東区 No.3）を参照。施設公式案内（https://www.tokugawaen.aichi.jp/）の事実を独自に要約（写真・本文転載なし）。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/48179151、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-10",
+  "validUntil": "2027-01-09",
+  "published": true,
+  "fixture": false,
+  "accessNote": "東区の都市公園「徳川園」（面積4.53ha）",
+  "seatDetail": "公園全体代表地点（個別座席未確認）"
+}

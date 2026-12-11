@@ -1,0 +1,25 @@
+{
+  "id": "matsuba-park-toilet-01-2026-12-10",
+  "name": "松葉公園の公衆トイレ（01）",
+  "category": "toilet",
+  "lat": 35.1418285,
+  "lon": 136.8689274,
+  "address": "名古屋市中川区太平通１丁目（松葉公園）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、中川区 No.2）掲載の都市公園「松葉公園」（所在地：中川区太平通１丁目、面積：3.09ha、昭和16年（1941年）開園）内にOpenStreetMapで記録された地点です。都市公園の一般入園は無料ですが、園内の有料施設・駐車場は別料金です。OSM記録上、周辺に園内ベンチ・休憩設備・水飲み場・飲料自販機が併設されています。OSM上の利用時間タグは 24/7 です。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2025-08-23、version 3）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公衆トイレ（OpenStreetMap上の記録）・車いす非対応（wheelchair=no）・水洗式・手洗い設備あり・便器仕様：urinal;squat・男女共用・利用時間タグ：24/7（現物・清潔さは未確認）",
+    "公式都市公園データ：松葉公園（名古屋市公園一覧 令和8年4月1日現在 中川区 No.2／面積 3.09ha／昭和16年（1941年）開園）",
+    "近接休憩設備：ベンチ31基（最短約37m）（園内OSM記録・現物未確認）",
+    "水飲み場あり（約53m圏内・OSM記録・現物未確認）",
+    "飲料自動販売機あり（約124m圏内・OSM記録・現物未確認）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html",
+  "sourceLabel": "名古屋市都市公園一覧（中川区 No.2）・OpenStreetMap：松葉公園の公衆トイレ（01）",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、中川区 No.2）を参照。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/node/6515864585、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-10",
+  "validUntil": "2027-01-09",
+  "published": true,
+  "fixture": false,
+  "accessNote": "中川区の都市公園「松葉公園」（面積3.09ha）"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "koshoji-park-toilet-01-2026-12-11",
+  "name": "興正寺公園周辺の公衆トイレ（01）",
+  "category": "toilet",
+  "lat": 35.1402171,
+  "lon": 136.9622848,
+  "address": "名古屋市昭和区八事本町（興正寺公園周辺）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、昭和区 No.8）掲載の都市公園「興正寺公園」（所在地：昭和区八事本町、面積：5.25ha、昭和44年（1969年）開園）周辺にOpenStreetMapで記録された公衆トイレ（way 1304061986）です。OSMタグでは無料（fee=no）・水洗式・手洗いあり・車いす非対応・おむつ交換台なしと記録されています（現地確認日タグ：2023-05-05）。2026年12月11日にOverpass APIで座標・タグを確認しました（最終編集 2025-12-25、version 2）。現物の清潔さ・利用可否は現地表示を優先してください。",
+  "facilities": [
+    "公衆トイレ（OpenStreetMap上の記録）・無料（fee=no）・水洗式・手洗い設備あり・車いす非対応（wheelchair=no）・おむつ交換台なし（現物・清潔さは未確認）",
+    "公式都市公園データ：興正寺公園（名古屋市公園一覧 令和8年4月1日現在 昭和区 No.8／面積 5.25ha／昭和44年（1969年）開園）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html",
+  "sourceLabel": "名古屋市都市公園一覧（昭和区 No.8）・OpenStreetMap：興正寺公園周辺の公衆トイレ（01）",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、昭和区 No.8）を参照。トイレの座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/1304061986、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-11確認）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-11",
+  "validUntil": "2027-01-10",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学八事キャンパス・八事駅北側エリア（昭和区の都市公園「興正寺公園」面積5.25ha周辺）"
+}

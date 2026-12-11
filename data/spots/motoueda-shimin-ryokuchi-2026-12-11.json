@@ -1,0 +1,22 @@
+{
+  "id": "motoueda-shimin-ryokuchi-2026-12-11",
+  "name": "元植田市民緑地",
+  "category": "rest",
+  "lat": 35.1352406,
+  "lon": 136.987922,
+  "address": "名古屋市天白区元植田三丁目周辺（元植田市民緑地・正確な番地は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで記録された緑地「元植田市民緑地」（way 1165233431）の代表地点です。名古屋市設置の都市公園一覧（令和8年4月1日現在）外の市民緑地のため面積・料金区分は未確認としています。2026年12月11日にOverpass APIで座標を確認しました（最終編集 2023-04-24、version 1）。個別のベンチ位置・空席は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "市民緑地内の休憩スペース（元植田市民緑地代表地点・個別ベンチ位置・空席は未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/way/1165233431",
+  "sourceLabel": "OpenStreetMap：元植田市民緑地（way 1165233431）",
+  "rights": "座標・名称タグはOpenStreetMap（https://www.openstreetmap.org/way/1165233431、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-11確認）を利用。現況・料金区分・個別座席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-11",
+  "validUntil": "2027-01-10",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学天白キャンパス東側・植田北屋敷公園東隣の市民緑地周辺",
+  "seatDetail": "緑地全体代表地点（個別座席未確認）"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "obata-ryokuchi-toen-toilet-01-2026-12-10",
+  "name": "小幡緑地(東園)の公衆トイレ（01）",
+  "category": "toilet",
+  "lat": 35.217257,
+  "lon": 137.0107864,
+  "address": "名古屋市守山区（小幡緑地(東園)周辺・正確な番地は未確認）",
+  "cost": "free",
+  "conditions": "OpenStreetMapで記録された地点（way 1219034657）です。OSMタグでは無料（fee=no）と記録されています。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2023-10-28、version 1）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公衆トイレ（OpenStreetMap上の記録）・無料（fee=no）・水洗式・便器仕様：seated;urinal・男女別設備あり（現物・清潔さは未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/way/1219034657",
+  "sourceLabel": "OpenStreetMap：小幡緑地(東園)の公衆トイレ（01）（way 1219034657）",
+  "rights": "座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/way/1219034657、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-10",
+  "validUntil": "2027-01-09",
+  "published": true,
+  "fixture": false,
+  "accessNote": "小幡緑地(東園)周辺"
+}

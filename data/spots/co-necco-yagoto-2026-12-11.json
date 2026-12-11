@@ -1,0 +1,24 @@
+{
+  "id": "co-necco-yagoto-2026-12-11",
+  "name": "Co-Necco",
+  "category": "cafe",
+  "lat": 35.1372337,
+  "lon": 136.9650977,
+  "address": "名古屋市昭和区広路町・八事駅東側周辺（正確な番地は未確認）",
+  "cost": "paid",
+  "conditions": "八事駅東側エリアにOpenStreetMapで記録されたカフェ「Co-Necco」（node 5560778072）です。店舗利用（飲食注文等）による有料休憩が前提です。2026年12月11日にOverpass APIで座標・タグを確認しました（最終編集 2018-04-18、version 1）。最新の営業状況・営業時間・電源・Wi-Fiの有無は現地表示を優先してください。",
+  "facilities": [
+    "カフェ（飲食注文による有料休憩スペース・OpenStreetMap上の記録・現物・営業状況は未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/node/5560778072",
+  "sourceLabel": "OpenStreetMap：Co-Necco（node 5560778072）",
+  "rights": "座標・名称タグはOpenStreetMap（https://www.openstreetmap.org/node/5560778072、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-11確認）を利用。現況・営業時間は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-11",
+  "validUntil": "2027-01-10",
+  "published": true,
+  "fixture": false,
+  "accessNote": "地下鉄八事駅東側・名城大学八事キャンパス南側エリア",
+  "amenities": {
+    "roofLevel": "indoor"
+  }
+}
