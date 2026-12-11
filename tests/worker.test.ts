@@ -4,6 +4,8 @@ import worker, { clearPublicSpotsCache } from '../worker/index';
 import type { Env } from '../worker/d1';
 import { replaceStored } from '../worker/spotStore';
 import { createMigratedD1 } from './helpers/migratedD1';
+import { parseDataset } from '../src/lib/validation';
+import { loadSpotDataset, SPOTS_DIR } from '../scripts/spot-files';
 
 const ORIGIN = 'https://lespot.example';
 const TOKEN = 'test-admin-token';
@@ -101,6 +103,32 @@ describe('Cloudflare Worker API (D1)', () => {
     // 古い revision を前提にした書き込みは反映しない
     expect(await replaceStored(env.DB, 1, data, undefined, 'a')).not.toBeNull();
     expect(await replaceStored(env.DB, 1, data, undefined, 'b')).toBeNull();
+  });
+
+  it('accepts a full save of all data/spots (over 300KB) and rejects bodies over 2MB', async () => {
+    await request('/api/spots');
+    const data = parseDataset(loadSpotDataset(SPOTS_DIR));
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ revision: 1, data }),
+    ).length;
+    // 2026-12-12 に158件で約309KBになり、以前の上限（300KB）では 413 だった。
+    // ブラウザは Content-Length（バイト数）を付けて送るので、同じ値を付ける。
+    expect(bytes).toBeGreaterThan(300_000);
+    const saved = await adminPut(
+      { revision: 1, data },
+      { 'content-length': String(bytes) },
+    );
+    expect(saved.status).toBe(200);
+    const listed = (await (await request('/api/spots')).json()) as {
+      spots: unknown[];
+    };
+    expect(listed.spots).toHaveLength(data.spots.length);
+
+    const tooLarge = await adminPut(
+      { revision: 2, data },
+      { 'content-length': '2000001' },
+    );
+    expect(tooLarge.status).toBe(413);
   });
 
   it('rewrites only changed spots to save D1 writes', async () => {
