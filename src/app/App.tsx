@@ -521,18 +521,27 @@ export default function App() {
   }, [renderedPanel, panel]);
 
   /**
-   * スマホ幅で、詳細のシート（小さい表示）の上へ現在地ボタンを持ち上げる高さ（画面の下端からの px）。
-   * 持ち上げないときは null。シートの高さは中身で変わるので、描いているシートを測る。
+   * スマホ幅で、シート（一覧、詳細の小さい表示、投稿の詳細）の上へ現在地ボタンを持ち上げる高さ
+   * （画面の下端からの px）。持ち上げないときは null。シートの高さは中身で変わるので、描いているシートを測る。
    * メモリだけに持つ。幅の判定と位置は CSS（799px 以下）が行うので、PC では使われない。
    */
   const [locateLift, setLocateLift] = useState<number | null>(null);
-  // 持ち上げるのは、スポットの詳細（「詳細を見る」で開いていない間）と、利用者の投稿の詳細だけ
+  /**
+   * 一覧のシートを描いていて、測ったうえで持ち上げる場所が無いときだけ true。
+   * シートの下に隠れた現在地ボタンを、描かず・フォーカスさせないための印（CSS は 799px 以下だけ）。
+   * 測れない環境・ほかのパネル・閉じた後は false。
+   */
+  const [locateCovered, setLocateCovered] = useState(false);
+  // 持ち上げるのは、一覧のシートと、スポットの詳細（「詳細を見る」で開いていない間）と、利用者の投稿の詳細
   const liftable =
-    (renderedPanel === 'place' && !expanded) || renderedPanel === 'submission';
+    renderedPanel === 'results' ||
+    (renderedPanel === 'place' && !expanded) ||
+    renderedPanel === 'submission';
   useLayoutEffect(() => {
     const sheet = panelRef.current;
     // シートの高さを測れない環境（ResizeObserver が無い）では、今までどおりの位置のまま
     if (!liftable || !sheet || typeof ResizeObserver === 'undefined') return;
+    const coverable = renderedPanel === 'results';
     const measure = (): void => {
       const frame = sheet.offsetParent;
       const list = listButtonRef.current;
@@ -541,6 +550,7 @@ export default function App() {
       );
       if (!(frame instanceof HTMLElement) || !list || !button) {
         setLocateLift(null);
+        setLocateCovered(false);
         return;
       }
       const lift = sheet.offsetHeight + LOCATE_LIFT_GAP;
@@ -548,9 +558,10 @@ export default function App() {
       const listBottom =
         list.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
       // 右上の列（スポット一覧のボタン）に近づきすぎる高さなら、持ち上げない
-      setLocateLift(
-        liftedTop >= listBottom + LOCATE_LIFT_CLEARANCE ? lift : null,
-      );
+      const fits = liftedTop >= listBottom + LOCATE_LIFT_CLEARANCE;
+      setLocateLift(fits ? lift : null);
+      // 一覧のシートで持ち上げられないときは、シートの下に隠れたボタンを隠す
+      setLocateCovered(coverable && !fits);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(sheet);
@@ -561,6 +572,7 @@ export default function App() {
       observer.disconnect();
       window.removeEventListener('resize', measure);
       setLocateLift(null);
+      setLocateCovered(false);
     };
   }, [liftable, renderedPanel]);
 
@@ -1148,6 +1160,7 @@ export default function App() {
         geoActive={hasUserLocation}
         geoMessage={notice ? null : geo.message}
         locateLift={liftable ? locateLift : null}
+        locateCovered={renderedPanel === 'results' && locateCovered}
       />
 
       {activePanel === 'results' && (
