@@ -15,6 +15,7 @@
 }
 
 /* マップ上部は現在のレイアウトを維持（PC・タブレット・横画面では検索バー横にクイック検索を並べる） */
+/* 検索欄・右上の列・一覧の位置と大きさは src/lib/initialView.ts の fitPaddingFor・RESULTS_PANEL_FALLBACK と合わせる */
 .searchDock {
   position: absolute;
   top: max(16px, env(safe-area-inset-top));

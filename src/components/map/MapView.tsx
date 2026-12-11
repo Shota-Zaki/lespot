@@ -23,6 +23,14 @@ import {
 } from '../../lib/pinTheme';
 import { ATTRIBUTION, MAP_STYLE_PATH } from '../../lib/roadMapStyle';
 import {
+  FIT_MAX_ZOOM,
+  RESULTS_PANEL_FALLBACK,
+  addPanelRoom,
+  fitPaddingFor,
+  fitZoomAround,
+  type PanelBox,
+} from '../../lib/initialView';
+import {
   clampZoom,
   computeNextZoom,
   isDoubleTapWindow,
@@ -120,6 +128,47 @@ function accuracyMetersToDiameterPx(
   return Math.round(clampedRadius * 2);
 }
 
+/**
+ * 開いている一覧（App の #results）の大きさ。開いた直後の動き（transform）に左右されないよう offset* で測る。
+ * 測れなければ CSS と同じ定数
+ */
+function measureResultsPanel(): PanelBox {
+  const panel = document.getElementById('results');
+  if (!panel || panel.offsetWidth === 0 || panel.offsetHeight === 0)
+    return RESULTS_PANEL_FALLBACK;
+  return {
+    left: panel.offsetLeft,
+    width: panel.offsetWidth,
+    height: panel.offsetHeight,
+  };
+}
+
+/**
+ * 起点を中心にしたまま、近い順の結果のピンが部品を避けて画面に入るズーム（src/lib/initialView.ts）。
+ * avoidPanel のときは、開いている一覧の分も避ける
+ */
+function fitZoomFor(
+  m: MapLibreMap,
+  origin: Coordinates,
+  results: SearchResult[],
+  avoidPanel = false,
+): number {
+  const host = typeof m.getContainer === 'function' ? m.getContainer() : null;
+  const size = {
+    width: host?.clientWidth ?? 0,
+    height: host?.clientHeight ?? 0,
+  };
+  const base = fitPaddingFor(window.innerWidth);
+  return fitZoomAround(
+    origin,
+    results.map(({ spot }) => spot),
+    size,
+    avoidPanel
+      ? addPanelRoom(base, window.innerWidth, measureResultsPanel())
+      : base,
+  );
+}
+
 export default function MapView({
   results,
   origin,
@@ -128,6 +177,9 @@ export default function MapView({
   onSelect,
   onViewportChange,
   cameraKey = 0,
+  cameraFit = true,
+  fitAvoidPanel = false,
+  fitReady = false,
   submissions = NO_SUBMISSIONS,
   selectedSubmission = null,
   onSelectSubmission,
@@ -141,6 +193,18 @@ export default function MapView({
   onSelect: (id: string) => void;
   onViewportChange?: (viewport: MapViewport) => void;
   cameraKey?: number;
+  /**
+   * cameraKey で動かすとき、起点を中心に近いピンが入るズームにする（現在地・地域）。
+   * false はスポットへの移動（共有URL・検索候補・保存済み）で、ズーム16のまま
+   */
+  cameraFit?: boolean;
+  /** cameraFit で動かすとき、一覧が開いている（地域を選んだ・一覧を開いたまま現在地へ）。一覧の分も避ける */
+  fitAvoidPanel?: boolean;
+  /**
+   * スポットの読み込みと共有URLの処理が終わった。true になったとき1回だけ、
+   * 起点を中心に近いピンが入るズームへアニメーションなしで合わせる（利用者が先に地図を動かしていたらしない）
+   */
+  fitReady?: boolean;
   /** 公開済みの利用者の投稿。運営者のスポットとは別の見た目のピンで出す */
   submissions?: PublicSubmission[];
   selectedSubmission?: string | null;
@@ -164,6 +228,15 @@ export default function MapView({
   const onSelectSubmissionRef = useRef(onSelectSubmission);
   const onCenterRef = useRef(onCenterChange);
   const oldCameraKey = useRef(cameraKey);
+  /** 起動時の合わせ込みを済ませた（またはしないと決めた）か。地図を作り直したら戻す */
+  const initialFitDone = useRef(false);
+  /**
+   * 起動時の合わせ込みをしない：スポット・確認待ちの投稿の場所へ動かした。
+   * 地図を作る前にスポットへ動かす指示が出ていたときも
+   */
+  const initialFitBlocked = useRef(cameraKey > 0 && !cameraFit);
+  /** 利用者が地図を動かした（ドラッグ・ホイール・ズームのつまみ・キーボード）。起動時の合わせ込みをしない */
+  const userMoved = useRef(false);
   const [mapStatus, setMapStatus] = useState<MapStatus>('ok');
   /** 「地図を再読み込み」を押した後、次に地図が落ち着く（idle）までにエラーが出たか */
   const retry = useRef({ pending: false, failed: false });
@@ -263,6 +336,8 @@ export default function MapView({
     const markUserMove = (e?: { originalEvent?: unknown }) => {
       if (e && 'originalEvent' in e && !e.originalEvent) return;
       userMovePending = true;
+      // 起動時の合わせ込みを止めるのは、利用者の操作（ドラッグ・ホイール・キーボード・タッチ）だけ
+      if (e?.originalEvent) userMoved.current = true;
     };
     const reportCenter = () => {
       const center = m.getCenter();
@@ -360,6 +435,7 @@ export default function MapView({
       if (Math.abs(deltaY) > 4) {
         slideMoved = true;
         userMovePending = true;
+        userMoved.current = true;
       }
       if (slideMoved && typeof m.setZoom === 'function') {
         const nextZoom = computeNextZoom(slideStartZoom, deltaY, {
@@ -380,6 +456,7 @@ export default function MapView({
           emitViewport();
         } else {
           userMovePending = true;
+          userMoved.current = true;
           m.zoomIn?.();
         }
         return;
@@ -434,26 +511,62 @@ export default function MapView({
       userMarker.current = null;
       m.remove();
       map.current = null;
+      // 地図を作り直したら（開発時の StrictMode など）、新しい地図で起動時の合わせ込みをやり直す
+      initialFitDone.current = false;
+      userMoved.current = false;
     };
   }, [emitViewport, syncZoomAttr]);
 
-  // 初回取得時・現在地へ戻るボタン押下時・地域切替時のみカメラを移動（watchPosition更新では勝手に移動しない）
+  // 初回取得時・現在地へ戻るボタン押下時・地域切替時・スポットを開いたときだけカメラを移動（watchPosition更新では勝手に移動しない）。
+  // 現在地・地域は起点を中心に近いピンが入るズーム、スポットはズーム16
   useEffect(() => {
     const m = map.current;
     if (!m || oldCameraKey.current === cameraKey) return;
     oldCameraKey.current = cameraKey;
+    // スポットへ動かしたら、起動時の合わせ込みはしない（そのスポットを見せたまま）
+    if (!cameraFit) initialFitBlocked.current = true;
+    const zoom = cameraFit
+      ? fitZoomFor(m, origin, results, fitAvoidPanel)
+      : FIT_MAX_ZOOM;
+    // 合わせ込み（現在地・地域）は利用者の移動として数えない（「このエリアを検索」を出さない）。
+    // スポットへの移動は今までどおり
+    const eventData = cameraFit ? { originalEvent: undefined } : undefined;
     if (typeof m.flyTo === 'function') {
-      m.flyTo({
-        center: [origin.lon, origin.lat],
-        zoom: 16,
-        maxDuration: 900,
-        essential: true,
-      });
+      m.flyTo(
+        {
+          center: [origin.lon, origin.lat],
+          zoom,
+          maxDuration: 900,
+          essential: true,
+        },
+        eventData,
+      );
     } else {
-      m.jumpTo({ center: [origin.lon, origin.lat], zoom: 16 });
+      m.jumpTo({ center: [origin.lon, origin.lat], zoom }, eventData);
     }
     syncZoomAttr();
+    // results は移動の時点の値だけ使う（結果が変わるたびにカメラを動かさない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraKey, origin, syncZoomAttr]);
+
+  // 起動時の合わせ込み：スポットを読み終えたときに1回だけ、アニメーションなしで、起点を中心に近いピンが入るズームへ。
+  // 利用者が先に地図を動かしていたら、そのカメラを保つ。絞り込みの変更・読み直しでは動かさない。
+  // 一覧が開いていれば（読み込み中に開いた、共有URLのスポットが絞り込みに合わず一覧を出した）、その分も避ける
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !fitReady || initialFitDone.current) return;
+    initialFitDone.current = true;
+    if (userMoved.current || initialFitBlocked.current) return;
+    // originalEvent を空で渡し、利用者の移動として数えない（「このエリアを検索」を出さない）
+    m.jumpTo(
+      {
+        center: [origin.lon, origin.lat],
+        zoom: fitZoomFor(m, origin, results, fitAvoidPanel),
+      },
+      { originalEvent: undefined },
+    );
+    syncZoomAttr();
+  }, [fitReady, origin, results, fitAvoidPanel, syncZoomAttr]);
 
   // 現在地マーカー（青い丸＋白枠＋パルス＋誤差円）：重複生成せず既存マーカーの座標と半径のみを更新
   useEffect(() => {
@@ -516,7 +629,8 @@ export default function MapView({
 
       element.append(createTeardropPinIcon(genre));
       element.addEventListener('click', () => onSelectRef.current(spot.id));
-      const marker = new Marker({ element, anchor: 'center' })
+      // 押せる範囲（44×44）の中心をアイコンの箱の中心（地点より4px 上）に合わせる。アイコンの見た目の位置は前と同じ
+      const marker = new Marker({ element, anchor: 'center', offset: [0, -4] })
         .setLngLat([spot.lon, spot.lat])
         .addTo(m);
       markers.current.set(spot.id, marker);
@@ -588,6 +702,8 @@ export default function MapView({
     previewMarker.current = new Marker({ element, anchor: 'center' })
       .setLngLat([preview.lon, preview.lat])
       .addTo(m);
+    // 目印を見せたまま、起動時の合わせ込みはしない
+    initialFitBlocked.current = true;
     m.jumpTo({ center: [preview.lon, preview.lat], zoom: 17 });
     syncZoomAttr();
   }, [preview, syncZoomAttr]);
@@ -609,6 +725,7 @@ export default function MapView({
     (nextZoom: number) => {
       const m = map.current;
       if (!m || typeof m.setZoom !== 'function') return;
+      userMoved.current = true;
       m.setZoom(clampZoom(nextZoom));
       syncZoomAttr();
     },

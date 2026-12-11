@@ -1,3 +1,4 @@
+/* 下のボタンと現在地ボタンの高さは src/lib/initialView.ts の fitPaddingFor（下の余白）と合わせる */
 .centerDock {
   position: absolute;
   left: 50%;
