@@ -1,0 +1,22 @@
+{
+  "id": "nagoya-park-toilet-01-03-2026-12-05",
+  "name": "高針第一公園の公衆トイレ（01）",
+  "category": "toilet",
+  "lat": 35.1539259,
+  "lon": 137.0091319,
+  "address": "名古屋市名東区新宿一丁目（高針第一公園）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、名東区 No.14）掲載の都市公園「高針第一公園」（所在地：名東区新宿一丁目、面積：0.13ha、昭和45年（1970年）開園）内にOpenStreetMapで記録された地点です。都市公園の一般入園は無料ですが、園内の有料施設・駐車場は別料金です。OSM現地確認日タグ：2023-04-30。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2024-02-23、version 2）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公衆トイレ（OpenStreetMap上の記録）・無料（fee=no）・水洗式（現物・清潔さは未確認）",
+    "公式都市公園データ：高針第一公園（名古屋市公園一覧 令和8年4月1日現在 名東区 No.14／面積 0.13ha／昭和45年（1970年）開園）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html",
+  "sourceLabel": "名古屋市都市公園一覧（名東区 No.14）・OpenStreetMap：高針第一公園の公衆トイレ（01）",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、名東区 No.14）を参照。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/node/10857600906、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名東区の都市公園「高針第一公園」（面積0.13ha）"
+}
