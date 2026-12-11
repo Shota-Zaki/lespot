@@ -15,7 +15,9 @@ import { handleUserApi } from './userApi';
 // Cloudflare Workers の入口。/api/* だけを処理し、それ以外は静的ファイル（dist/）を返す。
 // 現行の Vercel Functions（api/spots.ts, api/admin/spots.ts）と同じ入出力にしている。
 
-const MAX_BODY = 300_000;
+// 管理画面の保存はスポット全件を送る。スキーマの上限500件で約1MB（2026-12-12、158件で約309KB）なので、
+// 余裕を見て2MBまで受け付ける。Content-Length（バイト）と本文の文字数の両方で確かめる。
+const MAX_BODY = 2_000_000;
 
 /**
  * 公開スポットの応答を同じWorkerインスタンス内で60秒だけ使い回し、D1の読み込み行数を抑える。
