@@ -246,9 +246,8 @@ test.describe('a tall phone (412×915)', () => {
       !(await hasWebGl(page)),
       '地図を作れない環境では「投稿の続きを書く」が出ない',
     );
-    await expect(
-      page.getByRole('button', { name: /^ピンの名前：/ }),
-    ).toBeVisible();
+    // 地図の部品が出るまで待つ（地図は遅れて読み込む）
+    await expect(page.getByTestId('slide-zoom-control')).toBeVisible();
 
     await page.getByRole('button', { name: '投稿', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'スポットを投稿' });

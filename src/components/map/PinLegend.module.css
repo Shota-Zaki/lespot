@@ -1,0 +1,73 @@
+/* 地図のピンの見方（「使い方・情報」の中）。文字の大きさと色は使い方の手順（App.module.css の .stepList）に合わせる */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.item strong {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: var(--text);
+}
+
+.item p {
+  margin: 2px 0 0;
+  font-size: 0.73rem;
+  line-height: 1.5;
+  color: #526165;
+}
+
+.sample {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 36px;
+}
+
+.pinSvg {
+  display: block;
+  overflow: visible;
+}
+
+/* 利用者の投稿のピンの見本（MapView.module.css の .submissionPin・.submissionPinDot と同じ見た目） */
+.submissionSample {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 2px dashed var(--submission-pin);
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(24, 32, 34, 0.3);
+}
+
+.submissionSampleDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--submission-pin);
+}
+
+/* 現在地の印の見本（MapView.module.css の .userDot と同じ見た目） */
+.userSample {
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--user-location);
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}

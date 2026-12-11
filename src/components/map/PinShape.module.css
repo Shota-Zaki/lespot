@@ -1,0 +1,59 @@
+/*
+ * 種類のピンの形（地図のピン MapView と、凡例 PinLegend が同じ指定を使う）。
+ * MapView.module.css は地図の部品の指定（maplibre-gl.css より後に読む必要がある）を含むので、
+ * 先に読まれる凡例からは読まず、形だけをこのファイルに分ける。
+ */
+
+/* 白い外形に暗い縁取り。明るい地図（背景・建物・公園・水）の上でも形が分かるようにする */
+.outer {
+  fill: #ffffff;
+  stroke: var(--text);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+/*
+ * 選択中（地図のピンの aria-pressed="true"）は縁取りを太くする。色は変えない。
+ * 選択中のピンには MapView が .active（大きさ。MapView.module.css）と aria-pressed（この縁取り）を同時に付ける
+ */
+[aria-pressed='true'] .outer {
+  stroke-width: 2.6;
+}
+
+/*
+ * 内側の丸は種類の色（tokens.css の --pin-*）。data-pin-genre は地図のピンのボタンと凡例の svg に付く。
+ * 種類が分からないときは要確認の灰色
+ */
+.inner {
+  fill: var(--pin-stale);
+}
+[data-pin-genre='rest'] .inner {
+  fill: var(--pin-rest);
+}
+[data-pin-genre='smoking'] .inner {
+  fill: var(--pin-smoking);
+}
+[data-pin-genre='toilet'] .inner {
+  fill: var(--pin-toilet);
+}
+[data-pin-genre='charging'] .inner {
+  fill: var(--pin-charging);
+}
+[data-pin-genre='cafe'] .inner {
+  fill: var(--pin-cafe);
+}
+[data-pin-genre='stale'] .inner {
+  fill: var(--pin-stale);
+}
+
+.glyphFill {
+  fill: #ffffff;
+}
+
+.glyphStroke {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

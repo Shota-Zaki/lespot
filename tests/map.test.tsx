@@ -120,7 +120,7 @@ vi.mock('maplibre-gl', () => ({
   },
 }));
 
-it('names markers without numbers, displays spot name label on the right by default, and supports click, keyboard, and selected state', async () => {
+it('names markers without numbers, shows no spot name on the map, and supports click, keyboard, and selected state', async () => {
   mapState.options = null;
   mapState.map = null;
   mapState.markers = [];
@@ -135,9 +135,15 @@ it('names markers without numbers, displays spot name label on the right by defa
     />,
   );
   const marker = screen.getByRole('button', { name: `${spot.name}を選択` });
-  expect(marker).toHaveTextContent(spot.name);
-  expect(marker.textContent).not.toMatch(/^\d+/);
-  expect(marker).toHaveAttribute('data-label-side', 'right');
+  // 地図にスポット名は出さない（2026-12-11 オーナー決定）。名前は読み上げ名とマウスを載せたときの表示だけ
+  expect(marker.textContent?.trim()).toBe('');
+  expect(document.querySelector('[data-pin-label]')).toBeNull();
+  expect(marker).not.toHaveAttribute('data-label-side');
+  expect(marker).toHaveAttribute(
+    'title',
+    `${spot.name}（ベンチ・休憩スペース）`,
+  );
+  expect(marker).toHaveAttribute('aria-pressed', 'false');
   expect(marker.querySelector('svg')).not.toBeNull();
 
   fireEvent.click(marker);
@@ -154,121 +160,39 @@ it('names markers without numbers, displays spot name label on the right by defa
     />,
   );
   expect(marker).toHaveAttribute('aria-pressed', 'true');
+  // 選択中も名前の文字は出さない
+  expect(marker.textContent?.trim()).toBe('');
   // MapLibreの.maplibregl-marker（position: absolute）を壊さないため、ピン自身にposition: relative等を設定していないことを保証
   expect(window.getComputedStyle(marker).position).not.toBe('relative');
 });
 
-it('switches pin label to the left side only when space on the right is constrained', () => {
+it('draws a different white symbol for each pin genre and has no pin name button', () => {
   mapState.options = null;
   mapState.map = null;
   mapState.markers = [];
+  const future = '2099-12-31';
+  const categories = ['rest', 'smoking', 'toilet', 'charging', 'cafe'] as const;
   const results = [
+    ...categories.map((category, i) => ({
+      spot: {
+        ...spot,
+        id: `g-${category}`,
+        name: `種類${i + 1}`,
+        category,
+        validUntil: future,
+      },
+      distance: 10 * (i + 1),
+    })),
     {
-      spot: { ...spot, id: 'center-spot', name: '中央のスポット', lon: 136.9 },
-      distance: 10,
-    },
-    {
-      spot: { ...spot, id: 'edge-spot', name: '右端のスポット', lon: 136.98 },
-      distance: 20,
+      spot: {
+        ...spot,
+        id: 'g-stale',
+        name: '期限切れ',
+        validUntil: '2020-01-01',
+      },
+      distance: 60,
     },
   ];
-  render(
-    <MapView
-      results={results}
-      origin={spot}
-      selected={null}
-      onSelect={vi.fn()}
-    />,
-  );
-  const mapInstance = mapState.map as {
-    project?: (lngLat: [number, number]) => { x: number; y: number };
-    listeners: globalThis.Map<string, Set<() => void>>;
-  };
-  mapInstance.project = ([lng]) => ({
-    x: lng > 136.95 ? 980 : 400,
-    y: 300,
-  });
-  mapInstance.listeners.get('move')?.forEach((fn) => fn());
-
-  const centerPin = screen.getByRole('button', {
-    name: '中央のスポットを選択',
-  });
-  const edgePin = screen.getByRole('button', { name: '右端のスポットを選択' });
-  expect(centerPin).toHaveAttribute('data-label-side', 'right');
-  expect(edgePin).toHaveAttribute('data-label-side', 'left');
-});
-
-it('hides a pin label that would cover pins on both sides, and shows it when selected', () => {
-  mapState.options = null;
-  mapState.map = null;
-  mapState.markers = [];
-  const results = [
-    {
-      spot: { ...spot, id: 'p-left', name: '左のスポット', lon: 136.9 },
-      distance: 10,
-    },
-    {
-      spot: { ...spot, id: 'p-mid', name: '真ん中のスポット', lon: 136.91 },
-      distance: 20,
-    },
-    {
-      spot: { ...spot, id: 'p-right', name: '右のスポット', lon: 136.92 },
-      distance: 30,
-    },
-  ];
-  const xs: Record<string, number> = {
-    '136.9': 400,
-    '136.91': 451,
-    '136.92': 502,
-  };
-  const { rerender } = render(
-    <MapView
-      results={results}
-      origin={spot}
-      selected={null}
-      onSelect={vi.fn()}
-    />,
-  );
-  const mapInstance = mapState.map as {
-    project?: (lngLat: [number, number]) => { x: number; y: number };
-    listeners: globalThis.Map<string, Set<() => void>>;
-  };
-  mapInstance.project = ([lng]) => ({ x: xs[String(lng)] ?? 0, y: 300 });
-  mapInstance.listeners.get('move')?.forEach((fn) => fn());
-
-  const midPin = screen.getByRole('button', { name: '真ん中のスポットを選択' });
-  expect(midPin).toHaveAttribute('data-label-side', 'hidden');
-  expect(midPin).toHaveTextContent('真ん中のスポット');
-  expect(midPin).toHaveAttribute('aria-pressed', 'false');
-
-  rerender(
-    <MapView
-      results={results}
-      origin={spot}
-      selected="p-mid"
-      onSelect={vi.fn()}
-    />,
-  );
-  const selectedPin = screen.getByRole('button', {
-    name: '真ん中のスポットを選択',
-  });
-  expect(selectedPin).toHaveAttribute('aria-pressed', 'true');
-  expect(selectedPin).not.toHaveAttribute('data-label-side', 'hidden');
-});
-
-it('cycles the pin name mode with the map button: auto, all, none, auto', () => {
-  mapState.options = null;
-  mapState.map = null;
-  mapState.markers = [];
-  const results = [136.9, 136.91, 136.92].map((lon, i) => ({
-    spot: { ...spot, id: `m-${i}`, name: `並んだスポット${i + 1}`, lon },
-    distance: 10 * (i + 1),
-  }));
-  const xs: Record<string, number> = {
-    '136.9': 400,
-    '136.91': 451,
-    '136.92': 502,
-  };
   const { container } = render(
     <MapView
       results={results}
@@ -277,45 +201,24 @@ it('cycles the pin name mode with the map button: auto, all, none, auto', () => 
       onSelect={vi.fn()}
     />,
   );
-  const mapInstance = mapState.map as {
-    project?: (lngLat: [number, number]) => { x: number; y: number };
-    listeners: globalThis.Map<string, Set<() => void>>;
-  };
-  mapInstance.project = ([lng]) => ({ x: xs[String(lng)] ?? 0, y: 300 });
-  mapInstance.listeners.get('move')?.forEach((fn) => fn());
-
-  const wrapper = container.querySelector('[data-pin-names]');
-  const midPin = screen.getByRole('button', { name: '並んだスポット2を選択' });
-  const toggle = () =>
-    screen.getByRole('button', { name: /^ピンの名前：/ }) as HTMLElement;
-
-  expect(wrapper).toHaveAttribute('data-pin-names', 'auto');
-  expect(toggle()).toHaveAccessibleName(
-    'ピンの名前：自動（かぶらない名前だけ）。押すと すべて表示',
+  const pins = screen.getAllByRole('button', { name: /を選択$/ });
+  expect(pins.map((pin) => pin.getAttribute('data-pin-genre'))).toEqual([
+    ...categories,
+    'stale',
+  ]);
+  // 記号のパスは種類ごとに違う（同じ形の種類が無い）
+  const symbols = pins.map((pin) =>
+    Array.from(pin.querySelectorAll('svg g path'))
+      .map((path) => path.getAttribute('d'))
+      .join('|'),
   );
-  expect(toggle()).toHaveTextContent('名前：自動');
-  expect(midPin).toHaveAttribute('data-label-side', 'hidden');
-
-  fireEvent.click(toggle());
-  expect(wrapper).toHaveAttribute('data-pin-names', 'all');
-  expect(toggle()).toHaveAccessibleName(
-    'ピンの名前：すべて表示。押すと 名前なし',
-  );
-  expect(toggle()).toHaveTextContent('名前：すべて');
-  expect(midPin).toHaveAttribute('data-label-side', 'right');
-
-  fireEvent.click(toggle());
-  expect(wrapper).toHaveAttribute('data-pin-names', 'none');
-  expect(toggle()).toHaveAccessibleName(
-    'ピンの名前：なし（選択中のピンだけ）。押すと 自動',
-  );
-  expect(toggle()).toHaveTextContent('名前：なし');
-  // 名前は CSS で隠すだけで、ボタンの名前と文字は残る
-  expect(midPin).toHaveTextContent('並んだスポット2');
-
-  fireEvent.click(toggle());
-  expect(wrapper).toHaveAttribute('data-pin-names', 'auto');
-  expect(midPin).toHaveAttribute('data-label-side', 'hidden');
+  symbols.forEach((symbol) => expect(symbol).not.toBe(''));
+  expect(new Set(symbols).size).toBe(symbols.length);
+  // どのピンにも名前の文字は無い
+  pins.forEach((pin) => expect(pin.textContent?.trim()).toBe(''));
+  // 名前の切り替えボタンと、名前の出し方の印は無い
+  expect(screen.queryByRole('button', { name: /^ピンの名前/ })).toBeNull();
+  expect(container.querySelector('[data-pin-names]')).toBeNull();
 });
 
 it('assigns genre data attributes to pins for free, paid, and cafe spots', () => {
@@ -562,7 +465,7 @@ it('shows the warning without a reload button when the map cannot be created', a
   }
 });
 
-it('does not place a pin name over a user submission pin, and recalculates when submissions change', () => {
+it('keeps spot pins free of names next to user submission pins', () => {
   mapState.options = null;
   mapState.map = null;
   mapState.markers = [];
@@ -583,11 +486,6 @@ it('does not place a pin name over a user submission pin, and recalculates when 
     authorName: '検証',
     publishedBy: 'users',
   });
-  const xs: Record<string, number> = {
-    '136.9': 400,
-    '136.91': 460,
-    '136.89': 340,
-  };
   const view = (submissions: PublicSubmission[]) => (
     <MapView
       results={results}
@@ -598,24 +496,17 @@ it('does not place a pin name over a user submission pin, and recalculates when 
     />
   );
   const { rerender } = render(view([]));
-  const mapInstance = mapState.map as {
-    project?: (lngLat: [number, number]) => { x: number; y: number };
-    listeners: globalThis.Map<string, Set<() => void>>;
-  };
-  mapInstance.project = ([lng]) => ({ x: xs[String(lng)] ?? 0, y: 300 });
-  mapInstance.listeners.get('move')?.forEach((fn) => fn());
   const pin = screen.getByRole('button', { name: 'ひとつのスポットを選択' });
-  expect(pin).toHaveAttribute('data-label-side', 'right');
+  expect(pin.textContent?.trim()).toBe('');
 
-  // 右に投稿のピンがあると、名前を左に出す
-  rerender(view([post('r', 136.91)]));
-  expect(pin).toHaveAttribute('data-label-side', 'left');
-
-  // 左右に投稿のピンがあると、名前を隠す
+  // 投稿のピンが並んでも、スポットのピンに名前の文字は出ない。投稿のピンは今までどおり
   rerender(view([post('r', 136.91), post('l', 136.89)]));
-  expect(pin).toHaveAttribute('data-label-side', 'hidden');
-
-  // 投稿のピンが無くなると、右に戻す
-  rerender(view([]));
-  expect(pin).toHaveAttribute('data-label-side', 'right');
+  expect(pin.textContent?.trim()).toBe('');
+  expect(document.querySelector('[data-pin-label]')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: '投稿r（利用者の投稿）を選択' }),
+  ).toHaveAttribute('data-submission-id', 'r');
+  expect(
+    screen.getByRole('button', { name: '投稿l（利用者の投稿）を選択' }),
+  ).toHaveAttribute('aria-pressed', 'false');
 });

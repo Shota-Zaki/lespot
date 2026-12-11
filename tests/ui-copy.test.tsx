@@ -353,13 +353,14 @@ describe('情報パネル（A2〜A12）', () => {
     window.localStorage.clear();
     await renderApp();
     const panel = await openInfo();
-    // 見出しは3つだけ（LINE のカードは無い）
+    // 見出しは4つだけ（LINE のカードは無い。地図のピンの見方は 2026-12-11 に追加）
     expect(
       within(panel)
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual([
       '使い方（3ステップ）',
+      '地図のピンの見方',
       'スマホのホーム画面に追加する手順',
       'このアプリについて',
     ]);
