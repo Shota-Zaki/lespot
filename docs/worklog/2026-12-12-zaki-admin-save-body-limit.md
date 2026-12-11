@@ -19,3 +19,8 @@
 ## 残り
 
 - 本番の管理画面から実際に保存できるかの確認（オーナー）。
+
+## 本番への反映（2026-12-12）
+
+- PR #51 をマージ（CI 緑）。`npm run build && npx wrangler deploy`、Version ID `9df68e7c-ff12-4fb8-8cd4-19d9ec09e1a0`。D1 の変更なし。
+- `npm run check:live`：OK 18・WARN 0・FAIL 0。
