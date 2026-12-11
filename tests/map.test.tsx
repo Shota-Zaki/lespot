@@ -1,6 +1,12 @@
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { it, expect, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import MapView from '../src/components/map/MapView';
 import { spot } from './fixtures';
 import type { PublicSubmission } from '../src/lib/submissionRules';
@@ -70,11 +76,17 @@ vi.mock('maplibre-gl', () => ({
     setZoom = vi.fn((z: number) => {
       this.zoomLevel = z;
     });
-    jumpTo() {}
+    jumpTo = vi.fn();
+    flyTo = vi.fn();
     panTo() {}
+    getContainer() {
+      return this.container;
+    }
     setStyle = vi.fn();
-    fire(event: string) {
-      this.listeners.get(event)?.forEach((fn) => fn());
+    fire(event: string, data?: unknown) {
+      this.listeners
+        .get(event)
+        ?.forEach((fn) => (fn as (data?: unknown) => void)(data));
     }
     zoomIn = vi.fn();
     zoomOut = vi.fn();
@@ -272,7 +284,10 @@ it('assigns genre data attributes to pins for free, paid, and cafe spots', () =>
 
 type MockMap = {
   setStyle: ReturnType<typeof vi.fn>;
-  fire: (event: string) => void;
+  jumpTo: ReturnType<typeof vi.fn>;
+  flyTo: ReturnType<typeof vi.fn>;
+  container: HTMLElement;
+  fire: (event: string, data?: unknown) => void;
   setZoom: ReturnType<typeof vi.fn>;
   zoomLevel: number;
 };
@@ -509,4 +524,159 @@ it('keeps spot pins free of names next to user submission pins', () => {
   expect(
     screen.getByRole('button', { name: '投稿l（利用者の投稿）を選択' }),
   ).toHaveAttribute('aria-pressed', 'false');
+});
+
+describe('初期表示の合わせ込み（起点を中心に、近いピンが入るズーム）', () => {
+  const sakae = { lat: 35.1709, lon: 136.9084 };
+  // 栄の北東 約1.2km。ズーム16では画面に入らない
+  const far = { ...spot, id: 'far', lat: 35.18, lon: 136.918 };
+  const near = { ...spot, id: 'near', lat: 35.1712, lon: 136.9086 };
+  const results = [
+    { spot: near, distance: 40 },
+    { spot: far, distance: 1300 },
+  ];
+
+  function renderFit(props: Partial<Parameters<typeof MapView>[0]> = {}) {
+    mapState.options = null;
+    mapState.map = null;
+    mapState.markers = [];
+    const view = (extra: Partial<Parameters<typeof MapView>[0]>) => (
+      <MapView
+        results={results}
+        origin={sakae}
+        selected={null}
+        onSelect={vi.fn()}
+        {...props}
+        {...extra}
+      />
+    );
+    const utils = render(view({}));
+    const m = mapState.map as MockMap;
+    // jsdom は大きさを持たないので、地図の入れ物を 1280×800 にする
+    Object.defineProperty(m.container, 'clientWidth', { value: 1280 });
+    Object.defineProperty(m.container, 'clientHeight', { value: 800 });
+    return {
+      m,
+      rerender: (extra: Partial<Parameters<typeof MapView>[0]>) =>
+        utils.rerender(view(extra)),
+    };
+  }
+
+  it('読み込みが終わったときに1回だけ、アニメーションなし（jumpTo）で栄を中心のままズームを下げる', () => {
+    const { m, rerender } = renderFit();
+    expect(m.jumpTo).not.toHaveBeenCalled();
+
+    rerender({ fitReady: true });
+    expect(m.flyTo).not.toHaveBeenCalled();
+    expect(m.jumpTo).toHaveBeenCalledTimes(1);
+    const [{ center, zoom }] = m.jumpTo.mock.calls[0] as [
+      { center: [number, number]; zoom: number },
+    ];
+    expect(center).toEqual([sakae.lon, sakae.lat]);
+    expect(zoom).toBeGreaterThanOrEqual(13);
+    expect(zoom).toBeLessThan(16);
+    // 利用者の移動として数えない（「このエリアを検索」を出さない）
+    expect(m.jumpTo.mock.calls[0]?.[1]).toEqual({ originalEvent: undefined });
+    expect(m.jumpTo.mock.calls[0]?.[1]).toHaveProperty('originalEvent');
+
+    // 絞り込みの変更（結果が変わる）では、もう動かさない
+    rerender({ fitReady: true, results: [{ spot: near, distance: 40 }] });
+    rerender({ fitReady: true, results: [] });
+    expect(m.jumpTo).toHaveBeenCalledTimes(1);
+    expect(m.flyTo).not.toHaveBeenCalled();
+  });
+
+  it('読み込み前に利用者が地図を動かしていたら、合わせ込みをしない', () => {
+    const { m, rerender } = renderFit();
+    act(() => m.fire('dragstart', { originalEvent: new MouseEvent('mouse') }));
+    rerender({ fitReady: true });
+    expect(m.jumpTo).not.toHaveBeenCalled();
+    expect(m.flyTo).not.toHaveBeenCalled();
+  });
+
+  it('スポットへの移動（共有URL・検索候補）はズーム16で、その後の合わせ込みもしない', () => {
+    const { m, rerender } = renderFit();
+    rerender({ cameraKey: 1, cameraFit: false, origin: far });
+    expect(m.flyTo).toHaveBeenCalledTimes(1);
+    expect(m.flyTo.mock.calls[0]?.[0]).toMatchObject({
+      center: [far.lon, far.lat],
+      zoom: 16,
+    });
+    // スポットへの移動は今までどおり（第2引数なし）
+    expect(m.flyTo.mock.calls[0]?.[1]).toBeUndefined();
+    rerender({ cameraKey: 1, cameraFit: false, origin: far, fitReady: true });
+    expect(m.jumpTo).not.toHaveBeenCalled();
+  });
+
+  it('地図を作る前にスポットへ動かす指示が出ていたら、合わせ込みをしない', () => {
+    const { m } = renderFit({ cameraKey: 1, cameraFit: false, fitReady: true });
+    expect(m.jumpTo).not.toHaveBeenCalled();
+    expect(m.flyTo).not.toHaveBeenCalled();
+  });
+
+  it('現在地・地域へ動かすときは、起点を中心に近いピンが入るズームにする', () => {
+    const { m, rerender } = renderFit({ fitReady: true });
+    rerender({ fitReady: true, cameraKey: 1, cameraFit: true });
+    expect(m.flyTo).toHaveBeenCalledTimes(1);
+    const [{ center, zoom }] = m.flyTo.mock.calls[0] as [
+      { center: [number, number]; zoom: number },
+    ];
+    expect(center).toEqual([sakae.lon, sakae.lat]);
+    expect(zoom).toBeGreaterThanOrEqual(13);
+    expect(zoom).toBeLessThan(16);
+    expect(m.flyTo.mock.calls[0]?.[1]).toEqual({ originalEvent: undefined });
+    expect(m.flyTo.mock.calls[0]?.[1]).toHaveProperty('originalEvent');
+
+    // 近くにピンが無ければ、ズーム16のまま
+    rerender({ fitReady: true, cameraKey: 2, cameraFit: true, results: [] });
+    expect(m.flyTo.mock.calls[1]?.[0]).toMatchObject({ zoom: 16 });
+  });
+
+  it('一覧が開いているときの合わせ込みは、一覧の分も避けてズームを下げる', () => {
+    // 栄の西 約370m（ズーム16）。PC の左の一覧（左16px・幅412px）に掛かる
+    const west = {
+      ...spot,
+      id: 'west',
+      lat: sakae.lat,
+      lon: sakae.lon - 0.004,
+    };
+    const list = [{ spot: west, distance: 370 }];
+    const { m, rerender } = renderFit({ fitReady: true, results: list });
+    rerender({ fitReady: true, results: list, cameraKey: 1, cameraFit: true });
+    rerender({
+      fitReady: true,
+      results: list,
+      cameraKey: 2,
+      cameraFit: true,
+      fitAvoidPanel: true,
+    });
+    const plain = (m.flyTo.mock.calls[0]?.[0] as { zoom: number }).zoom;
+    const withList = (m.flyTo.mock.calls[1]?.[0] as { zoom: number }).zoom;
+    expect(plain).toBe(16);
+    expect(withList).toBeLessThan(16);
+  });
+
+  it('起動時に一覧が開いていれば、起動時の合わせ込みも一覧の分を避ける', () => {
+    const west = {
+      ...spot,
+      id: 'west',
+      lat: sakae.lat,
+      lon: sakae.lon - 0.004,
+    };
+    const list = [{ spot: west, distance: 370 }];
+    // 一覧が閉じていれば16のまま
+    const closed = renderFit({ results: list });
+    closed.rerender({ results: list, fitReady: true });
+    expect((closed.m.jumpTo.mock.calls[0]?.[0] as { zoom: number }).zoom).toBe(
+      16,
+    );
+    cleanup();
+    // 読み込み中に一覧を開いていた
+    const open = renderFit({ results: list, fitAvoidPanel: true });
+    open.rerender({ results: list, fitAvoidPanel: true, fitReady: true });
+    expect(open.m.jumpTo).toHaveBeenCalledTimes(1);
+    expect(
+      (open.m.jumpTo.mock.calls[0]?.[0] as { zoom: number }).zoom,
+    ).toBeLessThan(16);
+  });
 });

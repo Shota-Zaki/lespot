@@ -108,6 +108,11 @@ export default function App() {
     null,
   );
   const [cameraKey, setCameraKey] = useState(0);
+  /**
+   * cameraKey で動かすとき、起点を中心に近いピンが入るズームにするか（現在地・地域は true）。
+   * スポットへ動かすとき（共有URL・検索候補・保存済み）は false でズーム16
+   */
+  const [cameraFit, setCameraFit] = useState(true);
   const [userLocation, setUserLocation] = useState<LocatedPoint | null>(null);
 
   const [activeDockTab, setActiveDockTab] = useState<DockTab | null>(null);
@@ -222,6 +227,7 @@ export default function App() {
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
+    setCameraFit(false);
     setSelected(spot.id);
     setExpanded(false);
     setPanel('place');
@@ -327,6 +333,7 @@ export default function App() {
     setArea('current');
     if (meta.shouldFocusCamera) {
       setCameraKey((n) => n + 1);
+      setCameraFit(true);
       setMapBounds(null);
       setPendingViewport(null);
       setSelected(null);
@@ -689,7 +696,15 @@ export default function App() {
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
+    setCameraFit(true);
     setSelected(null);
+    // スマホ幅で一覧を新しく開くときは小さい表示（peek）にし、地図の合わせ込みで近いピンが見えるようにする
+    // （2026-12-11。一覧が開いていたら大きさを変えない。読み込みの失敗で出ている一覧も含む）
+    if (
+      activePanel !== 'results' &&
+      window.matchMedia?.('(max-width: 799px)').matches
+    )
+      setSheetExtent('peek');
     setPanel('results');
   }
   function updateFilters(next: Filters): void {
@@ -753,6 +768,7 @@ export default function App() {
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
+    setCameraFit(false);
     setSelected(spot.id);
     setExpanded(false);
     setPanel('place');
@@ -949,6 +965,7 @@ export default function App() {
     if (userLocation) {
       setOrigin({ lat: userLocation.lat, lon: userLocation.lon });
       setCameraKey((n) => n + 1);
+      setCameraFit(true);
       setArea('current');
       setMapBounds(null);
       setPendingViewport(null);
@@ -977,6 +994,9 @@ export default function App() {
               onSelect={selectSpot}
               onViewportChange={setPendingViewport}
               cameraKey={cameraKey}
+              cameraFit={cameraFit}
+              fitAvoidPanel={activePanel === 'results'}
+              fitReady={linkSettled}
               submissions={submissions}
               selectedSubmission={selectedSubmission?.id ?? null}
               onSelectSubmission={selectSubmission}
