@@ -36,6 +36,7 @@ import { StatusPanel } from '../components/ui/StatusPanel';
 import { MapBoundary } from '../components/ui/MapBoundary';
 import { SheetGrip } from '../components/ui/SheetGrip';
 import { NoticeBar, type Notice } from '../components/ui/NoticeBar';
+import { PinLegend } from '../components/map/PinLegend';
 import {
   WhooBottomDock,
   type DockTab,
@@ -606,13 +607,12 @@ export default function App() {
             NOTICE_LOCATE_GAP,
         );
       // 重ねてはいけない部品：検索の入れ物（開いた検索条件・全画面の検索を含む）、
-      // 地図の警告、ピンの名前のボタン、「このエリアを検索」、右上の列
+      // 地図の警告、「このエリアを検索」、右上の列
       const warning = map?.querySelector('[role="status"]')?.parentElement;
       const blockers: (Element | null | undefined)[] = [
         search,
         ...(search ? Array.from(search.children) : []),
         warning,
-        map?.querySelector('button[aria-label^="ピンの名前"]'),
         searchHereRef.current,
         listButtonRef.current,
       ];
@@ -654,7 +654,7 @@ export default function App() {
     const bar = document.querySelector('[data-notice-bar]');
     if (bar) resized.observe(bar);
     if (search) resized.observe(search);
-    // 地図の警告・ピンの名前のボタン・開いた検索条件は、知らせより後に出ることがある
+    // 地図の警告・開いた検索条件は、知らせより後に出ることがある
     const changed =
       typeof MutationObserver === 'undefined'
         ? null
@@ -1417,6 +1417,17 @@ export default function App() {
                   </div>
                 </li>
               </ol>
+            </section>
+
+            {/* 地図のピンの見方（地図にスポット名を出さないため、記号と色の意味を伝える） */}
+            <section
+              className={styles.infoCard}
+              aria-labelledby="pin-legend-title"
+            >
+              <h3 id="pin-legend-title" className={styles.infoSectionTitle}>
+                地図のピンの見方
+              </h3>
+              <PinLegend />
             </section>
 
             {/* 2. ホーム画面に追加する手順ガイド（補助導線） */}

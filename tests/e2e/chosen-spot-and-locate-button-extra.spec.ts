@@ -557,9 +557,7 @@ test('with a long name, many amenity tags and a long access note the lifted loca
   await expect(heading(page, /検証専用のとても長い名前/)).toBeVisible();
   await expectLifted(page);
   if (await hasWebGl(page))
-    await expect(
-      page.getByRole('button', { name: /^ピンの名前：/ }),
-    ).toBeVisible();
+    await expect(page.locator('button[data-spot-id]').first()).toBeVisible();
 
   const button = await boxOf(page);
   const others = [
@@ -567,7 +565,6 @@ test('with a long name, many amenity tags and a long access note the lifted loca
     page.getByRole('button', { name: 'アカウント', exact: true }),
     page.getByRole('button', { name: '使い方・情報', exact: true }),
     listButton(page),
-    page.getByRole('button', { name: /^ピンの名前：/ }),
     page.getByRole('button', { name: '地図を再読み込み' }),
     page.getByRole('button', { name: '通知を閉じる' }).locator('..'),
     sheet(page),

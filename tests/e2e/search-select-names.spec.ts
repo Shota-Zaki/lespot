@@ -118,9 +118,8 @@ test('keeps the area name when the area becomes 「地図の表示範囲」', as
     return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
   });
   test.skip(!withMap, '地図を作れない環境では「このエリアを検索」が出ない');
-  await expect(
-    page.getByRole('button', { name: /^ピンの名前：/ }).first(),
-  ).toBeVisible();
+  // 地図の部品が出るまで待つ（地図は遅れて読み込む）
+  await expect(page.getByTestId('slide-zoom-control')).toBeVisible();
   // 地図を手で動かして「このエリアを検索」を押す
   const viewport = page.viewportSize()!;
   const cx = viewport.width / 2;

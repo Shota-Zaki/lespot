@@ -2,226 +2,106 @@ import { isFresh, type Spot, type SpotCategory } from './validation';
 
 export type PinGenre = SpotCategory | 'stale';
 
+/**
+ * ピンの中の白い記号。24×24 の座標で、fill は塗り、stroke は線（太さは CSS）で描く。
+ * 地図のピン（MapView）と凡例（PinLegend）が同じデータから描く。
+ */
+export interface PinGlyph {
+  fill?: string;
+  stroke?: string;
+}
+
 export interface PinTheme {
   id: PinGenre;
   label: string;
   description: string;
-  color: string;
+  /** 色は CSS のトークン（tokens.css の --pin-<genre>）が正本。ここには持たない */
+  glyph: PinGlyph;
 }
 
 /**
- * ピンはカテゴリで色分けする（要件書v3 3章）。
- * 確認期限切れのスポットはカテゴリに関係なく「要確認」の灰色にする。
+ * ピンはカテゴリで記号と色を変える（要件書v3 3章、2026-12-11 オーナー決定：地図にスポット名は出さない）。
+ * 確認期限切れのスポットはカテゴリに関係なく「要確認」の灰色の「？」にする。
  */
 export const PIN_THEMES: Record<PinGenre, PinTheme> = {
   rest: {
     id: 'rest',
     label: 'ベンチ・休憩スペース',
     description: '座って休める場所',
-    color: '#08796f',
+    // ベンチ：背もたれの板・座面・2本の脚（線だけで描くと鳥居に見えるため、板は塗りにする）
+    glyph: {
+      fill: 'M5.5 3.5h13A1.5 1.5 0 0 1 20 5v5H4V5a1.5 1.5 0 0 1 1.5-1.5ZM2 12h20v3.5H2zM4 15.5h3V21H4zM17 15.5h3V21h-3z',
+    },
   },
   smoking: {
     id: 'smoking',
     label: '喫煙所',
     description: '喫煙所',
-    color: '#6d4c41',
+    // たばこ：横長の棒と先端、上に煙
+    glyph: {
+      fill: 'M1.5 15h15v4.5h-15zM18 15h4.5v4.5H18z',
+      stroke:
+        'M15 11.5c0-1.8 2-1.8 2-3.6S15 6.1 15 4.3M19.5 11.5c0-1.8 2-1.8 2-3.6s-2-1.8-2-3.6',
+    },
   },
   toilet: {
     id: 'toilet',
     label: 'トイレ',
     description: 'トイレ',
-    color: '#1a73e8',
+    // 人の形2つ（左が男性、右が女性）と仕切り
+    glyph: {
+      fill: 'M6.5 1.5a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8ZM3.5 7.5h6v7.5H8.4v7.5H4.6V15H3.5zM17.5 1.5a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8ZM15.5 7.5h4l3 9h-2.6v6h-4.8v-6h-2.6z',
+      stroke: 'M12 2v20',
+    },
   },
   charging: {
     id: 'charging',
     label: '充電スポット',
     description: 'スマートフォンなどを充電できる場所',
-    color: '#8e24aa',
+    // 稲妻
+    glyph: { fill: 'M14.5 1 4.5 13.5h6.2L9 23l10.5-13h-6.3L15.5 1z' },
   },
   cafe: {
     id: 'cafe',
     label: 'カフェ',
     description: 'カフェ・飲食を伴う休憩場所',
-    color: '#b45309',
+    // 取っ手のあるカップと湯気
+    glyph: {
+      fill: 'M2.5 9.5h14v5.5a5.5 5.5 0 0 1-5.5 5.5H8a5.5 5.5 0 0 1-5.5-5.5z',
+      stroke: 'M16.5 11h1.8a2.9 2.9 0 0 1 0 5.8h-2.3M7 2.5v4M12 2.5v4',
+    },
   },
   stale: {
     id: 'stale',
     label: '要確認',
     description: '確認期限が切れているスポット',
-    color: '#5f6368',
+    // 「？」
+    glyph: {
+      fill: 'M12 17.8a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z',
+      stroke: 'M7.8 8a4.2 4.2 0 1 1 6.3 3.6c-1.3.8-2.1 1.6-2.1 3.2v.6',
+    },
   },
 };
+
+/** 表示する順（凡例の並び） */
+export const PIN_GENRES: readonly PinGenre[] = [
+  'rest',
+  'smoking',
+  'toilet',
+  'charging',
+  'cafe',
+  'stale',
+];
+
+/**
+ * ピンの形（36×42 の座標）。白いしずく形の外形と、種類の色の内側の丸。
+ * 記号（24×24）は内側の丸の中に 15px 角で置く（PIN_GLYPH_TRANSFORM）。
+ */
+export const PIN_OUTER_PATH =
+  'M18 1.5C9.4 1.5 2.5 8.4 2.5 17c0 6.8 4.5 12.8 10.6 18.6 1.4 1.3 2.5 2.7 3.2 3.4a2.4 2.4 0 0 0 3.4 0c.7-.7 1.8-2.1 3.2-3.4C29 29.8 33.5 23.8 33.5 17 33.5 8.4 26.6 1.5 18 1.5Z';
+export const PIN_INNER_CIRCLE = { cx: 18, cy: 17, r: 11.4 } as const;
+export const PIN_GLYPH_TRANSFORM = 'translate(10.5 9.5) scale(0.625)';
 
 export function resolvePinGenre(spot: Spot, today: string): PinGenre {
   return isFresh(spot, today) ? spot.category : 'stale';
-}
-
-export type PinLabelSide = 'right' | 'left' | 'hidden';
-
-/**
- * ピンの名前の出し方（地図のボタンで順に切り替える。2026-12-06 オーナー決定）。
- * - auto：かぶらない名前だけ（左右とも別のピンに重なる名前は隠す）。最初はこれ
- * - all：すべて表示（重なっても出す。名前は押せないのでピンは押せる）
- * - none：名前なし（選択中のピンの名前だけ出す）
- */
-export type PinNameMode = 'auto' | 'all' | 'none';
-
-export const PIN_NAME_MODES: readonly PinNameMode[] = ['auto', 'all', 'none'];
-
-export function nextPinNameMode(mode: PinNameMode): PinNameMode {
-  const index = PIN_NAME_MODES.indexOf(mode);
-  return PIN_NAME_MODES[(index + 1) % PIN_NAME_MODES.length] ?? 'auto';
-}
-
-/**
- * ボタンに見せる短い文（short）と、読み上げる名前（label）。
- * label は今の状態と押すとどうなるかを言い、見せる文をそのまま含める（見た目と読み上げを一致させる）。
- */
-export const PIN_NAME_MODE_TEXT: Record<
-  PinNameMode,
-  { short: string; label: string }
-> = {
-  auto: {
-    short: '名前：自動',
-    label: 'ピンの名前：自動（かぶらない名前だけ）。押すと すべて表示',
-  },
-  all: {
-    short: '名前：すべて',
-    label: 'ピンの名前：すべて表示。押すと 名前なし',
-  },
-  none: {
-    short: '名前：なし',
-    label: 'ピンの名前：なし（選択中のピンだけ）。押すと 自動',
-  },
-};
-
-export interface PinLabelPositionInput {
-  id: string;
-  x: number;
-  y: number;
-  labelWidth: number;
-}
-
-/** ピンのアイコンの横半分の幅（CSS の .pin の幅 34px の半分） */
-const PIN_HALF_WIDTH = 17;
-/** アイコンの縦の範囲（中心から上へ 24px・下へ 16px。.pinIcon を上へずらし、選択時は拡大するため上を広めに取る） */
-const PIN_ICON_TOP = 24;
-const PIN_ICON_BOTTOM = 16;
-/** ピンの中心から名前の端までの距離（CSS の left: calc(100% + 5px) と同じ） */
-const LABEL_OFFSET = PIN_HALF_WIDTH + 5;
-/** 名前の縦の中心（CSS の translateY(calc(-50% - 3px)) と同じ）と、名前の高さの半分 */
-const LABEL_CENTER_SHIFT = -3;
-const LABEL_HALF_HEIGHT = 9;
-const EDGE_MARGIN = 12;
-
-/**
- * 名前を重ねてはいけない、名前を持たない目印（利用者の投稿のピンなど）。
- * x・y は中心、halfWidth・halfHeight は押せる枠の半分の大きさ。
- */
-export interface PinLabelObstacle {
-  x: number;
-  y: number;
-  halfWidth: number;
-  halfHeight: number;
-}
-
-export interface PinLabelSideOptions {
-  /** 選択中のピンか（左右とも重なっても隠さない） */
-  isActive?: boolean;
-  /** 名前の出し方（'all' では隠さない） */
-  mode?: PinNameMode;
-  /** スポットのピンのほかに、名前を重ねない目印 */
-  obstacles?: readonly PinLabelObstacle[];
-}
-
-function labelCoversSomething(
-  pin: PinLabelPositionInput,
-  allPins: readonly PinLabelPositionInput[],
-  obstacles: readonly PinLabelObstacle[],
-  left: number,
-  right: number,
-): boolean {
-  const top = pin.y + LABEL_CENTER_SHIFT - LABEL_HALF_HEIGHT;
-  const bottom = pin.y + LABEL_CENTER_SHIFT + LABEL_HALF_HEIGHT;
-  const overlaps = (
-    boxLeft: number,
-    boxRight: number,
-    boxTop: number,
-    boxBottom: number,
-  ) => left < boxRight && right > boxLeft && top < boxBottom && bottom > boxTop;
-  return (
-    allPins.some(
-      (other) =>
-        other.id !== pin.id &&
-        overlaps(
-          other.x - PIN_HALF_WIDTH,
-          other.x + PIN_HALF_WIDTH,
-          other.y - PIN_ICON_TOP,
-          other.y + PIN_ICON_BOTTOM,
-        ),
-    ) ||
-    obstacles.some((o) =>
-      overlaps(
-        o.x - o.halfWidth,
-        o.x + o.halfWidth,
-        o.y - o.halfHeight,
-        o.y + o.halfHeight,
-      ),
-    )
-  );
-}
-
-/**
- * ピンの名前を右・左のどちらに出すか、または隠すかを決める。
- * 名前を別のピンのアイコンや、利用者の投稿のピンなどの目印（options.obstacles）に重ねない
- * （名前は押せないが、重なるとピンが見えにくくなるため）。以下の「別のピン」は目印も含む。
- *
- * 1. 右が画面に収まり、別のピンに重ならない → 右
- * 2. 左が画面に収まり、別のピンに重ならない → 左
- * 3. 右が別のピンに重ならない（今までどおり画面端で切れてもよい） → 右
- * 4. 左右とも別のピンに重なる：選択中のピンと、名前の表示が「すべて表示」（mode が 'all'）のときは
- *    右（収まらなければ左、どちらも収まらなければ右）、それ以外は隠す（hover・フォーカス・選択のときだけ表示する）
- *
- * 「名前なし」（'none'）でも左右の決め方は 'auto' と同じ（選択中以外の名前は CSS で隠す）。
- * 名前どうしの重なりは扱わない。viewportWidth が 0 以下（幅が測れない）のときは右にする。
- */
-export function choosePinLabelSide(
-  pin: PinLabelPositionInput,
-  allPins: readonly PinLabelPositionInput[],
-  viewportWidth: number,
-  { isActive = false, mode = 'auto', obstacles = [] }: PinLabelSideOptions = {},
-): PinLabelSide {
-  if (viewportWidth <= 0) return 'right';
-
-  const rightStart = pin.x + LABEL_OFFSET;
-  const rightEnd = rightStart + pin.labelWidth;
-  const leftEnd = pin.x - LABEL_OFFSET;
-  const leftStart = leftEnd - pin.labelWidth;
-
-  const fitsRight = rightEnd <= viewportWidth - EDGE_MARGIN;
-  const fitsLeft = leftStart >= EDGE_MARGIN;
-  const rightCovers = labelCoversSomething(
-    pin,
-    allPins,
-    obstacles,
-    rightStart,
-    rightEnd,
-  );
-  const leftCovers = labelCoversSomething(
-    pin,
-    allPins,
-    obstacles,
-    leftStart,
-    leftEnd,
-  );
-
-  if (fitsRight && !rightCovers) return 'right';
-  if (fitsLeft && !leftCovers) return 'left';
-  if (!rightCovers) return 'right';
-  if (isActive || mode === 'all') {
-    if (fitsRight) return 'right';
-    if (fitsLeft) return 'left';
-    return 'right';
-  }
-  return 'hidden';
 }

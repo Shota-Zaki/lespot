@@ -14,12 +14,12 @@ import type { MapViewport } from '../../lib/mapViewport';
 import type { PublicSubmission } from '../../lib/submissionRules';
 import type { LocatedPoint } from '../../hooks/useGeolocation';
 import {
+  PIN_GLYPH_TRANSFORM,
+  PIN_INNER_CIRCLE,
+  PIN_OUTER_PATH,
   PIN_THEMES,
-  choosePinLabelSide,
   resolvePinGenre,
-  type PinLabelObstacle,
-  type PinLabelPositionInput,
-  type PinNameMode,
+  type PinGenre,
 } from '../../lib/pinTheme';
 import { ATTRIBUTION, MAP_STYLE_PATH } from '../../lib/roadMapStyle';
 import {
@@ -28,8 +28,8 @@ import {
   isDoubleTapWindow,
 } from '../../lib/slideZoom';
 import { SlideZoomControl } from './SlideZoomControl';
-import { PinNameToggle } from './PinNameToggle';
 import styles from './MapView.module.css';
+import shape from './PinShape.module.css';
 
 setWorkerUrl(workerUrl);
 
@@ -43,9 +43,6 @@ const NO_SUBMISSIONS: PublicSubmission[] = [];
  * - tilesFailed：スタイルやタイルを取得できない。「地図を再読み込み」で取り直せる
  */
 type MapStatus = 'ok' | 'unavailable' | 'tilesFailed';
-
-/** 利用者の投稿のピンの大きさの半分（MapView.module.css の .submissionPin は 30px） */
-const SUBMISSION_PIN_HALF_SIZE = 15;
 
 /** 自前のスタイル（public/map-style.json）。同じオリジンから取る（CSP の connect-src 'self'） */
 function mapStyleUrl(): string {
@@ -61,15 +58,8 @@ function markPerformance(name: string): void {
     performance.mark(name);
 }
 
-function estimateSpotLabelWidthPx(name: string): number {
-  let units = 0;
-  for (const ch of name) {
-    units += ch.charCodeAt(0) <= 0x7f ? 0.58 : 1;
-  }
-  return Math.min(220, Math.max(44, Math.ceil(units * 13.5 + 8)));
-}
-
-function createTeardropPinIcon(): HTMLSpanElement {
+/** 種類のピン：白いしずく形（暗い縁取り）、種類の色の内側の丸、白い記号（地図にスポット名は出さない） */
+function createTeardropPinIcon(genre: PinGenre): HTMLSpanElement {
   const iconWrap = document.createElement('span');
   iconWrap.className = styles.pinIcon!;
   iconWrap.setAttribute('aria-hidden', 'true');
@@ -84,27 +74,34 @@ function createTeardropPinIcon(): HTMLSpanElement {
 
   // 白いぷっくりした外枠ティアドロップ（下端は丸みのある先端）
   const outerPath = document.createElementNS(SVG_NS, 'path');
-  outerPath.setAttribute(
-    'd',
-    'M18 1.5C9.4 1.5 2.5 8.4 2.5 17c0 6.8 4.5 12.8 10.6 18.6 1.4 1.3 2.5 2.7 3.2 3.4a2.4 2.4 0 0 0 3.4 0c.7-.7 1.8-2.1 3.2-3.4C29 29.8 33.5 23.8 33.5 17 33.5 8.4 26.6 1.5 18 1.5Z',
-  );
-  outerPath.classList.add(styles.pinOuter!);
+  outerPath.setAttribute('d', PIN_OUTER_PATH);
+  outerPath.classList.add(shape.outer!);
 
-  // 赤い内側サークル
+  // 種類の色の内側サークル（色は data-pin-genre から CSS が決める）
   const innerRing = document.createElementNS(SVG_NS, 'circle');
-  innerRing.setAttribute('cx', '18');
-  innerRing.setAttribute('cy', '17');
-  innerRing.setAttribute('r', '11.4');
-  innerRing.classList.add(styles.pinInnerRing!);
+  innerRing.setAttribute('cx', String(PIN_INNER_CIRCLE.cx));
+  innerRing.setAttribute('cy', String(PIN_INNER_CIRCLE.cy));
+  innerRing.setAttribute('r', String(PIN_INNER_CIRCLE.r));
+  innerRing.classList.add(shape.inner!);
 
-  // 中央の白い丸ドット
-  const centerDot = document.createElementNS(SVG_NS, 'circle');
-  centerDot.setAttribute('cx', '18');
-  centerDot.setAttribute('cy', '17');
-  centerDot.setAttribute('r', '4.7');
-  centerDot.classList.add(styles.pinCenterDot!);
+  // 種類の白い記号
+  const glyph = document.createElementNS(SVG_NS, 'g');
+  glyph.setAttribute('transform', PIN_GLYPH_TRANSFORM);
+  const { fill, stroke } = PIN_THEMES[genre].glyph;
+  if (fill) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', fill);
+    path.classList.add(shape.glyphFill!);
+    glyph.appendChild(path);
+  }
+  if (stroke) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', stroke);
+    path.classList.add(shape.glyphStroke!);
+    glyph.appendChild(path);
+  }
 
-  svg.append(outerPath, innerRing, centerDot);
+  svg.append(outerPath, innerRing, glyph);
   iconWrap.appendChild(svg);
   return iconWrap;
 }
@@ -168,9 +165,6 @@ export default function MapView({
   const onCenterRef = useRef(onCenterChange);
   const oldCameraKey = useRef(cameraKey);
   const [mapStatus, setMapStatus] = useState<MapStatus>('ok');
-  /** ピンの名前の出し方。メモリだけに持つ（保存しない。開き直すと「自動」に戻る） */
-  const [pinNameMode, setPinNameMode] = useState<PinNameMode>('auto');
-  const pinNameModeRef = useRef<PinNameMode>('auto');
   /** 「地図を再読み込み」を押した後、次に地図が落ち着く（idle）までにエラーが出たか */
   const retry = useRef({ pending: false, failed: false });
   const reloadButton = useRef<HTMLButtonElement>(null);
@@ -181,67 +175,6 @@ export default function MapView({
     onSelectSubmissionRef.current = onSelectSubmission;
     onCenterRef.current = onCenterChange;
   }, [onSelect, onViewportChange, onSelectSubmission, onCenterChange]);
-
-  const updatePinLabelSides = useCallback(() => {
-    const m = map.current;
-    const host = container.current;
-    if (!m || !host || markers.current.size === 0) return;
-
-    const viewportWidth =
-      host.clientWidth ||
-      (typeof window !== 'undefined' ? window.innerWidth : 1024);
-
-    const hasProject =
-      typeof (m as { project?: unknown }).project === 'function';
-    const inputs: PinLabelPositionInput[] = [];
-
-    for (const [id, marker] of markers.current) {
-      const el = marker.getElement();
-      const labelEl = el.querySelector<HTMLElement>('[data-pin-label]');
-      const measuredWidth =
-        labelEl && labelEl.offsetWidth > 0
-          ? labelEl.offsetWidth
-          : Number(el.dataset.estimatedLabelWidth ?? 96);
-
-      let x = viewportWidth / 2;
-      let y = 0;
-      if (hasProject) {
-        const lngLat = marker.getLngLat();
-        const pt = m.project([lngLat.lng, lngLat.lat]);
-        x = pt.x;
-        y = pt.y;
-      }
-      inputs.push({ id, x, y, labelWidth: measuredWidth });
-    }
-
-    // 利用者の投稿のピン（名前なし、30px の四角）にも名前を重ねない
-    const obstacles: PinLabelObstacle[] = [];
-    if (hasProject) {
-      for (const marker of submissionMarkers.current.values()) {
-        const lngLat = marker.getLngLat();
-        const pt = m.project([lngLat.lng, lngLat.lat]);
-        obstacles.push({
-          x: pt.x,
-          y: pt.y,
-          halfWidth: SUBMISSION_PIN_HALF_SIZE,
-          halfHeight: SUBMISSION_PIN_HALF_SIZE,
-        });
-      }
-    }
-
-    for (const input of inputs) {
-      const marker = markers.current.get(input.id);
-      if (!marker) continue;
-      const el = marker.getElement();
-      const isActive = el.getAttribute('aria-pressed') === 'true';
-      // 'hidden' も書く（左右とも別のピンに重なる名前は隠し、hover・フォーカス・選択で出す）
-      el.dataset.labelSide = choosePinLabelSide(input, inputs, viewportWidth, {
-        isActive,
-        mode: pinNameModeRef.current,
-        obstacles,
-      });
-    }
-  }, []);
 
   const updateAccuracyCircleSize = useCallback(() => {
     const m = map.current;
@@ -279,8 +212,7 @@ export default function MapView({
       Math.round(m.getZoom() * 100) / 100,
     );
     updateAccuracyCircleSize();
-    updatePinLabelSides();
-  }, [updateAccuracyCircleSize, updatePinLabelSides]);
+  }, [updateAccuracyCircleSize]);
 
   useEffect(() => {
     if (!container.current) return;
@@ -339,7 +271,6 @@ export default function MapView({
     reportCenter();
     const moved = () => {
       syncZoomAttr();
-      updatePinLabelSides();
       reportCenter();
       if (!userMovePending) return;
       userMovePending = false;
@@ -373,7 +304,6 @@ export default function MapView({
     };
     const mapLoaded = () => {
       syncZoomAttr();
-      updatePinLabelSides();
       // 初回表示の計測（I-19、scripts/measure-map.ts）と E2E の待ち合わせに使う
       if (wrapperRef.current) wrapperRef.current.dataset.mapState = 'loaded';
       markPerformance('lespot:map-load');
@@ -387,7 +317,6 @@ export default function MapView({
     m.on('dragstart', markUserMove);
     m.on('zoomstart', markUserMove);
     m.on('zoom', syncZoomAttr);
-    m.on('move', updatePinLabelSides);
     m.on('moveend', moved);
     m.on('error', mapError);
     m.on('idle', mapIdle);
@@ -481,18 +410,15 @@ export default function MapView({
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerCancel);
-    window.addEventListener('resize', updatePinLabelSides);
 
     return () => {
       host.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerCancel);
-      window.removeEventListener('resize', updatePinLabelSides);
       m.off('dragstart', markUserMove);
       m.off('zoomstart', markUserMove);
       m.off('zoom', syncZoomAttr);
-      m.off('move', updatePinLabelSides);
       m.off('moveend', moved);
       m.off('error', mapError);
       m.off('idle', mapIdle);
@@ -509,7 +435,7 @@ export default function MapView({
       m.remove();
       map.current = null;
     };
-  }, [emitViewport, syncZoomAttr, updatePinLabelSides]);
+  }, [emitViewport, syncZoomAttr]);
 
   // 初回取得時・現在地へ戻るボタン押下時・地域切替時のみカメラを移動（watchPosition更新では勝手に移動しない）
   useEffect(() => {
@@ -583,46 +509,28 @@ export default function MapView({
       element.dataset.pinGenre = genre;
       // ピンを作り直した後も、パネルを閉じたときに同じスポットのピンへフォーカスを戻すため
       element.dataset.spotId = spot.id;
-      element.dataset.labelSide = 'right';
-      element.dataset.estimatedLabelWidth = String(
-        estimateSpotLabelWidthPx(spot.name),
-      );
+      // 地図にスポット名は出さない（2026-12-11 オーナー決定）。名前はマウスを載せたときの表示と読み上げ名だけ
       element.title = `${spot.name}（${PIN_THEMES[genre].label}）`;
       element.setAttribute('aria-label', `${spot.name}を選択`);
       element.setAttribute('aria-pressed', 'false');
 
-      const iconEl = createTeardropPinIcon();
-      const labelEl = document.createElement('span');
-      labelEl.className = styles.pinLabel!;
-      labelEl.dataset.pinLabel = 'true';
-      labelEl.textContent = spot.name;
-
-      element.append(iconEl, labelEl);
+      element.append(createTeardropPinIcon(genre));
       element.addEventListener('click', () => onSelectRef.current(spot.id));
       const marker = new Marker({ element, anchor: 'center' })
         .setLngLat([spot.lon, spot.lat])
         .addTo(m);
       markers.current.set(spot.id, marker);
     });
-    updatePinLabelSides();
-  }, [results, updatePinLabelSides]);
+  }, [results]);
 
   useEffect(() => {
     for (const [id, marker] of markers.current) {
       marker.getElement().classList.toggle(styles.active!, id === selected);
       marker.getElement().setAttribute('aria-pressed', String(id === selected));
     }
-    // 選択中のピンは、隠していた名前も出すため、名前の位置を決め直す
-    updatePinLabelSides();
     const marker = selected ? markers.current.get(selected) : undefined;
     if (marker) map.current?.panTo(marker.getLngLat(), { animate: false });
-  }, [selected, results, updatePinLabelSides]);
-
-  // 名前の出し方が変わったら、隠すかどうかを決め直す（「すべて表示」では隠さない）
-  useEffect(() => {
-    pinNameModeRef.current = pinNameMode;
-    updatePinLabelSides();
-  }, [pinNameMode, updatePinLabelSides]);
+  }, [selected, results]);
 
   // 利用者の投稿のピン。運営者のスポットと取り違えないよう、形と色を変え、名前に「利用者の投稿」を入れる
   useEffect(() => {
@@ -653,9 +561,7 @@ export default function MapView({
         .addTo(m);
       submissionMarkers.current.set(submission.id, marker);
     });
-    // 投稿のピンが変わったら、スポットの名前がそれに重ならないよう決め直す
-    updatePinLabelSides();
-  }, [submissions, updatePinLabelSides]);
+  }, [submissions]);
 
   useEffect(() => {
     for (const [id, marker] of submissionMarkers.current) {
@@ -715,37 +621,29 @@ export default function MapView({
       className={styles.wrapper}
       data-zoom="16"
       data-map-state="loading"
-      data-pin-names={pinNameMode}
     >
       <div
         ref={container}
         className={styles.map}
         aria-label="休憩スポットの地図"
       />
-      {/* スマートフォンでは警告とピンの名前のボタンを縦に並べ、ボタンが警告の高さに関係なくその下に来るようにする。
-          PC では入れ物を作らず（display: contents）、それぞれ今までの位置に置く */}
-      <div className={styles.topLeftStack}>
-        {mapStatus !== 'ok' && (
-          <div className={styles.warning}>
-            <p role="status" className={styles.warningText}>
-              地図を読み込めません。一覧と外部地図リンクをご利用ください。
-            </p>
-            {mapStatus === 'tilesFailed' && (
-              <button
-                ref={reloadButton}
-                type="button"
-                className={styles.warningButton}
-                onClick={reloadMap}
-              >
-                地図を再読み込み
-              </button>
-            )}
-          </div>
-        )}
-        {mapStatus !== 'unavailable' && (
-          <PinNameToggle mode={pinNameMode} onChange={setPinNameMode} />
-        )}
-      </div>
+      {mapStatus !== 'ok' && (
+        <div className={styles.warning}>
+          <p role="status" className={styles.warningText}>
+            地図を読み込めません。一覧と外部地図リンクをご利用ください。
+          </p>
+          {mapStatus === 'tilesFailed' && (
+            <button
+              ref={reloadButton}
+              type="button"
+              className={styles.warningButton}
+              onClick={reloadMap}
+            >
+              地図を再読み込み
+            </button>
+          )}
+        </div>
+      )}
       <SlideZoomControl
         getZoom={getCurrentZoom}
         onZoomTo={applyZoom}

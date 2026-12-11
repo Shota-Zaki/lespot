@@ -225,15 +225,13 @@ test('on phone widths the locate button sits above the place sheet in peek size,
   await expect(heading(page, 'ノリタケの森')).toBeVisible();
   await expectLifted(page);
 
-  // 地図を作れる環境では、地図の部品（名前のボタン・警告・ズームのつまみ）が出るまで待ってから比べる
+  // 地図を作れる環境では、地図の部品（ピン・警告・ズームのつまみ）が出るまで待ってから比べる
   const withMap = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
   });
   if (withMap) {
-    await expect(
-      page.getByRole('button', { name: /^ピンの名前：/ }),
-    ).toBeVisible();
+    await expect(page.locator('button[data-spot-id]').first()).toBeVisible();
     await expect(page.getByTestId('slide-zoom-control')).toBeVisible();
     await expect(
       page.getByRole('status').filter({ hasText: '地図を読み込めません' }),
@@ -251,7 +249,6 @@ test('on phone widths the locate button sits above the place sheet in peek size,
     page.getByRole('button', { name: 'アカウント', exact: true }),
     page.getByRole('button', { name: '使い方・情報', exact: true }),
     listButton(page),
-    page.getByRole('button', { name: /^ピンの名前：/ }),
     // 地図の警告（タイルは止めてあるので、地図を作れる環境では出る）
     page
       .getByRole('status')
