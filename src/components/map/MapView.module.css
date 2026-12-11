@@ -49,18 +49,7 @@
   overflow: visible;
 }
 
-.pinOuter {
-  fill: #ffffff;
-}
-
-.pinInnerRing {
-  fill: #e8392a;
-  transition: fill 140ms ease;
-}
-
-.pinCenterDot {
-  fill: #ffffff;
-}
+/* しずく形の外形・内側の丸・記号の塗りは PinShape.module.css（凡例と同じ指定） */
 
 .pin:hover {
   background: transparent;
@@ -72,89 +61,17 @@
   filter: drop-shadow(0 3px 7px rgba(24, 32, 34, 0.34));
 }
 
-.pin:hover .pinInnerRing {
-  fill: #d72b1d;
-}
-
-.pinLabel {
-  position: absolute;
-  top: 50%;
-  left: calc(100% + 5px);
-  right: auto;
-  transform: translateY(calc(-50% - 3px));
-  white-space: nowrap;
-  max-width: 210px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family:
-    'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic',
-    sans-serif;
-  font-size: 13.5px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: 0.01em;
-  color: #35302d;
-  text-shadow:
-    -1.6px -1.6px 0 #ffffff,
-    0 -1.6px 0 #ffffff,
-    1.6px -1.6px 0 #ffffff,
-    -1.6px 0 0 #ffffff,
-    1.6px 0 0 #ffffff,
-    -1.6px 1.6px 0 #ffffff,
-    0 1.6px 0 #ffffff,
-    1.6px 1.6px 0 #ffffff,
-    0 2px 4px rgba(255, 255, 255, 0.92);
-  /* 名前は押せる範囲にしない。近くのピンに重なってもそのピンを押せるよう、押せるのはアイコン（ボタン本体）だけにする */
-  pointer-events: none;
-  user-select: none;
-}
-
-.pin[data-label-side='left'] .pinLabel {
-  left: auto;
-  right: calc(100% + 5px);
-  text-align: right;
-}
-
-/* 左右とも別のピンに重なる名前は隠す。offsetWidth を測り続けられるよう display ではなく visibility を使う */
-.pin[data-label-side='hidden'] .pinLabel {
-  visibility: hidden;
-}
-
-.pin[data-label-side='hidden']:hover .pinLabel,
-.pin[data-label-side='hidden']:focus-visible .pinLabel {
-  visibility: visible;
-}
-
-/* 「名前なし」：選択中のピンの名前だけ出す。hover・フォーカスでは「自動」と同じく出す */
-.wrapper[data-pin-names='none'] .pin:not(.active) .pinLabel {
-  visibility: hidden;
-}
-
-.wrapper[data-pin-names='none'] .pin:not(.active):hover .pinLabel,
-.wrapper[data-pin-names='none'] .pin:not(.active):focus-visible .pinLabel {
-  visibility: visible;
-}
-
 .active,
 .pin.active:hover {
   background: transparent;
   z-index: 12;
 }
 
+/* 選択中：種類の色のまま、大きくする（外形の縁取りを太くするのは PinShape.module.css） */
 .active .pinIcon,
 .pin.active:hover .pinIcon {
   transform: translateY(-6px) scale(1.13);
-  filter: drop-shadow(0 4px 10px rgba(217, 48, 37, 0.42));
-}
-
-.active .pinInnerRing,
-.pin.active:hover .pinInnerRing {
-  fill: #c5221f;
-}
-
-.active .pinLabel {
-  color: #1c1917;
-  font-weight: 800;
+  filter: drop-shadow(0 4px 10px rgba(24, 32, 34, 0.42));
 }
 
 /* 現在地マーカー（interactive: false / pointer-events: none で近くのピン操作を一切邪魔しない） */
@@ -203,7 +120,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #1a73e8;
+  background: var(--user-location);
   border: 3px solid #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
   pointer-events: none;
@@ -243,39 +160,6 @@
   gap: 8px 12px;
 }
 
-/*
- * 警告とピンの名前のボタン（PinNameToggle）の入れ物。PC では箱を作らず、それぞれの位置に置く。
- * スマートフォンでは左上に縦に並べ、ボタンを警告の高さ（文字の大きさや折り返しで変わる）に関係なく、その下に置く。
- * 1段目の最低の高さ 84px は、ボタンの上端を 176px（= 84 + 84 + 間 8）より下にするため。
- * 176px は、検索欄とカテゴリの列、App.module.css の .searchHere（縦向きで上 124px・高さ 44px）の下端 168px に
- * 間 8px を足した値。これらの位置を変えたら合わせる。
- */
-.topLeftStack {
-  display: contents;
-}
-
-@media (max-width: 799px) {
-  .topLeftStack {
-    position: absolute;
-    top: 84px;
-    left: 16px;
-    right: 16px;
-    z-index: 900;
-    display: grid;
-    grid-template-rows: minmax(84px, auto) auto;
-    row-gap: 8px;
-    align-items: start;
-    /* 入れ物の空いた所では地図を操作できるようにする（中の警告とボタンは押せる） */
-    pointer-events: none;
-  }
-
-  .topLeftStack > .warning {
-    position: static;
-    grid-row: 1;
-    pointer-events: auto;
-  }
-}
-
 .warningText {
   flex: 1 1 14em;
   margin: 0;
@@ -295,7 +179,7 @@
   }
 }
 
-/* 利用者の投稿のピン。運営者のスポット（赤いしずく形）と取り違えないよう、紫の四角にする */
+/* 利用者の投稿のピン。運営者のスポット（種類の色のしずく形）と取り違えないよう、紫の四角にする */
 .submissionPin {
   width: 30px;
   height: 30px;
@@ -304,7 +188,7 @@
   padding: 0;
   display: grid;
   place-items: center;
-  border: 2px dashed #5b3fa8;
+  border: 2px dashed var(--submission-pin);
   border-radius: 9px;
   background: #ffffff;
   box-shadow: 0 2px 6px rgba(24, 32, 34, 0.3);
@@ -321,7 +205,7 @@
   width: 12px;
   height: 12px;
   border-radius: 3px;
-  background: #5b3fa8;
+  background: var(--submission-pin);
 }
 
 .submissionPinActive,
@@ -335,7 +219,7 @@
 .previewMark {
   width: 34px;
   height: 34px;
-  border: 3px dashed #5b3fa8;
+  border: 3px dashed var(--submission-pin);
   border-radius: 50%;
   background: rgba(91, 63, 168, 0.16);
   pointer-events: none;

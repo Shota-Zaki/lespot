@@ -3,23 +3,53 @@ import AxeBuilder from '@axe-core/playwright';
 import { spot } from '../fixtures';
 
 /**
- * 近くに並んだピンを、どれも押せること。
- * 名前（ラベル）が隣のピンのアイコンに重なって、そのピンを押せなくなる不具合の再発を防ぐ。
- * 初期表示の中心（栄 35.1709, 136.9084、ズーム16）に、東西へ 0.0011 度（約100m、画面で約100px）ずつ離れた3件のピンを置く。名前（約125px）は隣のピンに届く。
+ * 近くに並んだピンを、どれも押せること。地図にスポット名を出さず、種類を記号と色で見分けられること（2026-12-11）。
+ * 初期表示の中心（栄 35.1709, 136.9084、ズーム16）に、東西へ 0.0011 度（約100m、画面で約100px）ずつ離れた3件のピンを置く。
+ * 3件は種類を変える（ベンチ・トイレ・充電）。
  */
 const pins = [
-  { id: 'e2e-pin-left', name: '検証専用スポット1', k: -1 },
-  { id: 'e2e-pin-mid', name: '検証専用スポット2', k: 0 },
-  { id: 'e2e-pin-right', name: '検証専用スポット3', k: 1 },
+  { id: 'e2e-pin-left', name: '検証専用スポット1', k: -1, category: 'rest' },
+  { id: 'e2e-pin-mid', name: '検証専用スポット2', k: 0, category: 'toilet' },
+  {
+    id: 'e2e-pin-right',
+    name: '検証専用スポット3',
+    k: 1,
+    category: 'charging',
+  },
 ];
 const data = {
   schemaVersion: 1,
-  spots: pins.map(({ id, name, k }) => ({
+  spots: pins.map(({ id, name, k, category }) => ({
     ...spot,
     id,
     name,
+    category,
     lat: 35.1709,
     lon: 136.9084 + k * 0.0011,
+    fixture: false,
+  })),
+};
+
+/** 6種類（期限切れ1件を含む）を横に並べたデータ。色と記号がそれぞれ違うことを見る */
+const genreRow = [
+  { category: 'rest', color: 'rgb(8, 121, 111)' },
+  { category: 'smoking', color: 'rgb(109, 76, 65)' },
+  { category: 'toilet', color: 'rgb(29, 78, 216)' },
+  { category: 'charging', color: 'rgb(162, 28, 175)' },
+  { category: 'cafe', color: 'rgb(180, 83, 9)' },
+  { category: 'rest', color: 'rgb(95, 99, 104)', stale: true },
+];
+const genreData = {
+  schemaVersion: 1,
+  spots: genreRow.map(({ category, stale }, i) => ({
+    ...spot,
+    id: `e2e-genre-${i}`,
+    name: `検証専用の種類${i + 1}`,
+    category,
+    // 期限切れは確認日も前にする（確認期限は確認日以降でないと読み込めない）
+    ...(stale ? { verifiedAt: '2019-12-01', validUntil: '2020-01-01' } : {}),
+    lat: 35.1709,
+    lon: 136.9084 + (i - 2.5) * 0.0005,
     fixture: false,
   })),
 };
@@ -41,21 +71,28 @@ async function hasWebGl(page: Page) {
 
 const pinOf = (page: Page, id: string) =>
   page.locator(`button[data-spot-id="${id}"]`);
-const labelOf = (page: Page, id: string) =>
-  pinOf(page, id).locator('[data-pin-label]');
 
-async function openMap(page: Page) {
+async function openMap(page: Page, count = 3) {
   await page.goto('/');
   test.skip(
     !(await hasWebGl(page)),
     'この Chromium では WebGL が使えず、地図を作れない経路（unavailable）になるため',
   );
-  await expect(page.locator('button[data-spot-id]')).toHaveCount(3);
+  await expect(page.locator('button[data-spot-id]')).toHaveCount(count);
+}
+
+/** 地図にスポット名の文字が出ていないこと（ピンは文字を持たず、名前のラベルの要素も無い） */
+async function expectNoNamesOnMap(page: Page) {
+  await expect(page.locator('[data-pin-label]')).toHaveCount(0);
+  const texts = await page
+    .locator('button[data-spot-id]')
+    .evaluateAll((els) => els.map((el) => el.textContent?.trim() ?? ''));
+  expect(texts.every((text) => text === '')).toBe(true);
 }
 
 /**
  * ピンのアイコンの中心で一番上にある要素が、そのピン（の中）であること。中心の座標を返す。
- * 名前が隣のピンに重なって押せなくなる不具合を、押す前の状態で見つける。
+ * 別の要素が隣のピンに重なって押せなくなる不具合を、押す前の状態で見つける。
  */
 async function expectIconOnTop(page: Page, id: string, name: string) {
   const box = await pinOf(page, id).locator('svg').boundingBox();
@@ -81,228 +118,146 @@ async function expectIconOnTop(page: Page, id: string, name: string) {
   return { x, y };
 }
 
-/** 今の表示で、3件ともアイコンの上に別の要素（名前など）が重なっていないこと */
+/** 今の表示で、3件ともアイコンの上に別の要素が重なっていないこと */
 async function expectNoIconCovered(page: Page) {
   for (const { id, name } of pins) await expectIconOnTop(page, id, name);
 }
 
 /** 3件のピンを順に押し、どれもアイコンの上に別の要素が重なっておらず、詳細が開くこと */
-async function expectEveryPinTappable(
-  page: Page,
-  useTouch: boolean,
-  afterOpen?: (id: string) => Promise<void>,
-) {
+async function expectEveryPinTappable(page: Page, useTouch: boolean) {
   for (const { id, name } of pins) {
     // 選択すると地図が動くので、毎回アイコンの位置を測り直す
     const { x, y } = await expectIconOnTop(page, id, name);
     if (useTouch) await page.touchscreen.tap(x, y);
     else await page.mouse.click(x, y);
     await expect(page.getByRole('heading', { name })).toBeVisible();
-    await afterOpen?.(id);
     await page.getByRole('button', { name: 'スポット詳細を閉じる' }).click();
     await expect(page.getByRole('heading', { name })).toHaveCount(0);
   }
 }
 
-test('every pin of a close group can be tapped, and no label covers a neighbouring pin', async ({
+test('every pin of a close group can be tapped, and no spot name is drawn on the map', async ({
   page,
 }, testInfo) => {
   await openMap(page);
-
-  // 真ん中のピンの名前は左右とも隣のピンに重なるので隠す
-  await expect(page.locator('[data-pin-names]')).toHaveAttribute(
-    'data-pin-names',
-    'auto',
-  );
-  await expect
-    .poll(() => pinOf(page, 'e2e-pin-mid').getAttribute('data-label-side'))
-    .toBe('hidden');
-  await expect(labelOf(page, 'e2e-pin-mid')).toBeHidden();
+  await expectNoNamesOnMap(page);
   await expectNoIconCovered(page);
 
   await expectEveryPinTappable(page, testInfo.project.name !== 'desktop');
+  // 選んだ後も地図に名前は出ない（名前は詳細の見出しで出る）
+  await expectNoNamesOnMap(page);
 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-test('the pin name button switches to "all" (every name shown, pins still tappable) and "none"', async ({
+test('the pin name button is gone, and each pin keeps its "〜を選択" name', async ({
   page,
-}, testInfo) => {
+}) => {
   await openMap(page);
-  const useTouch = testInfo.project.name !== 'desktop';
-
-  // 1回押す：すべて表示。重なる名前も出るが、名前は押せないのでピンは押せる
-  const toggle = page.getByRole('button', { name: /^ピンの名前：/ });
-  await expect(toggle).toHaveText('名前：自動');
-  await toggle.click();
-  await expect(toggle).toHaveAccessibleName(
-    'ピンの名前：すべて表示。押すと 名前なし',
+  await expect(page.getByRole('button', { name: /^ピンの名前/ })).toHaveCount(
+    0,
   );
-  await expect(page.locator('[data-pin-names]')).toHaveAttribute(
-    'data-pin-names',
-    'all',
-  );
-  for (const { id } of pins) await expect(labelOf(page, id)).toBeVisible();
-  // 押す前の状態で、重なった名前が隣のピンのアイコンを覆っていないこと（名前は押せない）
-  await expectNoIconCovered(page);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await expectEveryPinTappable(page, useTouch);
-
-  // ピンを押すと地図がそのピンへ動くので、読み込み直して位置を戻す。
-  // 名前の出し方は保存しないので、読み込み直すと「自動」に戻る
-  await openMap(page);
-  await expect(toggle).toHaveText('名前：自動');
-
-  // 2回押す：名前なし。選択中のピンの名前だけ出る
-  await toggle.click();
-  await expect(toggle).toHaveText('名前：すべて');
-  await toggle.click();
-  await expect(toggle).toHaveText('名前：なし');
-  await expect(page.locator('[data-pin-names]')).toHaveAttribute(
-    'data-pin-names',
-    'none',
-  );
-  // 押したボタンの上にマウスが残るので、ピンから離してから確かめる
-  if (!useTouch) await page.mouse.move(5, 300);
-  for (const { id } of pins) await expect(labelOf(page, id)).toBeHidden();
-  await expectNoIconCovered(page);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await expectEveryPinTappable(page, useTouch, async (id) => {
-    await expect(labelOf(page, id)).toBeVisible();
-  });
-
-  // もう1回押すと、最初の「自動」に戻る
-  await toggle.click();
-  await expect(toggle).toHaveText('名前：自動');
-});
-
-/** 2つの箱が重なるか（接するだけは重ならない） */
-function intersects(
-  a: { x: number; y: number; width: number; height: number },
-  b: { x: number; y: number; width: number; height: number },
-) {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
-
-/** ピンの名前のボタンが、ほかの操作（検索欄とカテゴリの列・右の列・「このエリアを検索」）に重ならないこと */
-async function expectToggleClearOfControls(page: Page) {
-  const toggleBox = (await page
-    .getByRole('button', { name: /^ピンの名前：/ })
-    .boundingBox())!;
-  const others = [
-    // 検索欄とカテゴリの列（ワンタップ絞り込み）は、この入れ物の中にある
-    page.getByRole('region', { name: 'スポット検索' }),
-    page.getByRole('button', { name: 'アカウント', exact: true }),
-    page.getByRole('button', { name: '使い方・情報', exact: true }),
-    page.getByRole('button', { name: /^スポット一覧を開く/ }),
-    page.getByRole('button', { name: 'このエリアを検索' }),
-  ];
-  for (const other of others) {
-    if (!(await other.isVisible())) continue;
-    const box = (await other.boundingBox())!;
-    expect(
-      intersects(toggleBox, box),
-      `ピンの名前のボタン ${JSON.stringify(toggleBox)} が ${other} ${JSON.stringify(box)} に重ならないこと`,
-    ).toBe(false);
+  for (const { id, name } of pins) {
+    await expect(pinOf(page, id)).toHaveAccessibleName(`${name}を選択`);
+    await expect(pinOf(page, id)).toHaveAttribute('aria-pressed', 'false');
   }
-}
+});
 
-/** 一番上にあるのがピンの名前のボタンか。違えば、一番上の要素を返す（失敗の理由が分かるように） */
-async function toggleOnTop(page: Page) {
-  const box = (await page
-    .getByRole('button', { name: /^ピンの名前：/ })
-    .boundingBox())!;
-  return page.evaluate(
-    ([x, y]) => {
-      const top = document.elementFromPoint(x!, y!);
-      return top?.closest('[data-pin-name-mode]')
-        ? true
-        : (top?.outerHTML.slice(0, 200) ?? '(なし)');
-    },
-    [box.x + box.width / 2, box.y + box.height / 2],
-  );
-}
-
-/** 起動時の位置情報の通知（App のトースト。しばらく出て閉じられる）を閉じる。地図の操作の確認の邪魔になるため */
-async function dismissToast(page: Page) {
-  const close = page.getByRole('button', { name: '通知を閉じる' });
-  if (await close.isVisible()) await close.click();
-  await expect(close).toHaveCount(0);
-}
-
-test('the pin name button stays reachable with the result list open (PC) or minimised (mobile), clear of other controls', async ({
+test('six genres (one expired) have different colours and symbols', async ({
   page,
-}, testInfo) => {
-  await openMap(page);
-  await dismissToast(page);
-  const toggle = page.getByRole('button', { name: /^ピンの名前：/ });
-  expect(await toggleOnTop(page)).toBe(true);
-  await expectToggleClearOfControls(page);
+}) => {
+  await page.route('**/api/spots', (r) => r.fulfill({ json: genreData }));
+  await openMap(page, genreRow.length);
+  await expectNoNamesOnMap(page);
 
-  // 地図を手で動かすと出る「このエリアを検索」とも重ならないこと
-  const map = page.getByLabel('休憩スポットの地図').last();
-  const mapBox = (await map.boundingBox())!;
-  const cx = mapBox.x + mapBox.width / 2;
-  const cy = mapBox.y + mapBox.height * 0.7;
-  await page.mouse.move(cx, cy);
-  await page.mouse.down();
-  await page.mouse.move(cx + 40, cy + 30, { steps: 8 });
-  await page.mouse.up();
+  const seen = await page.locator('button[data-spot-id]').evaluateAll((els) =>
+    els.map((el) => ({
+      id: el.getAttribute('data-spot-id'),
+      genre: el.getAttribute('data-pin-genre'),
+      fill: getComputedStyle(el.querySelector('circle')!).fill,
+      symbol: Array.from(el.querySelectorAll('svg g path'))
+        .map((path) => path.getAttribute('d'))
+        .join('|'),
+      outline: getComputedStyle(el.querySelector('path')!).stroke,
+    })),
+  );
+  const byId = new Map(seen.map((item) => [item.id, item]));
+  genreRow.forEach(({ category, color, stale }, i) => {
+    const item = byId.get(`e2e-genre-${i}`)!;
+    expect(item.genre).toBe(stale ? 'stale' : category);
+    expect(item.fill).toBe(color);
+    // 白い外形には暗い縁取り（--text）がある
+    expect(item.outline).toBe('rgb(32, 40, 43)');
+  });
+  expect(new Set(seen.map((item) => item.fill)).size).toBe(genreRow.length);
+  expect(new Set(seen.map((item) => item.symbol)).size).toBe(genreRow.length);
+});
+
+test('the selected pin keeps its colour, grows, and gets a thicker outline', async ({
+  page,
+}) => {
+  await openMap(page);
+  const mid = pinOf(page, 'e2e-pin-mid');
+  const before = await mid.evaluate((el) => ({
+    fill: getComputedStyle(el.querySelector('circle')!).fill,
+    stroke: parseFloat(getComputedStyle(el.querySelector('path')!).strokeWidth),
+  }));
+  const widthBefore = (await mid.locator('svg').boundingBox())!.width;
+
+  // キーボードだけで選ぶ：文書の並びで隣のピンから Tab（先頭なら次のピンから Shift+Tab）で
+  // 真ん中のピンへ移り、Enter で開く。ピンの並びは近い順なので、文書の並びを測る
+  const order = await page
+    .locator('button[data-spot-id]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-spot-id')!));
+  const index = order.indexOf('e2e-pin-mid');
+  await pinOf(page, order[index > 0 ? index - 1 : index + 1]!).focus();
+  await page.keyboard.press(index > 0 ? 'Tab' : 'Shift+Tab');
+  await expect(mid).toBeFocused();
+  // フォーカスの枠が見える（global.css の :focus-visible）
+  expect(
+    await mid.evaluate((el) => getComputedStyle(el).outlineStyle),
+  ).not.toBe('none');
+  await page.keyboard.press('Enter');
   await expect(
-    page.getByRole('button', { name: 'このエリアを検索' }),
+    page.getByRole('heading', { name: '検証専用スポット2' }),
   ).toBeVisible();
-  await expectToggleClearOfControls(page);
+  await expect(mid).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: /^スポット一覧を開く/ }).click();
-  await expect(page.locator('#results')).toBeVisible();
-  if (testInfo.project.name !== 'desktop') {
-    // 一覧を下へ引いて、小さい表示（peek）にする
-    const grip = (await page
-      .getByRole('button', { name: 'シートを拡大または縮小' })
-      .boundingBox())!;
-    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(grip.x + grip.width / 2, grip.y + 200, { steps: 5 });
-    await page.mouse.up();
-    await expect
-      .poll(async () => (await page.locator('#results').boundingBox())!.height)
-      .toBeLessThan(200);
-  }
-  expect(await toggleOnTop(page)).toBe(true);
-  await toggle.click();
-  await expect(toggle).toHaveText('名前：すべて');
+  // 拡大のアニメーション（150ms）が終わるのを待つ
+  await expect
+    .poll(async () => (await mid.locator('svg').boundingBox())!.width)
+    .toBeGreaterThan(widthBefore + 2);
+  const after = await mid.evaluate((el) => ({
+    fill: getComputedStyle(el.querySelector('circle')!).fill,
+    stroke: parseFloat(getComputedStyle(el.querySelector('path')!).strokeWidth),
+  }));
+  expect(after.fill).toBe(before.fill);
+  expect(after.stroke).toBeGreaterThan(before.stroke);
+  await expectNoNamesOnMap(page);
 });
 
-test('on mobile the pin name button sits below the map warning even when the warning grows (large text)', async ({
+test('the info panel explains the pin symbols and colours', async ({
   page,
-}, testInfo) => {
-  test.skip(
-    testInfo.project.name === 'desktop',
-    'PC では警告とボタンは離れた位置',
-  );
-  // 文字を2倍にして、警告の行数を増やす（タイルは止めてあるので警告が出る）
-  await page.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => {
-      document.documentElement.style.fontSize = '200%';
-    });
-  });
-  await openMap(page);
-  await dismissToast(page);
-  const warning = page.getByRole('status').filter({
-    hasText: '地図を読み込めません',
-  });
-  await expect(warning).toBeVisible();
-  const toggle = page.getByRole('button', { name: /^ピンの名前：/ });
-  const warningBox = (await warning.locator('..').boundingBox())!;
-  const toggleBox = (await toggle.boundingBox())!;
-  expect(warningBox.height).toBeGreaterThan(100);
-  expect(warningBox.y + warningBox.height).toBeLessThan(toggleBox.y);
-  expect(await toggleOnTop(page)).toBe(true);
-  await toggle.click();
-  await expect(toggle).toHaveText('名前：すべて');
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '使い方・情報', exact: true }).click();
+  const legend = page.getByRole('region', { name: '地図のピンの見方' });
+  await expect(legend).toBeVisible();
+  await expect(legend.locator('li strong')).toHaveText([
+    'ベンチ・休憩スペース',
+    '喫煙所',
+    'トイレ',
+    '充電スポット',
+    'カフェ',
+    '要確認',
+    '利用者の投稿',
+    '現在地',
+  ]);
+  // 見本は地図のピンと同じ色（6種類それぞれ違う）
+  const fills = await legend
+    .locator('svg[data-pin-genre] circle')
+    .evaluateAll((els) => els.map((el) => getComputedStyle(el).fill));
+  expect(fills).toHaveLength(6);
+  expect(new Set(fills).size).toBe(6);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

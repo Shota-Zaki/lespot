@@ -36,3 +36,9 @@ NOT_RUN：アプリ内ブラウザのアクセシビリティ表示での再確�
 - `tests/search-select-labelledby-extra.test.tsx`（検証役、1件）：SearchControls を2つ描いても id が重ならず、名前がラベルの文字だけ。
 - E2E 全体：1回目は `[narrow] pin-overlap.spec.ts:238` が地図（WebGL）を作れずに1件失敗（今回の変更と関係なし）。単独 `--repeat-each=3` と全体の2回目は通過（451 passed・341 skipped）。
 - `npm test`：37ファイル・2006件。レビュー役は APPROVE。
+
+## 本番反映（2026-12-11）
+
+- PR #40 は 2026-12-09 にマージ済みだったが未反映だったので、`npm run build && npx wrangler deploy` で反映：Version ID `c3d6f4d9-0474-42c9-ae3e-93dc6ed1726e`。D1 のマイグレーションはなし。
+- `npm run check:live`：反映直後は OK 17件・WARN 1件（再試行で回復）・FAIL 0件、再実行で OK 18件・WARN 0件・FAIL 0件。
+- 公開URL：検索条件を開くと、3つの select に `aria-labelledby` が付き、指す要素の文字が「検索する地域」「カテゴリ」「直線距離」。アプリ内ブラウザのアクセシビリティ表示は今も選んでいる値を名前に出す（この表示は `aria-labelledby` を使っていないとみられる）。実機の読み上げソフトでの確認は NOT_RUN。

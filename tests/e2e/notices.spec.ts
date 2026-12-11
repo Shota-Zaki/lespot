@@ -48,8 +48,6 @@ const topRight = (page: Page) => [
   page.getByRole('button', { name: '使い方・情報', exact: true }),
   listButton(page),
 ];
-const pinNames = (page: Page) =>
-  page.getByRole('button', { name: /^ピンの名前：/ });
 /** 地図の警告（タイルは止めてあるので、地図を作れる環境では出る） */
 const mapWarning = (page: Page) =>
   page
@@ -82,11 +80,11 @@ async function hasWebGl(page: Page) {
   });
 }
 
-/** 地図を作れる環境では、地図の部品（名前のボタン・警告・ズームのつまみ）が出るまで待つ */
+/** 地図を作れる環境では、地図の部品（ピン・警告・ズームのつまみ）が出るまで待つ */
 async function waitForMapParts(page: Page): Promise<boolean> {
   const withMap = await hasWebGl(page);
   if (withMap) {
-    await expect(pinNames(page)).toBeVisible();
+    await expect(page.locator('button[data-spot-id]').first()).toBeVisible();
     await expect(zoomControl(page)).toBeVisible();
     await expect(mapWarning(page)).toBeVisible();
   }
@@ -227,15 +225,14 @@ test.describe('where the notice sits', () => {
         ...(panel ? [panel] : []),
         dock(page),
         locateButton(page),
-        pinNames(page),
         attribution(page),
         zoomControl(page),
         mapWarning(page),
       ]);
       // 検索の入れ物・右上の3つ・ドック・現在地ボタンは必ず比べている。
-      // 地図を作れる環境では、名前のボタン・出典表示・ズームのつまみ・警告も比べている
+      // 地図を作れる環境では、出典表示・ズームのつまみ・警告も比べている
       expect(compared, label).toBeGreaterThanOrEqual(
-        (withMap ? 10 : 6) + (panel ? 1 : 0),
+        (withMap ? 9 : 6) + (panel ? 1 : 0),
       );
       await expectControlsNotCovered(page, label);
     };
@@ -290,7 +287,6 @@ test.describe('where the notice sits', () => {
       searchParts(page),
       ...topRight(page),
       mapWarning(page),
-      pinNames(page),
       zoomControl(page),
       attribution(page),
       dock(page),
@@ -298,7 +294,7 @@ test.describe('where the notice sits', () => {
     ];
     await expectPhoneDefault(page, 'シートなし');
     const compared = await expectClearOf(page, 'シートなし', others);
-    expect(compared).toBeGreaterThanOrEqual(withMap ? 10 : 6);
+    expect(compared).toBeGreaterThanOrEqual(withMap ? 9 : 6);
     await expectControlsNotCovered(page, 'シートなし');
     // 知らせが出ている間、現在地ボタンの吹き出しは描かない
     await expect(page.getByText(DENIED)).toHaveCount(1);
@@ -315,7 +311,7 @@ test.describe('where the notice sits', () => {
       await expectPhoneDefault(page, '出典表示を開いた状態');
       expect(
         await expectClearOf(page, '出典表示を開いた状態', others),
-      ).toBeGreaterThanOrEqual(10);
+      ).toBeGreaterThanOrEqual(9);
     }
     await expect(bar(page)).toContainText(DENIED);
   });
@@ -350,10 +346,9 @@ test.describe('where the notice sits', () => {
       searchParts(page),
       ...topRight(page),
       mapWarning(page),
-      pinNames(page),
       zoomControl(page),
     ]);
-    expect(compared).toBeGreaterThanOrEqual(withMap ? 9 : 6);
+    expect(compared).toBeGreaterThanOrEqual(withMap ? 8 : 6);
     await expectControlsNotCovered(page, '詳細（小さい表示）');
 
     // 現在地ボタンの中心のいちばん上の要素は、現在地ボタンのまま
@@ -382,12 +377,7 @@ test.describe('where the notice sits', () => {
     await withoutClipboard(page);
     await openPlaceWithNotice(page, 'noritake-garden', /ノリタケの森/);
     await waitForMapParts(page);
-    const topParts = [
-      searchParts(page),
-      ...topRight(page),
-      mapWarning(page),
-      pinNames(page),
-    ];
+    const topParts = [searchParts(page), ...topRight(page), mapWarning(page)];
 
     // 「詳細を見る」で開いたシートは背が高く、その上には置けない
     await page.getByRole('button', { name: '詳細を見る', exact: true }).click();
@@ -466,7 +456,6 @@ test.describe('where the notice sits', () => {
         searchParts(page),
         ...topRight(page),
         mapWarning(page),
-        pinNames(page),
       ]),
     ).toBeGreaterThanOrEqual(4);
     await expectControlsNotCovered(page, '背の高い詳細');
@@ -555,7 +544,6 @@ test.describe('where the notice sits', () => {
         searchParts(page),
         ...topRight(page),
         mapWarning(page),
-        pinNames(page),
         page.getByRole('button', { name: 'このエリアを検索' }),
       ]),
     ).toBeGreaterThanOrEqual(9);

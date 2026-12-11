@@ -110,6 +110,8 @@ test('information panel: copy matches the facts, no axe violations, no horizonta
   }
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText([
     '使い方（3ステップ）',
+    // 2026-12-11 に追加（地図にスポット名を出さないので、ピンの記号と色の意味を伝える）
+    '地図のピンの見方',
     'スマホのホーム画面に追加する手順',
     'このアプリについて',
   ]);
@@ -345,7 +347,7 @@ test('place peek right after choosing a pin: real actions only, no LINE row, no 
   const spot = (data.spots as Array<{ id: string; name: string }>).find(
     (item) => item.id === 'shirakawa-science-museum-bench',
   )!;
-  // ほかのピンの名前が重なっていても開けるよう、キーボードで選ぶ
+  // ほかのピンが重なっていても開けるよう、キーボードで選ぶ
   const pin = page.locator(`button[data-spot-id="${spot.id}"]`);
   await expect(pin).toBeAttached();
   await pin.focus();

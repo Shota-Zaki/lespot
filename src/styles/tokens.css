@@ -9,4 +9,14 @@
   --space: 1rem;
   --space-lg: 1.5rem;
   --radius: 10px;
+  /* 地図のピンの種類の色（内側の丸。白い記号との比はどれも 4.5:1 以上。design.md の Design tokens） */
+  --pin-rest: #08796f;
+  --pin-smoking: #6d4c41;
+  --pin-toilet: #1d4ed8;
+  --pin-charging: #a21caf;
+  --pin-cafe: #b45309;
+  --pin-stale: #5f6368;
+  /* 利用者の投稿のピン（紫の点線の四角）と現在地の印（青い丸）。地図と凡例が同じ値を使う */
+  --submission-pin: #5b3fa8;
+  --user-location: #1a73e8;
 }
