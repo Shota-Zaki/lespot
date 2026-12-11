@@ -1,0 +1,28 @@
+{
+  "id": "shirotori-park-bench-01-2026-12-05",
+  "name": "白鳥公園のベンチ（01）",
+  "category": "rest",
+  "lat": 35.1287592,
+  "lon": 136.8999841,
+  "address": "名古屋市熱田区旗屋二丁目、白鳥一丁目、熱田西町、28、池内北公園熱田区池内町（白鳥公園）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、熱田区 No.19）掲載の都市公園「白鳥公園」（所在地：熱田区旗屋二丁目、白鳥一丁目、熱田西町、28、池内北公園熱田区池内町、面積：0.09ha、昭和57年（1982年）開園）内にOpenStreetMapで記録された地点です。都市公園の一般入園は無料ですが、園内の有料施設・駐車場は別料金です。2026年12月10日にOverpass APIで座標・タグを確認しました（最終編集 2010-05-05、version 1）。現物の設置状況・空席・清掃状態は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "ベンチ（OpenStreetMap上の記録）・背もたれなし・木製・1席記録・同エリアに計6基のベンチ記録あり（現物・空席は未確認）",
+    "公式都市公園データ：白鳥公園（名古屋市公園一覧 令和8年4月1日現在 熱田区 No.19／面積 0.09ha／昭和57年（1982年）開園）",
+    "園内案内図・解説板あり（白鳥御材木場・御船倉跡・OSM記録）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html",
+  "sourceLabel": "名古屋市都市公園一覧（熱田区 No.19）・OpenStreetMap：白鳥公園のベンチ（01）",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、熱田区 No.19）を参照。座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/node/721764692、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-10 Overpass API確認）を利用。現況・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "熱田区の都市公園「白鳥公園」（面積0.09ha）。近くに「白鳥御材木場・御船倉跡」の案内表示記録あり",
+  "seatCapacity": "1-2",
+  "seatDetail": "ベンチ／背もたれなし／木製／周辺計6基記録",
+  "amenities": {
+    "seatingTypes": ["bench_backless"]
+  }
+}
