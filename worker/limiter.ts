@@ -41,6 +41,16 @@ export function spendInWindow(
   return entry.resetAt;
 }
 
+/** key がいまの期間で limit まで使い切っているか。記録はしない（期間が過ぎていれば false） */
+export function exhausted(
+  key: string,
+  limit: number,
+  now = Date.now(),
+): boolean {
+  const entry = windows.get(key);
+  return Boolean(entry && entry.resetAt > now && entry.used >= limit);
+}
+
 /**
  * spendInWindow で使った分を戻す（上限などで断り、実際には書き込まなかったとき）。
  * resetAt は spendInWindow が返した値。期間が変わっていたら戻さない

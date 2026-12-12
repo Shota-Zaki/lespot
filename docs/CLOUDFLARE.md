@@ -30,6 +30,8 @@ npm run cf:dev                                      # ビルド → ローカル
 2. `npx wrangler login` → `npx wrangler d1 create lespot` を実行し、表示された `database_id` を `wrangler.jsonc` に入れる。【2026-12-05 済：`lespot`】
 3. `npx wrangler d1 migrations apply lespot --remote` でテーブルを作る。【2026-12-05 済】
 4. `npx wrangler secret put LESPOT_ADMIN_TOKEN` で管理用トークンを登録する。【未。登録するまで管理APIは401で閉じている】
+   - 値は **32文字以上のランダムな値** にする（例：`openssl rand -base64 32` の出力。値は Git・チャット・シェルの履歴に残さない）。32文字未満のときは、Worker のログに「LESPOT_ADMIN_TOKEN が32文字未満です…」と、インスタンスごとに1回だけ出る（値・長さは出さない。拒否はしない）。
+   - 作り直す：新しい値を作る → `npx wrangler secret put LESPOT_ADMIN_TOKEN` で上書き（デプロイし直さなくても次の要求から効く）→ 管理画面で新しい値を入れ直す → 古い値を手元から消す。
 5. スポットをD1へ入れる。【2026-12-05 済：空のD1への初期投入（`data/bootstrap-spots.json`。`data/spots/` の25件と同じ内容）で入れた。Redisの2件はこの25件に含まれる】
 6. `npm run build && npx wrangler deploy` で公開する。【2026-12-05 済：`lespot.zakkolab.com`（`wrangler.jsonc` の `routes`）。`workers.dev` のURLは出していない】
 
@@ -131,6 +133,13 @@ npm run cf:dev                                      # ビルド → ローカル
 - **HSTS**：`Strict-Transport-Security: max-age=31536000`（1年。`includeSubDomains`・`preload` は付けない。`zakkolab.com` のほかのサブドメインに影響させないため）。静的ファイルは `public/_headers` の `/*`、Worker の応答（API・無いファイル・Better Auth）は `worker/index.ts` の `withHsts` が付ける（`_headers` は Worker の応答に付かないため）。
 - **http → https**：Worker に来た http の要求は、同じパス・クエリの https へ転送する（GET・HEAD は 301、それ以外はメソッドと本文を保つ 308。手元は除く：ホストが `localhost`・`127.0.0.1`・`[::1]` か、送信元がループバック・プライベートアドレス。`wrangler dev` は URL のホストを routes のホストに書き換えるため）。ただし、ある静的ファイル（`/`・`/assets/*` など）は Worker を通らないので、Worker では転送できない。これはダッシュボードの SSL/TLS → Edge Certificates →「Always Use HTTPS」（無料）で転送する（オーナーの作業）。
 - `npm run check:live` の「HSTS」の項目で、`/` に HSTS があるかを確かめる（無ければ WARN）。
+
+### 管理キーの失敗の制限（2026-12-12、改善案 E2）
+
+- `Authorization: Bearer <値>` を付けていて値が違う要求を、送信元 IP ごと（上と同じキー。IPv6 は /64）に数える。**1時間に10回**（仮）失敗した IP からの Bearer の要求は、その1時間が終わるまで、管理キーを比べずに 429 `{ "error": "認証の失敗が多すぎます。しばらく待ってからもう一度お試しください" }` を返す（正しい値でも）。成功しても数は戻さない。
+- Authorization が無い・`Bearer ` で始まらない要求は数えず、止めもしない（いつも 401）。`npm run check:live` はヘッダー無しで 401 を確かめるので、何回実行しても 429 にならない。管理キーが未登録のときも数えない。
+- 数えるのはインスタンス内のメモリ（`worker/limiter.ts`）。別のインスタンスでは数え直しになるので、上の1（管理は60秒に30回）と合わせた二重の層。処理は `worker/adminAuth.ts`、比較は `worker/http.ts` の `authorized()`（両方の SHA-256 を全バイト比べる。変えていない）。
+- 管理キーが32文字未満なら、Worker のログに警告が1回出る（上の「本番に出すまで」の4）。
 
 ## 無料枠を節約するための決まり（2026-12-05 オーナー指示）
 
