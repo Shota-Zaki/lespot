@@ -761,6 +761,16 @@
   }
 }
 
+/* スマホの作りの横向き：シートの上端が右上のボタン列（.utilityDock、下端 170px）の高さに来るので、
+   一覧・詳細・投稿のシートの見出しの帯の右に、ボタン列の幅の余白（右端 12px ＋ ボタン 46px ＋ 間 8px）を取り、
+   × と見出しをボタン列より左に置く（z-index・シートの高さは変えない。情報パネルと .dockSheet は対象外） */
+@media (max-width: 799px) and (orientation: landscape) {
+  .resultsPanel > .panelHeader,
+  .placePanel > .placeHeader {
+    padding-right: 66px;
+  }
+}
+
 @media (max-width: 799px) {
   .resultsPanel.sheetPeek {
     height: 170px;
