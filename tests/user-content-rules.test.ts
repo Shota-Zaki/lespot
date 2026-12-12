@@ -123,7 +123,7 @@ describe('spot id (the same strict form on the screen and the Worker)', () => {
   });
 
   it('keeps the admin id field on the same rule as SPOT_ID_PATTERN', () => {
-    const source = readFileSync('src/admin/Admin.tsx', 'utf8');
+    const source = readFileSync('src/admin/SpotForm.tsx', 'utf8');
     const patterns = [...source.matchAll(/pattern="([^"]*)"/g)].map(
       (match) => match[1],
     );
