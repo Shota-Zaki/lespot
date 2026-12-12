@@ -159,3 +159,61 @@ describe.each([
     expect(init.cache).toBe('no-store');
   });
 });
+
+describe('an action with a body (/api/admin/reviews/<id>)', () => {
+  const REVIEW_ID = '11111111-2222-4333-8444-555555555555';
+  const REVIEW_URL = `${REVIEWS}/${REVIEW_ID}`;
+  const reviews: Responder = () =>
+    Response.json({
+      reviews: [
+        {
+          id: REVIEW_ID,
+          spotId: 'spot-a',
+          authorName: 'テスト',
+          body: '確認用の口コミ',
+          status: 'visible',
+          createdAt: '2026-12-01T00:00:00.000Z',
+          reports: 1,
+        },
+      ],
+    });
+
+  async function hide(routes: Record<string, Responder>) {
+    const fetchMock = stubFetch({
+      [SPOTS]: stored,
+      [REVIEWS]: reviews,
+      ...routes,
+    });
+    const panel = await openPanel('口コミの確認');
+    await userEvent.click(
+      await within(panel).findByRole('button', { name: '非公開にする' }),
+    );
+    return { fetchMock, panel };
+  }
+
+  it('sends the method, the JSON content type and the body as JSON', async () => {
+    const { fetchMock, panel } = await hide({
+      [REVIEW_URL]: () => Response.json({ ok: true }),
+    });
+    await within(panel).findByRole('button', { name: '読み込み直す' });
+
+    const init = sent(fetchMock, REVIEW_URL);
+    expect(init.method).toBe('PUT');
+    expect(init.headers).toEqual({
+      Authorization: `Bearer ${KEY}`,
+      'Content-Type': 'application/json',
+    });
+    expect(init.body).toBe(JSON.stringify({ status: 'hidden' }));
+    expect(init.cache).toBe('no-store');
+  });
+
+  it('shows the error from the API, not the missing-feature message, for a 404', async () => {
+    const { panel } = await hide({
+      [REVIEW_URL]: error(404, '見つかりません'),
+    });
+
+    const alert = await within(panel).findByRole('alert');
+    expect(alert).toHaveTextContent(/^見つかりません$/);
+    expect(alert).not.toHaveTextContent('まだこの環境で使えません');
+  });
+});
