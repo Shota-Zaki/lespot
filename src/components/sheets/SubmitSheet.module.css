@@ -31,8 +31,8 @@
 }
 
 .tab[aria-pressed='true'] {
-  border-color: #08796f;
-  background: #e5f3f1;
+  border-color: var(--accent);
+  background: var(--accent-soft);
   color: #06625a;
 }
 
@@ -46,7 +46,7 @@
   border-radius: 12px;
   background: #f8fbfa;
   font-size: 0.8rem;
-  color: #20282b;
+  color: var(--text);
 }
 
 .place p {
@@ -61,7 +61,7 @@
   margin: 10px 0 4px;
   font-size: 0.76rem;
   font-weight: 700;
-  color: #20282b;
+  color: var(--text);
 }
 
 .input {
@@ -71,7 +71,7 @@
   border: 1px solid #cfdcd9;
   border-radius: 10px;
   background: #ffffff;
-  color: #20282b;
+  color: var(--text);
   font: inherit;
   font-size: 0.86rem;
   line-height: 1.5;
@@ -85,9 +85,9 @@ textarea.input {
   width: 100%;
   min-height: 44px;
   padding: 9px 14px;
-  border: 1px solid #08796f;
+  border: 1px solid var(--accent);
   border-radius: 12px;
-  background: #08796f;
+  background: var(--accent);
   color: #ffffff;
   font-size: 0.86rem;
   font-weight: 750;
@@ -108,7 +108,7 @@ textarea.input {
   margin: 14px 0 0;
   font-size: 0.8rem;
   font-weight: 750;
-  color: #20282b;
+  color: var(--text);
 }
 
 .list {
@@ -145,7 +145,7 @@ textarea.input {
   margin: 4px 0 0;
   font-size: 0.8rem;
   line-height: 1.55;
-  color: #20282b;
+  color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -169,8 +169,8 @@ textarea.input {
 }
 
 .secondary[aria-pressed='true'] {
-  border-color: #08796f;
-  background: #e5f3f1;
+  border-color: var(--accent);
+  background: var(--accent-soft);
   color: #06625a;
 }
 
@@ -182,7 +182,7 @@ textarea.input {
   margin: 12px 0 0;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #e5f3f1;
+  background: var(--accent-soft);
   color: #06514b;
   font-size: 0.8rem;
   line-height: 1.6;

@@ -24,7 +24,7 @@
 .google {
   border: 1px solid #c9d3d6;
   background: #ffffff;
-  color: #20282b;
+  color: var(--text);
 }
 
 /* LINEのブランドカラー（文字との明度比を確保するため濃いめの緑） */

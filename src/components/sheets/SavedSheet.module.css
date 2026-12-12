@@ -29,7 +29,7 @@
   border: 1px solid #d5e0de;
   border-radius: 12px;
   background: #ffffff;
-  color: #20282b;
+  color: var(--text);
   text-align: left;
 }
 

@@ -88,7 +88,7 @@
   min-height: 158px;
   padding: 34px 26px 18px;
   background: linear-gradient(155deg, #f3faf8 0%, #e7f3f0 100%);
-  color: #20282b;
+  color: var(--text);
 }
 
 .placeholderIcon {
@@ -98,7 +98,7 @@
   height: 44px;
   border-radius: 12px;
   background: #ffffff;
-  color: #08796f;
+  color: var(--accent);
   box-shadow: 0 2px 8px rgba(8, 121, 111, 0.12);
   margin-bottom: 8px;
 }
@@ -132,7 +132,7 @@
   border-radius: 50%;
   border: 1px solid rgba(8, 121, 111, 0.22);
   background: rgba(255, 255, 255, 0.92);
-  color: #20282b;
+  color: var(--text);
   font-size: 1.1rem;
   font-weight: 700;
   line-height: 1;
@@ -141,7 +141,7 @@
 
 .navArrow:hover:not(:disabled) {
   background: #ffffff;
-  color: #08796f;
+  color: var(--accent);
 }
 
 .navArrow:disabled {
@@ -179,5 +179,5 @@
 
 .dotActive {
   width: 18px;
-  background: #08796f;
+  background: var(--accent);
 }

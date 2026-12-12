@@ -37,7 +37,7 @@
   height: 27px;
   width: 27px;
   border-radius: 8px;
-  background: #08796f;
+  background: var(--accent);
   color: white;
   font-size: 0.87rem;
   font-weight: 800;
@@ -88,7 +88,7 @@
 }
 
 .query input::placeholder {
-  color: #667278;
+  color: var(--muted);
 }
 
 .query input:focus-visible {
@@ -96,7 +96,7 @@
 }
 
 .searchBar:focus-within {
-  outline: 2px solid #08796f;
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
   border-radius: 13px;
 }
@@ -121,8 +121,8 @@
 }
 
 .searchActionActive {
-  color: #08796f;
-  background: #e5f3f1;
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .conditionBadge::after {
@@ -137,7 +137,7 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: #08796f;
+  background: var(--accent);
   color: #ffffff;
   font-size: 0.64rem;
   font-weight: 800;
@@ -181,7 +181,7 @@
   border-radius: 999px;
   border: 1px solid #d5e0de;
   background: #ffffff;
-  color: #20282b;
+  color: var(--text);
   font-size: 0.77rem;
   font-weight: 700;
   line-height: 1.2;
@@ -200,8 +200,8 @@
 }
 
 .quickChip[aria-pressed='true'] {
-  background: #08796f;
-  border-color: #08796f;
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
   box-shadow: 0 2px 9px #08796f38;
 }
@@ -309,14 +309,14 @@
   padding: 10px 18px 8px;
   font-size: 0.84rem;
   font-weight: 700;
-  color: #20282b;
+  color: var(--text);
 }
 
 .mobileHistoryClear {
   border: 0;
   background: transparent;
   padding: 4px 6px;
-  color: #08796f;
+  color: var(--accent);
   font-size: 0.76rem;
   font-weight: 700;
 }
@@ -392,7 +392,7 @@
 
 .mobileRowText small {
   font-size: 0.75rem;
-  color: #667278;
+  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -460,8 +460,8 @@
   align-items: center;
   padding: 4px 10px;
   border-radius: var(--radius);
-  background: #e5f3f1;
-  color: #08796f;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.71rem;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -486,7 +486,7 @@
   flex: none;
   font-size: 0.76rem;
   font-weight: 650;
-  color: #08796f;
+  color: var(--accent);
   background: #eef7f5;
   border-color: #a8d4cb;
 }
@@ -522,8 +522,8 @@
 
 .chips button[aria-pressed='true'] {
   background: var(--accent-soft);
-  border-color: #08796f;
-  color: #08796f;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .filters {
@@ -576,8 +576,8 @@
   min-height: 38px;
   padding: 7px 12px;
   border-radius: 10px;
-  border: 1px solid #08796f;
-  background: #08796f;
+  border: 1px solid var(--accent);
+  background: var(--accent);
   color: #ffffff;
   font-size: 0.78rem;
   font-weight: 700;

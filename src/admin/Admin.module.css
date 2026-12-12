@@ -2,7 +2,7 @@
   min-height: 100dvh;
   padding-bottom: 40px;
   background: #f5f7f7;
-  color: #20282b;
+  color: var(--text);
 }
 .topbar {
   display: flex;
@@ -10,7 +10,7 @@
   gap: 20px;
   padding: 14px clamp(16px, 3vw, 36px);
   background: #fff;
-  border-bottom: 1px solid #e2e7e8;
+  border-bottom: 1px solid var(--border);
 }
 .topbar a {
   font-size: 0.86rem;
@@ -21,7 +21,7 @@
   margin: min(8vh, 52px) auto 28px;
   padding: 28px;
   background: #fff;
-  border: 1px solid #e2e7e8;
+  border: 1px solid var(--border);
   border-radius: 10px;
 }
 .login h1,
@@ -43,7 +43,7 @@
 }
 .login button,
 .save {
-  background: #08796f;
+  background: var(--accent);
   color: #fff;
   font-weight: 700;
   border: 0;
@@ -82,7 +82,7 @@
   min-width: 0;
   padding: 22px;
   background: #fff;
-  border: 1px solid #e2e7e8;
+  border: 1px solid var(--border);
   border-radius: 10px;
 }
 .sectionTitle h2,
@@ -92,7 +92,7 @@
 }
 .spotRow {
   padding: 14px 0;
-  border-top: 1px solid #e2e7e8;
+  border-top: 1px solid var(--border);
 }
 .spotRow > div:first-child {
   display: flex;
@@ -105,7 +105,7 @@
   overflow-wrap: anywhere;
 }
 .spotRowMeta {
-  color: #08796f !important;
+  color: var(--accent) !important;
   font-weight: 700;
 }
 .spotRow > div:last-child {
@@ -149,7 +149,7 @@
   padding: 0 6px;
   font-size: 0.78rem;
   font-weight: 750;
-  color: #08796f;
+  color: var(--accent);
 }
 .checkboxGrid {
   display: flex;
@@ -163,13 +163,13 @@
   gap: 6px;
   font-size: 0.8rem !important;
   font-weight: 650;
-  color: #20282b;
+  color: var(--text);
   cursor: pointer;
 }
 .checkboxLabel input[type='checkbox'] {
   width: 16px;
   height: 16px;
-  accent-color: #08796f;
+  accent-color: var(--accent);
 }
 .choiceGrid {
   display: grid;
@@ -231,9 +231,9 @@
   min-height: 36px;
   padding: 6px 12px;
   border-radius: 8px;
-  border: 1px dashed #08796f;
+  border: 1px dashed var(--accent);
   background: #eef8f6;
-  color: #08796f;
+  color: var(--accent);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -246,7 +246,7 @@
   margin: 24px clamp(16px, 3vw, 36px) 0;
   padding: 20px 22px;
   background: #ffffff;
-  border: 1px solid #e2e7e8;
+  border: 1px solid var(--border);
   border-radius: 10px;
 }
 .telemetryGrid {
