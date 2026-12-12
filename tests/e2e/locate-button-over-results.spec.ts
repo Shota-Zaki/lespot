@@ -310,10 +310,9 @@ test.describe('on phone widths', () => {
       await expectBubbleKept(page);
       await expectAccessible(page);
 
-      // 背の低い画面の full では、シートの上端（つまみ・×）が検索欄・右上の列の下に入るので、
-      // Escape で閉じる（以前から。この変更の対象外）
-      await page.locator('#results-title').focus();
-      await page.keyboard.press('Escape');
+      // 背の低い画面の full でも、シートの上端（つまみ・×）は検索欄・右上の列の下に入らないので、
+      // × で閉じられる（2026-12-12、full-sheet-top.spec.ts）
+      await page.getByRole('button', { name: '結果一覧を閉じる' }).click();
       await expect(results(page)).toHaveCount(0);
       await expectAtBase(page, base);
     });

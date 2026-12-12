@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { areas, categories, defaultFilters } from '../lib/config';
 import {
   searchSpots,
@@ -591,6 +592,14 @@ export default function App() {
   const noticeId = notice?.id ?? null;
   const appliedLocateLift = liftable ? locateLift : null;
   const searchHereShown = pendingViewport !== null;
+  /**
+   * 一覧のシートを full で描いている間、シートに覆われる一覧ボタンと「このエリアを検索」に付けるクラス。
+   * CSS は 799px 以下だけ（PC では効かない）。アカウントと「使い方・情報」はシートより上にあるので付けない。
+   */
+  const fullSheetCovers =
+    renderedPanel === 'results' && sheetExtent === 'full'
+      ? styles.coveredByFullSheet
+      : '';
   const resumeShown = Boolean(draftWaiting && mapCenter && !preview);
   useLayoutEffect(() => {
     const sheet = renderedPanel ? panelRef.current : null;
@@ -822,13 +831,24 @@ export default function App() {
    */
   function dismissPanel(): void {
     const closing = shownPanel.current;
-    closePanel();
+    // 一覧の full の間は戻り先の一覧ボタンを隠している。閉じた描画を先に反映し、
+    // 隠すのが解けてからフォーカスを戻す（隠れたままだと focus() が効かず body に落ちる）
+    flushSync(closePanel);
     const opener = panelOpener.current;
     panelOpener.current = null;
-    (
+    const target =
       (opener && findOpener(opener)) ??
-      (closing ? panelFallback(closing) : null)
-    )?.focus({ preventScroll: true });
+      (closing ? panelFallback(closing) : null);
+    // 読み込みの失敗中は閉じても一覧が自動で残り、full のままなら一覧ボタンも隠れたまま。
+    // 戻り先が見えないときは、残っているパネルの見出しへ移す（body に落とさない）
+    // 隠すのは visibility: hidden なので、visibilityProperty を付けて確かめる
+    if (target?.checkVisibility?.({ visibilityProperty: true }) === false) {
+      panelRef.current
+        ?.querySelector<HTMLElement>('h2[tabindex="-1"]')
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    target?.focus({ preventScroll: true });
   }
   /**
    * 開いた元がまだあればそれを、ピンが作り直されていれば（現在地の更新などで全ピンを作り直す）
@@ -1037,7 +1057,7 @@ export default function App() {
       {pendingViewport && (
         <button
           ref={searchHereRef}
-          className={styles.searchHere}
+          className={`${styles.searchHere} ${fullSheetCovers}`}
           type="button"
           onClick={searchHere}
         >
@@ -1100,7 +1120,7 @@ export default function App() {
         </button>
         <button
           ref={listButtonRef}
-          className={`${styles.railIconButton} ${activePanel === 'results' ? styles.railIconActive : ''}`}
+          className={`${styles.railIconButton} ${activePanel === 'results' ? styles.railIconActive : ''} ${fullSheetCovers}`}
           type="button"
           // 見えている件数を名前にも含める（表示と読み上げを一致させる）
           aria-label={
