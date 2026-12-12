@@ -51,3 +51,7 @@
 - レビュー役：MUST なし、マージ可。
 - SHOULD：見出しを h2 にすると、下の余白がブラウザ既定の 0.83em（約13.3px）になり、h3 の 1em より約2.7px 狭くなる。`.title` に `margin-bottom: 1em` を足して、以前の h3 と同じ見た目に固定した。
 - NIT：この記録の題を、扱った4件に合わせた。
+
+## 本番への反映（2026-12-12）
+
+- PR #58 をマージ（CI 緑。E2E を含む）。`npm run build && npx wrangler deploy`、Version ID `f7459c39-3eca-464f-8db4-56e3b0df89d8`。`npm run check:live`：OK 18・WARN 0・FAIL 0。
