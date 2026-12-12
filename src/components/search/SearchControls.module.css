@@ -398,11 +398,6 @@
   white-space: nowrap;
 }
 
-.mobileHistoryEmpty {
-  display: flex;
-  flex-direction: column;
-}
-
 .mobileLoginPrompt {
   display: flex;
   align-items: center;
@@ -419,13 +414,6 @@
 .mobileLoginPrompt:active,
 .mobileLoginPrompt:hover {
   background: #f6faf9;
-}
-
-.mobileEmptyNote {
-  margin: 14px 18px 0;
-  font-size: 0.76rem;
-  line-height: 1.55;
-  color: #6c797f;
 }
 
 /* 第2階層：ホットペッパー風「こだわり条件」ドロワー */
@@ -538,30 +526,6 @@
   color: #08796f;
 }
 
-.seatingRow {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.seatingRow button {
-  min-height: 34px;
-  padding: 5px 6px;
-  border-radius: 9px;
-  border: 1px solid #d7e0de;
-  background: #f8faf9;
-  color: #394548;
-  font-size: 0.75rem;
-  font-weight: 650;
-  text-align: center;
-}
-
-.seatingRow button[aria-pressed='true'] {
-  background: var(--accent-soft);
-  border-color: #08796f;
-  color: #08796f;
-}
-
 .filters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -638,51 +602,8 @@
     width: 100%;
   }
 
-  .seatingRow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .drawerFooter {
     flex-direction: column;
     align-items: stretch;
   }
-}
-
-.suggestions {
-  margin: 0;
-  padding: 5px;
-  list-style: none;
-  max-height: 230px;
-  overflow-y: auto;
-  border-top: 1px solid #e9eded;
-  background: white;
-}
-
-.suggestions [role='option'] {
-  min-height: 53px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  border-radius: 7px;
-  padding: 8px 13px;
-  cursor: pointer;
-}
-
-.suggestions [role='option']:hover,
-.suggestions [role='option']:focus-visible {
-  background: #eaf4f2;
-}
-
-.suggestions strong {
-  font-size: 0.83rem;
-  font-weight: 650;
-}
-
-.suggestions small {
-  color: #667278;
-  font-size: 0.72rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

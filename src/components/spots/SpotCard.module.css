@@ -98,28 +98,6 @@
   line-height: 1.4;
 }
 
-.seatScaleBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 750;
-  line-height: 1.4;
-}
-
-.seatScaleConfirmed {
-  background: #e5f3f1;
-  color: #08796f;
-  border: 1px solid #b5dcd6;
-}
-
-.seatScalePending {
-  background: #f1f5f4;
-  color: #516165;
-  border: 1px solid #d7e0de;
-}
-
 .miniTagList {
   display: flex;
   flex-wrap: wrap;
