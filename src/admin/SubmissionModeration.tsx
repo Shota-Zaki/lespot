@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { categories } from '../lib/config';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { focusOnMount } from '../lib/focusOnMount';
+import { adminRequest } from './adminApi';
 import styles from './Admin.module.css';
 
 // 運営者向け：利用者が投稿したスポットの確認（I-32）。
@@ -69,25 +70,13 @@ export function SubmissionModeration({ token }: { token: string }) {
   const { setReturnFocusTo, returnFocusRef } = useReturnFocus();
 
   async function call(path: string, action?: Action): Promise<unknown> {
-    const response = await fetch(`/api/admin/submissions${path}`, {
+    return adminRequest(token, `/api/admin/submissions${path}`, {
       method: action ? 'POST' : 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(action ? { 'Content-Type': 'application/json' } : {}),
-      },
-      ...(action ? { body: JSON.stringify({ action }) } : {}),
-      cache: 'no-store',
+      ...(action ? { body: { action } } : {}),
+      ...(path === ''
+        ? { notFoundMessage: '投稿の機能はまだこの環境で使えません' }
+        : {}),
     });
-    const payload: unknown = await response.json().catch(() => null);
-    if (!response.ok)
-      throw new Error(
-        response.status === 404 && path === ''
-          ? '投稿の機能はまだこの環境で使えません'
-          : payload && typeof payload === 'object' && 'error' in payload
-            ? String(payload.error)
-            : '操作に失敗しました',
-      );
-    return payload;
   }
 
   async function run(action: () => Promise<void>): Promise<void> {

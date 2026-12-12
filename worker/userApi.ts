@@ -1,6 +1,6 @@
 import { ZodError, z } from 'zod';
 import type { Env } from './d1';
-import { authorized, json, readJson, sameOrigin } from './http';
+import { authorized, json, logFailure, readJson, sameOrigin } from './http';
 import { spend } from './limiter';
 import {
   expiredSessionCookies,
@@ -111,7 +111,6 @@ async function favorites(
       `favorites:${user.id}`,
       Math.max(1, change.add.length + change.remove.length),
       MAX_FAVORITE_CHANGES_PER_HOUR,
-      MAX_REPORTS_PER_HOUR,
       HOUR_MS,
     )
   )
@@ -267,6 +266,7 @@ export async function handleUserApi(
   } catch (error) {
     if (error instanceof ZodError || error instanceof SyntaxError)
       return badInput();
+    logFailure(request, error);
     return json({ error: '処理できませんでした' }, 503);
   }
 }

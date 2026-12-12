@@ -18,7 +18,6 @@
 | @types/react                | 19.3.0  | MIT          |
 | @types/react-dom            | 19.3.0  | MIT          |
 | @vitejs/plugin-react        | 6.1.2   | MIT          |
-| csv-parse                   | 7.0.3   | MIT          |
 | eslint                      | 10.13.0 | MIT          |
 | eslint-plugin-react-hooks   | 7.1.1   | MIT          |
 | jsdom                       | 30.1.3  | MIT          |

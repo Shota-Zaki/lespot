@@ -7,3 +7,5 @@ vercel.json
 *.zip
 .playwright-cli
 .wrangler
+.claude/plans
+.claude/progress

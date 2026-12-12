@@ -16,6 +16,7 @@ import type {
   SpotAmenities,
   SpotPhoto,
 } from '../lib/validation';
+import { adminRequest } from './adminApi';
 import { ReviewModeration } from './ReviewModeration';
 import { SubmissionModeration } from './SubmissionModeration';
 import styles from './Admin.module.css';
@@ -223,23 +224,12 @@ export default function Admin() {
     method: 'GET' | 'PUT',
     body?: unknown,
   ): Promise<Stored> {
-    const response = await fetch('/api/admin/spots', {
+    const payload = await adminRequest(token, '/api/admin/spots', {
       method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      cache: 'no-store',
+      body,
     });
-    const payload: unknown = await response.json();
-    if (!response.ok) {
-      throw new Error(
-        payload && typeof payload === 'object' && 'error' in payload
-          ? String(payload.error)
-          : '操作に失敗しました',
-      );
-    }
+    // 成功の応答なのに JSON でない（HTML など）ときは、画面が空にならないよう失敗として扱う
+    if (payload === null) throw new Error('操作に失敗しました');
     return payload as Stored;
   }
 

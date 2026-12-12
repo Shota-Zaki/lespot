@@ -6,7 +6,7 @@ import {
   enabledProviders,
 } from './auth';
 import type { Env } from './d1';
-import { apiHeaders, authorized, json } from './http';
+import { apiHeaders, authorized, json, logFailure } from './http';
 import { getSessionUser, type GetUser } from './session';
 import { loadStored, replaceStored } from './spotStore';
 import { handleSubmissionApi } from './submissionApi';
@@ -30,7 +30,7 @@ export function clearPublicSpotsCache(): void {
   publicSpotsCache = null;
 }
 
-async function getSpots(env: Env): Promise<Response> {
+async function getSpots(request: Request, env: Env): Promise<Response> {
   try {
     const now = Date.now();
     if (!publicSpotsCache || publicSpotsCache.expires <= now) {
@@ -45,7 +45,8 @@ async function getSpots(env: Env): Promise<Response> {
         'X-Content-Type-Options': 'nosniff',
       },
     });
-  } catch {
+  } catch (error) {
+    logFailure(request, error);
     return json({ error: 'スポットを取得できませんでした' }, 503);
   }
 }
@@ -55,7 +56,8 @@ async function adminGet(request: Request, env: Env): Promise<Response> {
     return json({ error: '認証が必要です' }, 401);
   try {
     return json(await loadStored(env.DB));
-  } catch {
+  } catch (error) {
+    logFailure(request, error);
     return json({ error: 'DB読み込みに失敗しました' }, 503);
   }
 }
@@ -92,6 +94,7 @@ async function adminPut(request: Request, env: Env): Promise<Response> {
         { error: '入力内容が不正です。必須項目や日付を確認してください' },
         400,
       );
+    logFailure(request, error);
     return json({ error: '保存できませんでした' }, 503);
   }
 }
@@ -104,7 +107,7 @@ export async function handleRequest(
   const { pathname } = new URL(request.url);
   const method = request.method;
   if (pathname === '/api/spots') {
-    if (method === 'GET') return getSpots(env);
+    if (method === 'GET') return getSpots(request, env);
     return json({ error: '許可されていない操作です' }, 405);
   }
   if (pathname === '/api/admin/spots') {
