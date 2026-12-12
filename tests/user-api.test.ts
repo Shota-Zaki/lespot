@@ -6,11 +6,11 @@ import type { GetUser } from '../worker/session';
 import { clearLimits } from '../worker/limiter';
 import { HOUR_MS, clearReviewsCache } from '../worker/userApi';
 import {
-  MAX_FAVORITES,
   MAX_FAVORITE_CHANGES_PER_HOUR,
   MAX_REVIEW_POSTS_PER_HOUR,
   createReview,
 } from '../worker/userContent';
+import { MAX_FAVORITES } from '../src/lib/userContentRules';
 import { createMigratedD1 } from './helpers/migratedD1';
 
 const ORIGIN = 'https://lespot.example';

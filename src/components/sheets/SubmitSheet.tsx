@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AuthState } from '../../lib/authClient';
-import { categories } from '../../lib/config';
+import { categories, submissionCostLabels } from '../../lib/config';
 import { useModalSheet } from '../../hooks/useModalSheet';
 import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { focusOnMount } from '../../lib/focusOnMount';
@@ -19,6 +19,7 @@ import {
   type SubmissionCost,
 } from '../../lib/submissionRules';
 import { ApiError } from '../../lib/userApi';
+import { trimAuthorName } from '../../lib/userContentRules';
 import type { Coordinates, SpotCategory } from '../../lib/validation';
 import styles from './SubmitSheet.module.css';
 
@@ -39,12 +40,6 @@ const EMPTY_DRAFT: Draft = {
   category: 'rest',
   cost: 'unknown',
   note: '',
-};
-
-const COST_LABELS: Record<SubmissionCost, string> = {
-  unknown: '未確認',
-  free: '無料',
-  paid: '有料',
 };
 
 /**
@@ -280,7 +275,8 @@ export function SubmitSheet({
     });
   }
 
-  const userName = auth?.status === 'signedIn' ? auth.user.name.trim() : '';
+  const userName =
+    auth?.status === 'signedIn' ? trimAuthorName(auth.user.name) : '';
   const items = pending.status === 'ready' ? pending.items : [];
   const mine = items.filter((item) => item.mine);
   const others = items.filter((item) => !item.mine);
@@ -291,7 +287,7 @@ export function SubmitSheet({
         <strong className={styles.itemName}>{item.name}</strong>
         <span className={styles.itemMeta}>
           {categories[item.category]}・料金：
-          {COST_LABELS[item.cost]}・{item.authorName}
+          {submissionCostLabels[item.cost]}・{item.authorName}
         </span>
         {item.note && <p className={styles.itemNote}>{item.note}</p>}
         <span className={styles.itemMeta}>
@@ -550,11 +546,13 @@ export function SubmitSheet({
                     })
                   }
                 >
-                  {(Object.keys(COST_LABELS) as SubmissionCost[]).map((key) => (
-                    <option key={key} value={key}>
-                      {COST_LABELS[key]}
-                    </option>
-                  ))}
+                  {(Object.keys(submissionCostLabels) as SubmissionCost[]).map(
+                    (key) => (
+                      <option key={key} value={key}>
+                        {submissionCostLabels[key]}
+                      </option>
+                    ),
+                  )}
                 </select>
 
                 <label className={styles.label} htmlFor="submit-note">
@@ -572,7 +570,7 @@ export function SubmitSheet({
                 <p className={styles.small}>
                   {/* サーバーが保存する名前と同じ整え方（前後の空白を除き、40文字まで） */}
                   {userName
-                    ? `アカウントの表示名「${userName.slice(0, 40)}」で公開されます。`
+                    ? `アカウントの表示名「${userName}」で公開されます。`
                     : '「利用者」という名前で公開されます。'}
                   写真やURLは投稿できません。
                 </p>

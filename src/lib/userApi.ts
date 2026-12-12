@@ -15,8 +15,6 @@ export interface OwnReview {
   hidden: boolean;
 }
 
-export const MAX_REVIEW_LENGTH = 400;
-
 export class ApiError extends Error {
   constructor(
     readonly status: number,

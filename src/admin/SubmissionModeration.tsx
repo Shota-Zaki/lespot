@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { categories } from '../lib/config';
+import { categories, submissionCostLabels } from '../lib/config';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { focusOnMount } from '../lib/focusOnMount';
 import { adminRequest } from './adminApi';
@@ -31,11 +31,6 @@ const STATUS_LABELS: Record<Status, string> = {
   pending: '確認待ち',
   published: '公開中',
   hidden: '非公開',
-};
-
-const COST_LABELS: Record<string, string> = {
-  free: '無料',
-  paid: '有料',
 };
 
 function parseSubmissions(payload: unknown): AdminSubmission[] {
@@ -141,7 +136,9 @@ export function SubmissionModeration({ token }: { token: string }) {
               <p>
                 {(categories as Record<string, string>)[item.category] ??
                   item.category}
-                ・料金：{COST_LABELS[item.cost] ?? '未確認'}
+                ・料金：
+                {(submissionCostLabels as Record<string, string>)[item.cost] ??
+                  submissionCostLabels.unknown}
               </p>
               {item.note && <p>{item.note}</p>}
               <small className={styles.telemetryMeta}>
