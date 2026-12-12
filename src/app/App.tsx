@@ -21,6 +21,7 @@ import {
 import { mapLinks } from '../lib/mapLinks';
 import type { Coordinates, Spot } from '../lib/validation';
 import { isSpotInViewport, type MapViewport } from '../lib/mapViewport';
+import { boxesOverlap } from '../lib/boxOverlap';
 import {
   buildShareUrl,
   readSpotParam,
@@ -577,6 +578,59 @@ export default function App() {
     };
   }, [liftable, renderedPanel]);
 
+  const appliedLocateLift = liftable ? locateLift : null;
+  /**
+   * 持ち上げた現在地ボタンの箱に、地図のピン（スポット・利用者の投稿）のアイコンの箱が重なる間だけ true。
+   * ボタンがピンを覆って、ピンを押すつもりで現在地の取得が動かないよう、locateCovered と同じく隠す。
+   * 位置（locateLift）は変えない。キーボードのフォーカスがある間（:focus-visible）は隠さない。
+   * 測るのは画面上の箱だけで、座標はどこにも書かない。PC の幅では CSS（799px 以下だけ）が使わない。
+   */
+  const [locateOverPin, setLocateOverPin] = useState(false);
+  useLayoutEffect(() => {
+    // 持ち上げていない間は測らない（残った値は、WhooBottomDock に渡すときに appliedLocateLift で外す）
+    if (appliedLocateLift === null) return;
+    const button = document.querySelector<HTMLElement>('[data-locate-button]');
+    const map = document.getElementById('spot-map');
+    if (!button || !map) return;
+    // PC の幅（800px 以上）では持ち上げも隠すことも CSS が使わないので、測らない
+    const phone =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 799px)')
+        : null;
+    const measure = (): void => {
+      if (phone && !phone.matches) {
+        setLocateOverPin(false);
+        return;
+      }
+      // 隠していても visibility: hidden なので、ボタンの箱は残っている
+      const box = button.getBoundingClientRect();
+      // スポットはしずく形の svg（34×40）、投稿は見えている丸の本体（ボタン自身、30×30）
+      const icons = map.querySelectorAll(
+        '[data-spot-id] svg, [data-submission-id]',
+      );
+      const covers = Array.from(icons).some((icon) =>
+        boxesOverlap(box, icon.getBoundingClientRect()),
+      );
+      // キーボードで選んでいる間に隠すと、フォーカスが失われるので隠さない
+      const keyboardFocused =
+        document.activeElement === button && button.matches(':focus-visible');
+      setLocateOverPin(covers && !keyboardFocused);
+    };
+    measure();
+    // ピンは地図（子）の描画の後の effect で作り直されるので、次の描画の前にもう一度測る
+    const frame = requestAnimationFrame(measure);
+    button.addEventListener('focusin', measure);
+    button.addEventListener('focusout', measure);
+    phone?.addEventListener('change', measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      button.removeEventListener('focusin', measure);
+      button.removeEventListener('focusout', measure);
+      phone?.removeEventListener('change', measure);
+    };
+    // 地図の移動の終わり（mapCenter）とピンの作り直し（results・submissions）のたびに測り直す
+  }, [appliedLocateLift, mapCenter, results, submissions]);
+
   /**
    * スマホ幅で、描いているパネル（一覧・詳細・投稿の詳細・情報）の上に知らせを置く高さ
    * （画面の下端から知らせの下端までの px）。現在地ボタンを持ち上げている間は、そのボタンの上。
@@ -590,7 +644,6 @@ export default function App() {
   const [noticeLift, setNoticeLift] = useState<number | null>(null);
   const searchHereRef = useRef<HTMLButtonElement | null>(null);
   const noticeId = notice?.id ?? null;
-  const appliedLocateLift = liftable ? locateLift : null;
   const searchHereShown = pendingViewport !== null;
   /**
    * 一覧のシートを full で描いている間、シートに覆われる一覧ボタンと「このエリアを検索」に付けるクラス。
@@ -1179,8 +1232,11 @@ export default function App() {
         geoPending={geo.pending}
         geoActive={hasUserLocation}
         geoMessage={notice ? null : geo.message}
-        locateLift={liftable ? locateLift : null}
-        locateCovered={renderedPanel === 'results' && locateCovered}
+        locateLift={appliedLocateLift}
+        locateCovered={
+          (renderedPanel === 'results' && locateCovered) ||
+          (appliedLocateLift !== null && locateOverPin)
+        }
       />
 
       {activePanel === 'results' && (
