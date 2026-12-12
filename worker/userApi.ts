@@ -111,7 +111,6 @@ async function favorites(
       `favorites:${user.id}`,
       Math.max(1, change.add.length + change.remove.length),
       MAX_FAVORITE_CHANGES_PER_HOUR,
-      MAX_REPORTS_PER_HOUR,
       HOUR_MS,
     )
   )
