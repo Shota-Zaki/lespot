@@ -175,7 +175,7 @@ describe('logFailure with values that are not a plain Error', () => {
   });
 
   it('does not throw when the error cannot be read', () => {
-    spyError();
+    const spy = spyError();
     const hostile = new Error('x');
     Object.defineProperty(hostile, 'message', {
       get() {
@@ -186,7 +186,10 @@ describe('logFailure with values that are not a plain Error', () => {
     Object.defineProperty(notText, 'message', { value: 12345 });
 
     expect(() => logFailure(spotsRequest(), hostile)).not.toThrow();
+    expect(logged(spy)).toEqual([]);
     expect(() => logFailure(spotsRequest(), notText)).not.toThrow();
+    // message が文字列でなくても、文字列にして記録する
+    expect(logged(spy)).toEqual([`${PREFIX}Error: 12345`]);
   });
 });
 

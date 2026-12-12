@@ -12,24 +12,75 @@ export function json(body: unknown, status = 200): Response {
 }
 
 const LOG_MESSAGE_MAX = 200;
+const LOG_NAME_MAX = 60;
+const LOG_PATH_PLACEHOLDER = ':id';
 
 /**
- * 想定外の失敗を Workers のログに残す。出すのはメソッド・パス・エラーの名前とメッセージ（先頭だけ）。
+ * ログにそのまま出してよいパスの語（worker/ のルートと、画面が呼ぶ Better Auth のパスに出てくる固定の語）。
+ * これ以外のセグメント（口コミ・投稿の ID、Better Auth のトークンなど）は :id に置き換える。
+ */
+const LOG_PATH_WORDS: ReadonlySet<string> = new Set([
+  'api',
+  'admin',
+  'spots',
+  'favorites',
+  'account',
+  'reviews',
+  'mine',
+  'submissions',
+  'pending',
+  'report',
+  'confirm',
+  'auth-providers',
+  'auth',
+  'get-session',
+  'sign-in',
+  'sign-out',
+  'social',
+  'callback',
+  'google',
+  'line',
+]);
+
+function logPath(pathname: string): string {
+  return pathname
+    .split('/')
+    .map((segment) =>
+      segment === '' || LOG_PATH_WORDS.has(segment)
+        ? segment
+        : LOG_PATH_PLACEHOLDER,
+    )
+    .join('/');
+}
+
+/** 空白類（改行を含む）を1つの空白にしてから切る。1件の記録が複数行にならないようにする */
+function logText(value: unknown, max: number): string {
+  return String(value).replace(/\s+/g, ' ').slice(0, max);
+}
+
+/**
+ * 想定外の失敗を Workers のログに残す。出すのはメソッド・パス・エラーの名前とメッセージ（どちらも先頭だけ）。
+ * パスは固定の語（LOG_PATH_WORDS）だけをそのまま出し、ID などの可変の部分は :id に置き換える。
  * 本文・ヘッダー・Cookie・利用者ID・トークン・URL のクエリ・error そのもの（スタックや付随の値）は出さない。
  * この関数は例外を投げない（記録の失敗で応答を壊さない）。
  */
 export function logFailure(request: Request, error: unknown): void {
   try {
-    const { pathname } = new URL(request.url);
-    const name = error instanceof Error ? error.name : typeof error;
-    const message =
+    const path = logPath(new URL(request.url).pathname);
+    const name = logText(
+      error instanceof Error ? error.name : typeof error,
+      LOG_NAME_MAX,
+    );
+    const message = logText(
       error instanceof Error
         ? error.message
         : typeof error === 'string'
           ? error
-          : '';
+          : '',
+      LOG_MESSAGE_MAX,
+    );
     console.error(
-      `[api] ${request.method} ${pathname} failed: ${name}: ${message.slice(0, LOG_MESSAGE_MAX)}`,
+      `[api] ${request.method} ${path} failed: ${name}: ${message}`,
     );
   } catch {
     // 記録できなくても、呼び出し元の応答はそのまま返す

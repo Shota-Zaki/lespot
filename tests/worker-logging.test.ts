@@ -165,8 +165,7 @@ describe('unexpected failures (503)', () => {
       expect(lines).toHaveLength(1);
       const line = lines[0]!;
       expect(line).toContain(`${method} ${logPath} `);
-      expect(line).toContain('Error');
-      expect(line).toContain(DB_MESSAGE);
+      expect(line).toContain(`failed: Error: ${DB_MESSAGE}`);
       for (const secret of SECRETS) {
         expect(line).not.toContain(secret);
         expect(line.toLowerCase()).not.toContain(secret.toLowerCase());
@@ -187,6 +186,104 @@ describe('unexpected failures (503)', () => {
     expect(line).not.toContain('x'.repeat(201));
     expect(line).not.toContain(BODY_MARK);
   });
+});
+
+describe('routes with an ID in the path', () => {
+  const REVIEW = '11111111-2222-4333-8444-555555555555';
+  const SUBMISSION = '66666666-7777-4888-9999-aaaaaaaaaaaa';
+
+  it.each([
+    {
+      title: 'DELETE /api/reviews/<id>',
+      method: 'DELETE',
+      path: `/api/reviews/${REVIEW}`,
+      logPath: '/api/reviews/:id',
+      id: REVIEW,
+      options: { user: USER },
+    },
+    {
+      title: 'POST /api/reviews/<id>/report',
+      method: 'POST',
+      path: `/api/reviews/${REVIEW}/report`,
+      logPath: '/api/reviews/:id/report',
+      id: REVIEW,
+      options: { user: USER },
+    },
+    {
+      title: 'PUT /api/admin/reviews/<id>',
+      method: 'PUT',
+      path: `/api/admin/reviews/${REVIEW}`,
+      logPath: '/api/admin/reviews/:id',
+      id: REVIEW,
+      options: { admin: true, body: { status: 'hidden' } },
+    },
+    {
+      title: 'DELETE /api/admin/reviews/<id>',
+      method: 'DELETE',
+      path: `/api/admin/reviews/${REVIEW}`,
+      logPath: '/api/admin/reviews/:id',
+      id: REVIEW,
+      options: { admin: true },
+    },
+    {
+      title: 'DELETE /api/submissions/<id>',
+      method: 'DELETE',
+      path: `/api/submissions/${SUBMISSION}`,
+      logPath: '/api/submissions/:id',
+      id: SUBMISSION,
+      options: { user: USER },
+    },
+    {
+      title: 'POST /api/submissions/<id>/confirm',
+      method: 'POST',
+      path: `/api/submissions/${SUBMISSION}/confirm`,
+      logPath: '/api/submissions/:id/confirm',
+      id: SUBMISSION,
+      options: { user: USER },
+    },
+    {
+      title: 'POST /api/submissions/<id>/report',
+      method: 'POST',
+      path: `/api/submissions/${SUBMISSION}/report`,
+      logPath: '/api/submissions/:id/report',
+      id: SUBMISSION,
+      options: { user: USER },
+    },
+    {
+      title: 'POST /api/admin/submissions/<id>',
+      method: 'POST',
+      path: `/api/admin/submissions/${SUBMISSION}`,
+      logPath: '/api/admin/submissions/:id',
+      id: SUBMISSION,
+      options: { admin: true, body: { action: 'publish' } },
+    },
+  ] satisfies {
+    title: string;
+    method: string;
+    path: string;
+    logPath: string;
+    id: string;
+    options: Parameters<typeof call>[1];
+  }[])(
+    '$title logs :id instead of the ID',
+    async ({ method, path, logPath, id, options }) => {
+      env = { ...env, DB: brokenDb() };
+      const spy = spyError();
+
+      const res = await call(`${path}?next=${QUERY_MARK}`, {
+        ...options,
+        method,
+      });
+
+      expect(res.status).toBe(503);
+      const lines = logged(spy);
+      expect(lines).toEqual([
+        `[api] ${method} ${logPath} failed: Error: ${DB_MESSAGE}`,
+      ]);
+      expect(lines[0]).not.toContain(id);
+      for (const secret of SECRETS) expect(lines[0]).not.toContain(secret);
+    },
+  );
 });
 
 describe('expected responses', () => {
@@ -274,7 +371,8 @@ describe('getSessionUser', () => {
     expect(user).toBeNull();
     const lines = logged(spy);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('GET /api/favorites ');
+    expect(lines[0]).toContain('GET /api/favorites failed: ');
+    expect(lines[0]).toContain(DB_MESSAGE);
     for (const secret of SECRETS) expect(lines[0]).not.toContain(secret);
     expect(lines[0]).not.toContain('?');
   });
@@ -306,5 +404,90 @@ describe('logFailure', () => {
 
     const lines = logged(spy);
     expect(lines).toEqual(['[api] GET /api/spots failed: object: ']);
+  });
+
+  it.each([
+    // 固定の語だけのパスはそのまま
+    ['/api/reviews/mine', '/api/reviews/mine'],
+    ['/api/submissions/pending', '/api/submissions/pending'],
+    ['/api/auth-providers', '/api/auth-providers'],
+    ['/api/auth/get-session', '/api/auth/get-session'],
+    ['/api/auth/sign-in/social', '/api/auth/sign-in/social'],
+    ['/api/auth/callback/google', '/api/auth/callback/google'],
+    ['/api/auth/callback/line', '/api/auth/callback/line'],
+    ['/api/spots/', '/api/spots/'],
+    // 固定の語でないセグメントは、形に関係なく :id
+    [`/api/auth/reset-password/${BODY_MARK}`, '/api/auth/:id/:id'],
+    [`/api/reviews/${BODY_MARK}/report`, '/api/reviews/:id/report'],
+    [`/api/spots/${BODY_MARK}`, '/api/spots/:id'],
+    [`/api/${BODY_MARK}/${USER}/confirm`, '/api/:id/:id/confirm'],
+    ['/api/reviews/Report', '/api/reviews/:id'],
+    ['/api/reviews/%0A[api]%20forged', '/api/reviews/:id'],
+  ])('logs %s as %s', (path, expected) => {
+    const spy = spyError();
+
+    logFailure(new Request(`${ORIGIN}${path}?next=${QUERY_MARK}`), 'x');
+
+    expect(logged(spy)).toEqual([`[api] GET ${expected} failed: string: x`]);
+  });
+
+  it('keeps one record on one line when the message has line breaks', () => {
+    const spy = spyError();
+
+    logFailure(
+      new Request(`${ORIGIN}/api/spots`),
+      new Error('line1\n[api] GET /fake failed: Error: forged\r\n\ttail  end'),
+    );
+
+    const lines = logged(spy);
+    expect(lines).toEqual([
+      '[api] GET /api/spots failed: Error: line1 [api] GET /fake failed: Error: forged tail end',
+    ]);
+    expect(lines[0]).not.toMatch(/[\r\n\t\u2028\u2029]/);
+  });
+
+  it('replaces white space before cutting the message at 200 characters', () => {
+    const spy = spyError();
+
+    logFailure(
+      new Request(`${ORIGIN}/api/spots`),
+      `${'a\n\n'.repeat(100)}${BODY_MARK}`,
+    );
+
+    expect(logged(spy)).toEqual([
+      `[api] GET /api/spots failed: string: ${'a '.repeat(100)}`,
+    ]);
+  });
+
+  it('cuts the name of the error at 60 characters and removes its line breaks', () => {
+    const spy = spyError();
+    const long = new Error('boom');
+    long.name = 'N'.repeat(500);
+    const broken = new Error('boom');
+    broken.name = 'Bad\n[api] GET /fake failed: Name';
+
+    logFailure(new Request(`${ORIGIN}/api/spots`), long);
+    logFailure(new Request(`${ORIGIN}/api/spots`), broken);
+
+    expect(logged(spy)).toEqual([
+      `[api] GET /api/spots failed: ${'N'.repeat(60)}: boom`,
+      '[api] GET /api/spots failed: Bad [api] GET /fake failed: Name: boom',
+    ]);
+  });
+
+  it('still logs an Error whose name or message is not a string', () => {
+    const spy = spyError();
+    const notText = new Error('x');
+    Object.defineProperty(notText, 'message', { value: 12345 });
+    const noName = new Error('y');
+    Object.defineProperty(noName, 'name', { value: undefined });
+
+    logFailure(new Request(`${ORIGIN}/api/spots`), notText);
+    logFailure(new Request(`${ORIGIN}/api/spots`), noName);
+
+    expect(logged(spy)).toEqual([
+      '[api] GET /api/spots failed: Error: 12345',
+      '[api] GET /api/spots failed: undefined: y',
+    ]);
   });
 });
