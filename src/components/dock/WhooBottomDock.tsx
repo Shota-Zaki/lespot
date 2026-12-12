@@ -43,6 +43,7 @@ export function WhooBottomDock({
           aria-label="投稿"
           aria-pressed={activeTab === 'post'}
           data-dock-tab="post"
+          data-sheet-coverable=""
           onClick={() => onSelectTab('post')}
         >
           <span className={styles.iconWrap} aria-hidden="true">
@@ -75,6 +76,7 @@ export function WhooBottomDock({
           }
           aria-pressed={activeTab === 'saved'}
           data-dock-tab="saved"
+          data-sheet-coverable=""
           onClick={() => onSelectTab('saved')}
         >
           <span className={styles.iconWrap} aria-hidden="true">
@@ -129,6 +131,7 @@ export function WhooBottomDock({
           aria-label="現在地から探す"
           title="現在地に戻る"
           data-locate-button=""
+          data-sheet-coverable=""
           aria-busy={geoPending}
           disabled={geoPending}
           onClick={(e) => {

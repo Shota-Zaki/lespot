@@ -56,3 +56,9 @@ HEAD `94baf9e` を `npm run build` して流した：29 failed・45 passed。落
 - 案 C でよいかはオーナー確認待ち（別案 B に作り直す場合あり）。
 - 文字を大きくした端末（200%）での見出しの折り返し、安全域のある横向きの実機は未計測。
 - PR・本番への反映はまだ。
+
+## 本番への反映（2026-12-12）
+
+- PR #59 をマージ（CI 緑）。CI の E2E は 744 passed・732 skipped で、手元（投稿の2状態が WebGL ありで流れた）と同じ件数だったため、投稿の状態も CI で流れている。
+- `npm run build && npx wrangler deploy`、Version ID `6095dba6-a0a4-448a-89b7-932aee377675`。`npm run check:live`：OK 18・WARN 0・FAIL 0。
+- 公開URLを 664×390 で `/?spot=noritake-garden` を開いて「詳細を見る」にし、× (562,149,36,36) の中心が × 自身を返し、右端 598 が「幅 − 66」以下であることを確かめた。

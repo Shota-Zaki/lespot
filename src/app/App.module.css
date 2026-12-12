@@ -797,6 +797,13 @@
   .coveredByFullSheet {
     visibility: hidden;
   }
+
+  /* 描いているシートに完全に覆われた部品（右上の列、「このエリアを検索」、下のバー、現在地ボタン、
+     ズーム、「地図を再読み込み」、「投稿の続きを書く」）を描かず、フォーカスもさせない。印は useSheetCover が測って付け外しする
+     （箱がシートの内側に収まり、層がシートより後ろのときだけ。部分的に見えている部品には付けない） */
+  [data-sheet-covered] {
+    visibility: hidden;
+  }
 }
 
 .operatorLinks {

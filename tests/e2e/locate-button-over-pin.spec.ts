@@ -352,9 +352,12 @@ test('the lifted locate button stays while it has keyboard focus, and hides afte
   await expect(locateButton(page)).toBeVisible();
   await expect.poll(() => pinsUnderButton(page)).toEqual([]);
 
-  // 直前の「保存済みの場所」から Tab でボタンへ（地図のピンを順に通ると、地図の入れ物が動くことがある）
-  await page.getByRole('button', { name: /^保存済みの場所/ }).focus();
-  await page.keyboard.press('Tab');
+  // シートのつまみ（DOM で現在地ボタンのすぐ後）から Shift+Tab でボタンへ（地図のピンを順に通ると、
+  // 地図の入れ物が動くことがある。「保存済みの場所」はシートに覆われて隠れるので出発点にしない。2026-12-12）
+  await placeSheet(page)
+    .getByRole('button', { name: 'シートを拡大または縮小' })
+    .focus();
+  await page.keyboard.press('Shift+Tab');
   expect(
     await locateButton(page).evaluate(
       (el) => document.activeElement === el && el.matches(':focus-visible'),

@@ -30,6 +30,7 @@ import {
 } from '../lib/spotLink';
 import { useSpots } from '../hooks/useSpots';
 import { useGeolocation, type LocatedPoint } from '../hooks/useGeolocation';
+import { useSheetCover } from '../hooks/useSheetCover';
 import { SearchControls } from '../components/search/SearchControls';
 import { KeyBadges } from '../components/spots/KeyBadges';
 import { SpotList } from '../components/spots/SpotList';
@@ -744,6 +745,23 @@ export default function App() {
       ? styles.coveredByFullSheet
       : '';
   const resumeShown = Boolean(draftWaiting && mapCenter && !preview);
+  // スマホ幅で、描いているパネルに完全に覆われた部品（data-sheet-coverable）を描かず・フォーカスさせない。
+  // パネルの種類・大きさ、「このエリアを検索」「投稿の続きを書く」の出し入れ、現在地ボタンの持ち上げの高さ
+  // が変わったら測り直す。高さは px で渡す：シートの大きさが変わると、フックの ResizeObserver が先に測り、
+  // その後で現在地ボタンが新しい高さへ動くので、高さの変化でもう一度測らないと古い位置の判定が残る
+  useSheetCover(
+    panelRef,
+    renderedPanel === null
+      ? null
+      : [
+          renderedPanel,
+          expanded,
+          sheetExtent,
+          searchHereShown,
+          resumeShown,
+          appliedLocateLift,
+        ].join('|'),
+  );
   useLayoutEffect(() => {
     const sheet = renderedPanel ? panelRef.current : null;
     if (noticeId === null || !sheet || typeof ResizeObserver === 'undefined')
@@ -1207,6 +1225,7 @@ export default function App() {
           className={styles.submitHere}
           type="button"
           data-submit-resume=""
+          data-sheet-coverable=""
           onClick={() => handleDockTab('post')}
         >
           投稿の続きを書く
@@ -1218,6 +1237,7 @@ export default function App() {
           ref={searchHereRef}
           className={`${styles.searchHere} ${fullSheetCovers}`}
           type="button"
+          data-sheet-coverable=""
           onClick={searchHere}
         >
           このエリアを検索
@@ -1247,6 +1267,7 @@ export default function App() {
           ref={accountButtonRef}
           className={styles.accountButton}
           type="button"
+          data-sheet-coverable=""
           aria-label="アカウント"
           title="アカウント"
           onClick={openAccount}
@@ -1270,6 +1291,7 @@ export default function App() {
           ref={infoButtonRef}
           className={styles.utilityButton}
           type="button"
+          data-sheet-coverable=""
           aria-label="使い方・情報"
           title="使い方・情報"
           aria-pressed={activePanel === 'info'}
@@ -1281,6 +1303,7 @@ export default function App() {
           ref={listButtonRef}
           className={`${styles.railIconButton} ${activePanel === 'results' ? styles.railIconActive : ''} ${fullSheetCovers}`}
           type="button"
+          data-sheet-coverable=""
           // 見えている件数を名前にも含める（表示と読み上げを一致させる）
           aria-label={
             data.status === 'ready'
