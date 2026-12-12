@@ -1,6 +1,6 @@
 # コードレビューの小さな修正6件（A1〜A6）
 
-日付：2026-12-12　担当：ざき（Claude）　ブランチ：suzaki　PR：未作成
+日付：2026-12-12　担当：ざき（Claude）　ブランチ：suzaki　PR：#66（2026-12-12 マージ）
 
 ## やったこと
 
@@ -62,3 +62,10 @@
   - `npm run check` の format:check は、commit しない `.claude/plans`・`.claude/progress` を見て止まっていた。`.prettierignore` にこの2つだけを足した（`.claude/` には追跡しているファイルがあり、その整形チェックは続けるため）。手元だけの `.claude/launch.json` は整形して通るようにした。CI には影響しない。
   - `logFailure` は、`message` の読み取り自体が例外になる Error では何も記録しない（例外を投げないことを優先）。
   - `npm uninstall` が lock の `dev` / `devOptional` の印を書き換える（lock を作った npm と手元の npm の違いと思われる）。次に依存を変えるときに同じ差分が出る。
+
+## 本番反映（2026-12-12）
+
+- PR #66 は CI 3件（`npm run check`・削除と巻き戻しの確認・E2E）が成功してからマージした。
+- `main`（a5a8624）だけを別の作業フォルダに取り出し、`npm ci` → `npm run build` → `npx wrangler deploy` で反映した（手元の `suzaki` には次の作業の commit が積まれていたため）。D1 のマイグレーションは無い。Version ID：35f48323-83d0-4571-aa97-4086a6a08204。
+- 反映後の確認：`npm run check:live` は OK 18件・WARN 0件・FAIL 0件。`/api/spots` は 200（158件）、ログインなしの `/api/favorites` と `/api/admin/spots` は 401。
+- NOT_RUN：お気に入りの回数制限が1時間で戻ることの本番での確認（ログインして600回の操作が要るため。テストで確認済み）、失敗の記録が Cloudflare のログに出ることの確認（実際の失敗が起きていないため）。
