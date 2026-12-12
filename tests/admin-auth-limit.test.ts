@@ -9,6 +9,10 @@ import {
   SHORT_ADMIN_TOKEN_WARNING,
   resetAdminTokenWarning,
 } from '../worker/adminAuth';
+import {
+  adminAuthFailureKeyCount,
+  clearAdminAuthFailures,
+} from '../worker/adminAuthFailures';
 import type { Env } from '../worker/d1';
 import { HOUR_MS } from '../worker/http';
 import { clearPublicSpotsCache, handleRequest } from '../worker/index';
@@ -62,6 +66,7 @@ const right = `Bearer ${TOKEN}`;
 beforeEach(() => {
   clearPublicSpotsCache();
   clearLimits();
+  clearAdminAuthFailures();
   resetAdminTokenWarning();
   env = makeEnv();
   // テストの管理キーは短いので警告が出る。出力を汚さないよう黙らせる（中身は 6 のテストで確かめる）
@@ -147,6 +152,39 @@ describe('E2 窓と数え方', () => {
       expect((await send('/api/admin/spots', wrong(i), IP, unset)).status).toBe(
         401,
       );
+    expect(adminAuthFailureKeyCount()).toBe(0);
+  });
+
+  it('5e. 同じ IP から違う Bearer を並列に50件送っても、比較まで進む（401）のは10件で、残りは 429', async () => {
+    const statuses = await Promise.all(
+      Array.from({ length: 50 }, (_, i) =>
+        send('/api/admin/spots', wrong(i)).then((res) => res.status),
+      ),
+    );
+    expect(statuses.filter((s) => s === 401)).toHaveLength(
+      ADMIN_AUTH_FAILURE_LIMIT,
+    );
+    expect(statuses.filter((s) => s === 429)).toHaveLength(
+      50 - ADMIN_AUTH_FAILURE_LIMIT,
+    );
+    expect((await send('/api/admin/spots', right)).status).toBe(429);
+  });
+
+  it('5f. 正しいキーを並列に混ぜても、締め出し前なら 200 で、成功した分は数えない', async () => {
+    const half = ADMIN_AUTH_FAILURE_LIMIT / 2;
+    const results = await Promise.all(
+      Array.from({ length: ADMIN_AUTH_FAILURE_LIMIT }, (_, i) =>
+        send('/api/admin/spots', i % 2 === 0 ? wrong(i) : right).then(
+          (res) => [i % 2 === 0, res.status] as const,
+        ),
+      ),
+    );
+    for (const [isWrong, status] of results)
+      expect(status).toBe(isWrong ? 401 : 200);
+    // 数は失敗の5回だけ。あと5回失敗できて、その後は 429
+    for (let i = 0; i < half; i++)
+      expect((await send('/api/admin/spots', wrong(100 + i))).status).toBe(401);
+    expect((await send('/api/admin/spots', right)).status).toBe(429);
   });
 
   it('5d. worker/ で authorized( を呼ぶのは adminAuth.ts だけ（定義は http.ts）', () => {
@@ -199,7 +237,7 @@ describe('E2 短い管理キーの警告', () => {
       (await send('/api/admin/spots', `Bearer ${short}`, IP, shortEnv)).status,
     ).toBe(200);
     expect(
-      (await send('/api/admin/reviews', undefined, IP, shortEnv)).status,
+      (await send('/api/admin/reviews', wrong(1), IP, shortEnv)).status,
     ).toBe(401);
     expect(warn).toHaveBeenCalledTimes(1);
     const message = String(warn.mock.calls[0]![0]);
@@ -224,5 +262,14 @@ describe('E2 短い管理キーの警告', () => {
   it('6c. 管理 API 以外では警告しない', async () => {
     await send('/api/spots');
     expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('6d. Bearer の無い要求（check:live など）では警告の確認をしない', async () => {
+    const shortEnv = makeEnv(short);
+    for (const path of ADMIN_PATHS)
+      expect((await send(path, undefined, IP, shortEnv)).status).toBe(401);
+    expect(console.warn).not.toHaveBeenCalled();
+    await send('/api/admin/spots', wrong(1), IP, shortEnv);
+    expect(console.warn).toHaveBeenCalledTimes(1);
   });
 });

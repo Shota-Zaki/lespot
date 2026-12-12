@@ -7,16 +7,24 @@
 ## やったこと
 
 - **管理キーの失敗の制限**：`worker/adminAuth.ts`（新規）の `adminAccess()` が、管理 API の認証を「通す（null）／401／429」で返す。
-  - `Authorization: Bearer <値>` で値が違う要求だけを、送信元 IP ごとに数える。キーは E1 の `rateLimitKey()`（IPv6 は /64 に丸めて SHA-256）に固定の先頭を足したもの。数えるのはインスタンスのメモリ（`worker/limiter.ts` の `spend`、1時間の窓）。
-  - 1時間に10回（仮。`ADMIN_AUTH_FAILURE_LIMIT`）失敗した IP からの Bearer の要求は、その窓が終わるまで、比較せずに 429 `{ error: "認証の失敗が多すぎます。しばらく待ってからもう一度お試しください" }`（`Cache-Control: no-store`）。正しい値でも 429。成功しても数は戻さない。
+  - `Authorization: Bearer <値>` で値が違う要求だけを、送信元 IP ごとに数える。キーは E1 の `rateLimitKey()`（IPv6 は /64 に丸めて SHA-256）に固定の先頭を足したもの。数えるのはインスタンスのメモリ（1時間の窓。レビュー後は `worker/adminAuthFailures.ts`、下の「直した点」）。
+  - 1時間に10回（仮。`ADMIN_AUTH_FAILURE_LIMIT`）失敗した IP からの Bearer の要求は、その窓が終わるまで、比較せずに 429 `{ error: "認証の失敗が多すぎます。しばらく待ってからもう一度お試しください" }`（`Cache-Control: no-store`）。正しい値でも 429。成功しても、ほかの失敗の数は戻さない。
   - Authorization が無い・`Bearer ` で始まらない要求は数えず、止めもしない（いつも 401）。`npm run check:live` を何回実行しても 429 にならない。
   - 管理キーが未登録なら数えない（試される値が無いため）。
   - 比較そのもの（`worker/http.ts` の `authorized()`、SHA-256 の2つを全バイト XOR）は変えていない（`git diff HEAD -- worker/http.ts` が空）。呼び出しは `adminAuth.ts` の1か所だけにした（`worker/index.ts` の `adminGet`・`adminPut`、`worker/submissionApi.ts` の `adminSubmissions`、`worker/userApi.ts` の `adminReviews` は `adminAccess()` を呼ぶ）。
   - 計画では新しい確認を `worker/http.ts` に置く予定だったが、`http.ts` → `rateLimit.ts` → `http.ts` の循環 import になるので、新しいファイルに分けた。
-- `worker/limiter.ts`：記録せずに「いまの窓で上限まで使ったか」を見る `exhausted()` を足した。
-- **短い管理キーの警告**：`LESPOT_ADMIN_TOKEN` が32文字未満なら、管理 API が呼ばれたときに `console.warn` で固定の文「[admin] LESPOT_ADMIN_TOKEN が32文字未満です。32文字以上のランダムな値に作り直してください（docs/CLOUDFLARE.md）」を、インスタンスごとに1回だけ出す。値・長さ・先頭は出さない。拒否はしない。
-- テスト：`tests/admin-auth-limit.test.ts`（新規、18件）。
+- `worker/limiter.ts`：最初は `exhausted()` を足したが、レビュー後に消した（下の「直した点」）。
+- **短い管理キーの警告**：`LESPOT_ADMIN_TOKEN` が32文字未満なら、管理 API に Bearer の要求が来たときに `console.warn` で固定の文「[admin] LESPOT_ADMIN_TOKEN が32文字未満です。32文字以上のランダムな値に作り直してください（docs/CLOUDFLARE.md）」を、インスタンスごとに1回だけ出す。値・長さ・先頭は出さない。拒否はしない。
+- テスト：`tests/admin-auth-limit.test.ts`（新規、レビュー後 21件）、`tests/admin-auth-failures.test.ts`（新規、7件）。
 - 文書：`docs/CLOUDFLARE.md`（手順4に「32文字以上のランダムな値（`openssl rand -base64 32` など）」と作り直しの手順、新しい節「管理キーの失敗の制限」）、`docs/OPERATIONS.md`（429 の見分け方、警告が出たときの対応、ログ出力の決まり）、`docs/API.md`（管理 API の説明に1文）。
+
+### レビューを受けて直した点（2026-12-12）
+
+- **MUST M1（並列の要求で上限を超えて比較できた）**：「上限か見る（同期）→ 比較（非同期）→ 失敗なら数える」の順だったため、同じインスタンスに並列で届いた要求は全部が比較まで進んだ（200件並列で 429 が0件）。→ 比較の前に同期で1回分を先に数え（上限なら比較せず 429）、比較が成功したら自分の1回分だけを戻す。管理キーが未設定なら数える前に 401。テスト 5e（並列50件で 401 は10件、残り 429）・5f（正しいキーを並列に混ぜても 200 で、成功の分は数えない）。
+- **SHOULD S1（利用者の回数制限と Map を共有していた）**：多くの送信元から1回ずつ送ると、`limiter.ts` の5000キーの全消去が走り、締め出しも利用者の1時間の上限も消えた。→ 管理の失敗は `worker/adminAuthFailures.ts`（新規）の別の Map で数える。あふれたら、期限切れを消し、それでも多ければ期限の早い順に消す（全消去しない）。`limiter.ts` の数え方は E1 のまま（上の `exhausted()` は消した）。`clearLimits()`（テストだけが使う）は管理の失敗の数も消すようにした（既存テストを変えずに通すため）。
+- **SHOULD S2**：`tests/admin-auth-failures.test.ts`（新規、7件）。上限の境目・上限では数えない・期限ちょうどで数え直す・期間が変わった後の戻しは効かない・あふれたときは期限の早い順・期限切れを先に消す・管理の失敗のキーが大量でも利用者の上限は残る。
+- **NIT N1**：`docs/OPERATIONS.md` に「1時間は最初の失敗から」「deploy・secret put で新しい版になると数が戻る」「共有 IP では他人の失敗で締め出されうる」を足した。
+- **NIT N2**：短いキーの警告は、Bearer を付けた要求のときだけ確かめる（テスト 6d）。テスト 6 の2回目も Bearer にした。
 
 ## 完了条件（計画 E2）
 
@@ -37,6 +45,7 @@
 - `npm ci`：終了コード 0。
 - `npm run check`：終了コード 0（56ファイル 2744件 成功、build 成功）。テストのログに管理キーの値は出ていない（`test-admin-token`・`MARKER-TOKEN` を grep して0件）。
 - `npx wrangler deploy --dry-run --outdir <一時フォルダ>`：成功（D1、Rate Limit 2つ、ASSETS）。
+- レビュー後：関係する単体テスト（上と同じ＋`tests/admin-auth-failures.test.ts`・`tests/user-content-rules*.test.ts`）15ファイル 567件 成功。最初は既存の `tests/worker-http-extra.test.ts` が、テストの間で管理の失敗の数が残って26件失敗 → `clearLimits()` で管理の失敗の数も消すようにして、既存テストを変えずに成功。`npm run check` 終了コード 0（57ファイル 2754件、build 成功。ログに管理キーの値は0件）。`npx wrangler deploy --dry-run` 成功。
 - `npx playwright test`：NOT_RUN（画面の変更なし。E2E は `vite preview` で Worker を通らない。CI で実行）。
 - 本番の確認（`npm run check:live` を2回）：NOT_RUN（デプロイ前）。
 
@@ -44,5 +53,5 @@
 
 - デプロイ後に `npm run check:live` を2回続けて実行し、2回とも「認証」が OK（401）であることを確かめる（完了条件8）。
 - **オーナーの作業**：今の管理キーが32文字以上のランダムな値かを手元で確かめる。短ければ `docs/CLOUDFLARE.md` の手順4で作り直す（値はチャット・Git に書かない）。デプロイ後に Workers Logs に警告が出るかでも分かる。
-- `worker/limiter.ts` はキーが5000個を超えると、期限切れを消しても足りなければ全部を消す。多くの IP から同時に試されると、失敗の数も消えて数え直しになる（インスタンスのメモリで数える以上の限界。E1 のバインディングが前の層として残る）。
+- 管理の失敗の数は5000の送信元まで覚え、あふれると期限の早い順に消す。5000を超える送信元から試されると、古い締め出しから消えて数え直しになる（インスタンスのメモリで数える以上の限界。E1 のバインディングが前の層として残る）。
 - 止めるのは Bearer の要求だけ（ヘッダー無しは止めても 401 と変わらないため）。計画の「その IP からの `/api/admin/*` は 429」より狭いが、総当たりの要求はすべて Bearer なので効果は同じ。

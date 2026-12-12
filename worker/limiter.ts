@@ -2,6 +2,8 @@
 // Worker は複数のインスタンスで動くことがあるため、厳密な上限ではない。
 // 同じ人が短い時間に書き込みを繰り返して、D1 の無料枠を使い切るのを防ぐためのもの。
 
+import { clearAdminAuthFailures } from './adminAuthFailures';
+
 const MAX_KEYS = 5000;
 const windows = new Map<string, { used: number; resetAt: number }>();
 
@@ -41,16 +43,6 @@ export function spendInWindow(
   return entry.resetAt;
 }
 
-/** key がいまの期間で limit まで使い切っているか。記録はしない（期間が過ぎていれば false） */
-export function exhausted(
-  key: string,
-  limit: number,
-  now = Date.now(),
-): boolean {
-  const entry = windows.get(key);
-  return Boolean(entry && entry.resetAt > now && entry.used >= limit);
-}
-
 /**
  * spendInWindow で使った分を戻す（上限などで断り、実際には書き込まなかったとき）。
  * resetAt は spendInWindow が返した値。期間が変わっていたら戻さない
@@ -62,6 +54,8 @@ export function refund(key: string, amount: number, resetAt: number): void {
     entry.used = Math.max(0, entry.used - amount);
 }
 
+/** テスト用：メモリの回数をすべて消す（管理キーの失敗の数 worker/adminAuthFailures.ts も） */
 export function clearLimits(): void {
   windows.clear();
+  clearAdminAuthFailures();
 }
