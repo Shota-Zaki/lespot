@@ -1,16 +1,15 @@
 import { z } from 'zod';
+import { adminAccess } from './adminAuth';
 import type { Env } from './d1';
 import {
   HOUR_MS,
   MAX_USER_BODY,
   PUBLIC_CACHE_MS,
   UUID_PATTERN,
-  authorized,
   badInput,
   badOrigin,
   failureResponse,
   json,
-  keyRequired,
   loginRequired,
   notAllowed,
   notFound,
@@ -194,7 +193,8 @@ async function adminReviews(
   env: Env,
   rest: string,
 ): Promise<Response> {
-  if (!(await authorized(request, env))) return keyRequired();
+  const denied = await adminAccess(request, env);
+  if (denied) return denied;
   const method = request.method;
   if (rest === '') {
     if (method !== 'GET') return notAllowed();

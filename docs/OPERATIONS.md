@@ -191,10 +191,12 @@ npx wrangler rollback             # 承認が要る
 | GPS・トークンのログ漏れの疑い        | Workers Logs（ダッシュボード）で該当の記録を探す                                                                                                                                             | 原因のコードを直す。漏れたトークンは作り直す（`wrangler secret put`）                         | オーナーが行う         |
 
 - 429 の見分け方（2026-12-12〜）：本文の `error` が「短い時間に送信が多すぎます…」なら送信元 IP ごとの60秒の制限（`worker/rateLimit.ts`。[CLOUDFLARE.md](CLOUDFLARE.md) の「回数制限と HSTS」）、それ以外の文は利用者ごとの1時間の制限（`worker/limiter.ts`）。
+- 管理 API の 429 で本文が「認証の失敗が多すぎます…」なら、その IP から違う管理キーが1時間に10回送られた（`worker/adminAuth.ts`。[CLOUDFLARE.md](CLOUDFLARE.md) の「管理キーの失敗の制限」）。自分の入力の誤りなら1時間待つ（1時間はその IP の**最初の失敗から**数える。別の回線からなら使える。`npx wrangler deploy` や `npx wrangler secret put` で新しい版になると、メモリが消えて数が戻る）。携帯回線などで多くの人が同じ IP を使うと、他人の失敗で締め出されることがある。心当たりが無ければ総当たりの疑いなので、管理キーを作り直す（CLOUDFLARE.md の「本番に出すまで」の4）。`npm run check:live` はヘッダーを付けないので、この制限では 429 にならない。
+- Workers Logs に「LESPOT_ADMIN_TOKEN が32文字未満です…」が出ていたら、管理キーを32文字以上のランダムな値に作り直す（同じ手順。拒否はしていないので、作り直すまでは今のキーで使える）。
 
 ## 監視ログの決まり
 
-- 現在地（GPS）・管理キー・Cookie・OAuth のトークンをログに残さない。Worker のコード（`worker/`）には `console.log` などのログ出力がない（2026-12-06確認）。足すときもリクエストの中身を出さない。
+- 現在地（GPS）・管理キー・Cookie・OAuth のトークンをログに残さない。Worker のコード（`worker/`）には `console.log` が無い（2026-12-06確認）。出すのは、想定外の失敗の `console.error`（`worker/http.ts` の `logFailure`。メソッド・パス・エラーの名前と文だけ）と、短い管理キーの `console.warn`（固定の文。値・長さは出さない。2026-12-12〜）だけ。足すときもリクエストの中身を出さない。
 - 画面は現在地をサーバーへ送らない。現在地はブラウザのメモリの中だけで使う。
 - `wrangler.jsonc` は `"observability": { "enabled": true }`（Workers Logs が有効。サンプリングは既定の全件）。Invocation Logs には、リクエストのメソッドと URL などが記録される（公式）。URL に GPS やトークンを入れない作りを守る。保存は7日（公式）。
 - `npm run check:live` は本文を出さない。結果を作業記録に貼ってよい。

@@ -4,16 +4,15 @@ import {
   createAuth,
   enabledProviders,
 } from './auth';
+import { adminAccess } from './adminAuth';
 import type { Env } from './d1';
 import {
   HSTS_VALUE,
   PUBLIC_CACHE_MS,
   apiHeaders,
-  authorized,
   badOrigin,
   failureResponse,
   json,
-  keyRequired,
   logFailure,
   notAllowed,
   notFound,
@@ -59,7 +58,8 @@ async function getSpots(request: Request, env: Env): Promise<Response> {
 }
 
 async function adminGet(request: Request, env: Env): Promise<Response> {
-  if (!(await authorized(request, env))) return keyRequired();
+  const denied = await adminAccess(request, env);
+  if (denied) return denied;
   try {
     return json(await loadStored(env.DB));
   } catch (error) {
@@ -69,7 +69,8 @@ async function adminGet(request: Request, env: Env): Promise<Response> {
 }
 
 async function adminPut(request: Request, env: Env): Promise<Response> {
-  if (!(await authorized(request, env))) return keyRequired();
+  const denied = await adminAccess(request, env);
+  if (denied) return denied;
   // 書き込みは Bearer トークンに加えて同一オリジンからの送信だけを受け付ける
   if (!sameOrigin(request)) return badOrigin();
   // 本文は readJson() を使わずにここで読む。readJson() は大きすぎるときに文字列 'too_large' を返すため、

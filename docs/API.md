@@ -6,7 +6,7 @@
 
 - エラーは `{ "error": "<日本語の文>" }` の JSON。API の応答には `X-Content-Type-Options: nosniff` を付け、`Cache-Control` は `no-store`（`worker/http.ts` の `apiHeaders`）。例外は `GET /api/spots`・`GET /api/reviews`・`GET /api/submissions` の公開の応答で、`public, max-age=60`。
 - 決まっていないパスの `/api/*` は 404（`見つかりません`）、決まったパスでも許していないメソッドは 405。
-- 管理 API（`/api/admin/*`）は `Authorization: Bearer <管理キー>` が要る。管理キーは Worker の秘密の値 `LESPOT_ADMIN_TOKEN`（値はここに書かない）。未登録なら、どのキーでも 401。比べるときは両方の SHA-256 を全バイト比べる。
+- 管理 API（`/api/admin/*`）は `Authorization: Bearer <管理キー>` が要る。管理キーは Worker の秘密の値 `LESPOT_ADMIN_TOKEN`（値はここに書かない）。未登録なら、どのキーでも 401。比べるときは両方の SHA-256 を全バイト比べる。違う値の Bearer が同じ送信元 IP から1時間に10回（仮）あると、その1時間は Bearer の要求に 429（2026-12-12〜。ヘッダーが無い要求は数えず 401 のまま。[CLOUDFLARE.md](CLOUDFLARE.md) の「管理キーの失敗の制限」）。
 - ログインが要る API は Better Auth のセッションで確かめる（`worker/session.ts`）。書き込み（`worker/http.ts` の `writer`）は、`Origin` が同じオリジンのときだけ受け付け（違えば 403）、Cookie のキャッシュを使わず D1 のセッションを確かめる。読み込みは Cookie のキャッシュ（5分）を使うことがある。
 
 ## スポット
