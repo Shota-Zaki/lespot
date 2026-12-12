@@ -1,33 +1,32 @@
 import { useState } from 'react';
+import { z } from 'zod';
+import type { AdminReview as WorkerAdminReview } from '../../worker/userContent';
+import { anyNumber, validItemsIn, type Accepts } from '../lib/responseSchemas';
 import { adminRequest } from './adminApi';
 import styles from './Admin.module.css';
 
 // 運営者向け：通報された口コミ・非公開の口コミの確認。
 // D1 の読み込みを増やさないよう、「読み込む」を押したときにだけ取得する。
 
-interface AdminReview {
-  id: string;
-  spotId: string;
-  authorName: string;
-  body: string;
-  status: 'visible' | 'hidden';
-  createdAt: string;
-  reports: number;
-}
+/** status は確かめない（'hidden' 以外は公開中として表示する） */
+const adminReviewSchema = z.object({
+  id: z.string(),
+  spotId: z.string(),
+  authorName: z.string(),
+  body: z.string(),
+  status: z.unknown().optional(),
+  createdAt: z.string(),
+  reports: anyNumber,
+});
+
+/** Worker が返す口コミ（worker/userContent.ts）が代入できなくなると、ここで型エラーになる */
+type AdminReview = Accepts<
+  z.infer<typeof adminReviewSchema>,
+  WorkerAdminReview
+>;
 
 function parseReviews(payload: unknown): AdminReview[] {
-  const list = (payload as { reviews?: unknown } | null)?.reviews;
-  if (!Array.isArray(list)) return [];
-  return list.filter(
-    (item): item is AdminReview =>
-      Boolean(item) &&
-      typeof (item as AdminReview).id === 'string' &&
-      typeof (item as AdminReview).spotId === 'string' &&
-      typeof (item as AdminReview).authorName === 'string' &&
-      typeof (item as AdminReview).body === 'string' &&
-      typeof (item as AdminReview).createdAt === 'string' &&
-      typeof (item as AdminReview).reports === 'number',
-  );
+  return validItemsIn(payload, 'reviews', adminReviewSchema) ?? [];
 }
 
 export function ReviewModeration({

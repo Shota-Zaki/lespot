@@ -1,6 +1,8 @@
 // ログイン状態の取得・ログイン開始・ログアウト（Cloudflare Worker の /api/auth を呼ぶ）。
 // Vercel 版や開発サーバーなど /api/auth が無い環境では「準備中」として扱う。
 
+import { z } from 'zod';
+
 export type AuthProvider = 'google' | 'line';
 export type AuthProviders = Record<AuthProvider, boolean>;
 export interface SessionUser {
@@ -46,10 +48,25 @@ async function getJson(url: string): Promise<unknown> {
   return res.json();
 }
 
+/** 使えるログイン方法。true のときだけ使える */
+const providersSchema = z.object({
+  google: z.boolean().catch(false),
+  line: z.boolean().catch(false),
+});
+
+/** user.name が文字列のときだけログイン中。image は文字列でなければ null */
+const sessionSchema = z.object({
+  user: z.object({
+    name: z.string(),
+    image: z.string().nullable().catch(null),
+  }),
+});
+
+const signInSchema = z.object({ url: z.string() });
+
 function parseProviders(value: unknown): AuthProviders {
-  if (!value || typeof value !== 'object') return NO_PROVIDERS;
-  const v = value as Record<string, unknown>;
-  return { google: v.google === true, line: v.line === true };
+  const parsed = providersSchema.safeParse(value);
+  return parsed.success ? parsed.data : NO_PROVIDERS;
 }
 
 export async function loadAuthState(): Promise<AuthState> {
@@ -64,20 +81,11 @@ async function readAuthState(): Promise<AuthState> {
   try {
     const providers = parseProviders(await getJson('/api/auth-providers'));
     if (!providers.google && !providers.line) return { status: 'unavailable' };
-    const session = (await getJson('/api/auth/get-session')) as {
-      user?: { name?: unknown; image?: unknown };
-    } | null;
-    if (session?.user && typeof session.user.name === 'string') {
-      return {
-        status: 'signedIn',
-        providers,
-        user: {
-          name: session.user.name,
-          image:
-            typeof session.user.image === 'string' ? session.user.image : null,
-        },
-      };
-    }
+    const session = sessionSchema.safeParse(
+      await getJson('/api/auth/get-session'),
+    );
+    if (session.success)
+      return { status: 'signedIn', providers, user: session.data.user };
     return { status: 'signedOut', providers };
   } catch {
     return { status: 'unavailable' };
@@ -92,10 +100,10 @@ export async function startSignIn(provider: AuthProvider): Promise<void> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ provider, callbackURL: '/' }),
   });
-  const body = (await res.json().catch(() => null)) as { url?: unknown } | null;
-  if (!res.ok || typeof body?.url !== 'string')
+  const body = signInSchema.safeParse(await res.json().catch(() => null));
+  if (!res.ok || !body.success)
     throw new Error('ログインを開始できませんでした');
-  const url = new URL(body.url);
+  const url = new URL(body.data.url);
   if (url.protocol !== 'https:')
     throw new Error('ログインを開始できませんでした');
   // ログインから戻ってきたときに、ログイン状態を確かめられるようにする

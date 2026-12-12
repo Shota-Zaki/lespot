@@ -1,4 +1,6 @@
+import { z } from 'zod';
 import { categories } from './config';
+import { anyNumber, validItemsIn } from './responseSchemas';
 import {
   isInSubmissionBounds,
   type ListedSubmission,
@@ -7,70 +9,48 @@ import {
   type SubmissionStatus,
 } from './submissionRules';
 import { request } from './userApi';
-import type { SpotCategory } from './validation';
+import { costSchema, type SpotCategory } from './validation';
 
 // 利用者のスポット投稿の API 呼び出し（Cloudflare Worker の /api/submissions）。
 // 開発サーバーなど API が無い環境では、公開済みの一覧は空として扱う（地図には何も出さない）。
 
-const COSTS: readonly SubmissionCost[] = ['free', 'paid', 'unknown'];
-const STATUSES: readonly SubmissionStatus[] = [
-  'pending',
-  'published',
-  'hidden',
-];
+const statusSchema = z.enum(['pending', 'published', 'hidden']);
 
-/** 形の合わないものは捨てる（境界検証）。料金が読めなければ「未確認」として扱う */
-function parsePublic(value: unknown): PublicSubmission | null {
-  if (!value || typeof value !== 'object') return null;
-  const v = value as Record<string, unknown>;
-  if (
-    typeof v.id !== 'string' ||
-    typeof v.name !== 'string' ||
-    typeof v.category !== 'string' ||
-    !(v.category in categories) ||
-    typeof v.lat !== 'number' ||
-    typeof v.lon !== 'number' ||
-    !isInSubmissionBounds({ lat: v.lat, lon: v.lon })
-  )
-    return null;
-  return {
-    id: v.id,
-    name: v.name,
-    category: v.category as SpotCategory,
-    lat: v.lat,
-    lon: v.lon,
-    cost: COSTS.includes(v.cost as SubmissionCost)
-      ? (v.cost as SubmissionCost)
-      : 'unknown',
-    note: typeof v.note === 'string' ? v.note : '',
-    authorName: typeof v.authorName === 'string' ? v.authorName : '利用者',
-    publishedBy:
-      v.publishedBy === 'users' || v.publishedBy === 'admin'
-        ? v.publishedBy
-        : null,
-  };
-}
+/** 公開済みの投稿の項目。読めない項目は既定の値にして、その1件は残す（料金は「未確認」） */
+const publicShape = {
+  id: z.string(),
+  name: z.string(),
+  // categorySchema（z.enum）にすると、手書きの確認（in）が通していた toString などを断るようになる。
+  // 受け入れ方を変えないために、同じ確認のままにしてある
+  category: z.custom<SpotCategory>(
+    (value) => typeof value === 'string' && value in categories,
+  ),
+  lat: z.number(),
+  lon: z.number(),
+  cost: costSchema.catch('unknown'),
+  note: z.string().catch(''),
+  authorName: z.string().catch('利用者'),
+  publishedBy: z.enum(['users', 'admin']).nullable().catch(null),
+};
 
-function parseListed(value: unknown): ListedSubmission | null {
-  const base = parsePublic(value);
-  if (!base) return null;
-  const v = value as Record<string, unknown>;
-  if (!STATUSES.includes(v.status as SubmissionStatus)) return null;
-  return {
-    ...base,
-    status: v.status as SubmissionStatus,
-    createdAt: typeof v.createdAt === 'string' ? v.createdAt : '',
-    mine: v.mine === true,
-    myVote: v.myVote === 'confirm' || v.myVote === 'wrong' ? v.myVote : null,
-    confirms: typeof v.confirms === 'number' ? v.confirms : 0,
-  };
-}
+/** 形の合わないものは捨てる（境界検証） */
+const publicSchema = z.object(publicShape).refine(isInSubmissionBounds);
 
-function list<T>(value: unknown, parse: (item: unknown) => T | null): T[] {
-  return Array.isArray(value)
-    ? value.map(parse).filter((item): item is T => item !== null)
-    : [];
-}
+const listedSchema = z
+  .object({
+    ...publicShape,
+    status: statusSchema,
+    createdAt: z.string().catch(''),
+    mine: z.boolean().catch(false),
+    myVote: z.enum(['confirm', 'wrong']).nullable().catch(null),
+    confirms: anyNumber.catch(0),
+  })
+  .refine(isInSubmissionBounds);
+
+const voteResultSchema = z.object({
+  status: statusSchema,
+  confirms: anyNumber.catch(0),
+});
 
 /**
  * 公開済みの投稿。API が無い・読めないときは空。
@@ -80,13 +60,13 @@ export async function fetchPublishedSubmissions(
   fresh = false,
 ): Promise<PublicSubmission[]> {
   try {
-    const data = (await request(
+    const data = await request(
       '/api/submissions',
       'GET',
       undefined,
       fresh ? 'no-store' : undefined,
-    )) as { submissions?: unknown } | null;
-    return list(data?.submissions, parsePublic);
+    );
+    return validItemsIn(data, 'submissions', publicSchema) ?? [];
   } catch {
     return [];
   }
@@ -94,15 +74,15 @@ export async function fetchPublishedSubmissions(
 
 /** 確認待ちの投稿と、自分の投稿（ログインが必要） */
 export async function fetchPendingSubmissions(): Promise<ListedSubmission[]> {
-  const data = (await request(
+  const data = await request(
     '/api/submissions/pending',
     'GET',
     undefined,
     'no-store',
-  )) as { submissions?: unknown } | null;
-  if (!Array.isArray(data?.submissions))
-    throw new Error('投稿の機能はまだこの環境で使えません');
-  return list(data.submissions, parseListed);
+  );
+  const submissions = validItemsIn(data, 'submissions', listedSchema);
+  if (!submissions) throw new Error('投稿の機能はまだこの環境で使えません');
+  return submissions;
 }
 
 export interface SubmissionDraft {
@@ -117,12 +97,11 @@ export interface SubmissionDraft {
 export async function postSubmission(
   draft: SubmissionDraft,
 ): Promise<ListedSubmission> {
-  const data = (await request('/api/submissions', 'POST', draft)) as {
-    submission?: unknown;
-  } | null;
-  const submission = parseListed(data?.submission);
-  if (!submission) throw new Error('投稿の機能はまだこの環境で使えません');
-  return submission;
+  const parsed = z
+    .object({ submission: listedSchema })
+    .safeParse(await request('/api/submissions', 'POST', draft));
+  if (!parsed.success) throw new Error('投稿の機能はまだこの環境で使えません');
+  return parsed.data.submission;
 }
 
 /** 票を入れたあとの状態と、確認の数 */
@@ -130,16 +109,11 @@ export async function voteSubmission(
   id: string,
   kind: 'confirm' | 'report',
 ): Promise<{ status: SubmissionStatus; confirms: number }> {
-  const data = (await request(
-    `/api/submissions/${encodeURIComponent(id)}/${kind}`,
-    'POST',
-  )) as { status?: unknown; confirms?: unknown } | null;
-  if (!STATUSES.includes(data?.status as SubmissionStatus))
-    throw new Error('投稿の機能はまだこの環境で使えません');
-  return {
-    status: data!.status as SubmissionStatus,
-    confirms: typeof data!.confirms === 'number' ? data!.confirms : 0,
-  };
+  const parsed = voteResultSchema.safeParse(
+    await request(`/api/submissions/${encodeURIComponent(id)}/${kind}`, 'POST'),
+  );
+  if (!parsed.success) throw new Error('投稿の機能はまだこの環境で使えません');
+  return parsed.data;
 }
 
 export async function deleteSubmission(id: string): Promise<void> {
