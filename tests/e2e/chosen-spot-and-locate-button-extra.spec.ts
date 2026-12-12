@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { type Box, listButton, hasWebGl, intersects } from './helpers';
 
 // 名前で選んだスポットを必ず開く動きと、スマホ幅で持ち上げる現在地ボタンについて、
 // chosen-spot-and-locate-button.spec.ts に無い操作を確かめる（2026-12-08、テスト役が追加）。
@@ -16,8 +17,6 @@ const heading = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { name, level: 2 });
 const closeButton = (page: Page) =>
   page.getByRole('button', { name: 'スポット詳細を閉じる' });
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const searchInput = (page: Page) => page.getByLabel('スポット名・場所');
 const quickChips = (page: Page) =>
   page.getByRole('group', { name: 'ワンタップ絞り込み' }).getByRole('button');
@@ -309,8 +308,6 @@ test.describe('with a current location', () => {
 
 // ---- スマホ幅で持ち上げる現在地ボタン ----
 
-type Box = { x: number; y: number; width: number; height: number };
-
 const locateButton = (page: Page) => page.getByTitle('現在地に戻る');
 const sheet = (page: Page) =>
   page.locator(
@@ -360,20 +357,6 @@ async function measureBase(page: Page): Promise<Box> {
   await page.goto('/');
   await expect(listButton(page)).toHaveAttribute('aria-label', /（\d+件）/);
   return boxOf(page);
-}
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
-}
-function intersects(a: Box, b: Box) {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
 }
 
 /** 利用者の投稿（架空）。2件目は名前とメモが長く、シートが高くなる */

@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import {
+  type Box,
+  listButton,
+  placeSheet,
+  intersects,
+  expectAccessible,
+} from './helpers';
 
 // 名前で選んだスポットが絞り込みに合わないときの動きと、
 // スマホ幅で詳細を出している間の現在地ボタンの位置（2026-12-08）。
@@ -12,21 +18,10 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
 };
 const UNFILTERED = '絞り込みを外して表示しました';
 
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-}
-
 const heading = (page: Page, name: string) =>
   page.getByRole('heading', { name, level: 2 });
 const closeButton = (page: Page) =>
   page.getByRole('button', { name: 'スポット詳細を閉じる' });
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const sortLine = (page: Page) => page.locator('#results header p');
 const chargeChip = (page: Page) =>
   page
@@ -114,21 +109,7 @@ test.describe('with a current location far from the spot', () => {
 
 // ---- ここから下は、スマホ幅で詳細（小さい表示）を出している間の現在地ボタン ----
 
-type Box = { x: number; y: number; width: number; height: number };
-
 const locateButton = (page: Page) => page.getByTitle('現在地に戻る');
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
-
-/** 2つの箱が重なるか（接するだけは重ならない） */
-function intersects(a: Box, b: Box) {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
 
 async function boxOf(page: Page): Promise<Box> {
   return (await locateButton(page).boundingBox())!;

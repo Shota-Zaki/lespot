@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
 import { spot } from '../fixtures';
+import { hasWebGl, expectNoAxeViolations } from './helpers';
 
 /**
  * 初期表示（2026-12-11 決定、design.md の Initial viewport）。
@@ -68,13 +68,6 @@ test.beforeEach(async ({ page }) => {
     r.fulfill({ json: { submissions: [] } }),
   );
 });
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
-}
 
 async function open(page: Page, path = '/') {
   await page.goto(path);
@@ -229,10 +222,6 @@ function nearest(spots: DataSpot[], from: Point, n = 5): string[] {
     .map((s) => s.id);
 }
 
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-}
-
 const searchHere = (page: Page) =>
   page.getByRole('button', { name: 'このエリアを検索' });
 
@@ -276,7 +265,7 @@ test('位置情報なしの公開データでは、栄を中心のまま近い�
   await expect(
     page.getByRole('button', { name: /スポット一覧を開く/ }),
   ).toHaveAttribute('aria-label', /（24件）/);
-  await expectAccessible(page);
+  await expectNoAxeViolations(page);
 });
 
 test('近くにピンがあれば16のまま、3km以内に無いデータでも16のまま、読み込みの失敗でも16のまま', async ({
@@ -389,7 +378,7 @@ test.describe('現在地を許可したとき', () => {
       type: 'located-view',
       description: `zoom=${zoom} 画面に入るピン=${pins.filter((p) => p.onScreen).length}`,
     });
-    await expectAccessible(page);
+    await expectNoAxeViolations(page);
 
     // 現在地の緯度・経度を URL・ストレージに書かない
     const stored = await page.evaluate(() => {

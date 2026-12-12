@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import {
+  listButton,
+  results,
+  resultsGrip,
+  sheetHeight,
+  hasWebGl,
+} from './helpers';
 
 // スマホの作り（幅 799px 以下）で、一覧・詳細・投稿の詳細・情報のシートに完全に覆われた部品
 // （右上の列、「このエリアを検索」、下のバー、現在地ボタン、ズーム、「地図を再読み込み」）を描かず、
@@ -175,21 +182,11 @@ test.beforeEach(async ({ page }, testInfo) => {
   );
 });
 
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
-const results = (page: Page) => page.locator('#results');
-const resultsGrip = (page: Page) =>
-  results(page).getByRole('button', { name: 'シートを拡大または縮小' });
-
 /** 出ている知らせを閉じる（自分で消えることがある。押す前に消えたら、そのまま進む） */
 async function dismissNotice(page: Page) {
   const close = page.getByRole('button', { name: '通知を閉じる' });
   await close.click({ timeout: 1000 }).catch(() => undefined);
   await expect(close).toHaveCount(0);
-}
-
-async function sheetHeight(page: Page) {
-  return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
 /** 一覧の高さが落ち着くまで待つ */
@@ -203,13 +200,6 @@ async function settleList(page: Page) {
       return settled;
     })
     .toBe(true);
-}
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
 }
 
 async function start(page: Page, path: string) {

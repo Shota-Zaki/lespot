@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import {
+  type Box,
+  listButton,
+  results,
+  placeSheet,
+  sheetHeight,
+} from './helpers';
 
 // full-sheet-top.spec.ts の追加の確かめ（テスト役、2026-12-12）。
 // Escape だけで閉じたときのフォーカス、キーボードだけの操作、full→half→peek→閉じる、
@@ -9,8 +16,6 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
   schemaVersion: number;
   spots: { id: string; name: string }[];
 };
-
-type Box = { x: number; y: number; width: number; height: number };
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T03:00:00Z'));
@@ -28,25 +33,16 @@ const SIZES = [
   { width: 390, height: 600 },
 ];
 
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const listButtonAnyState = (page: Page) =>
   page.getByRole('button', { name: /スポット一覧を開く/, includeHidden: true });
-const results = (page: Page) => page.locator('#results');
 const grip = (page: Page) =>
   results(page).getByRole('button', { name: 'シートを拡大または縮小' });
 const closeResults = (page: Page) =>
   page.getByRole('button', { name: '結果一覧を閉じる' });
 const title = (page: Page) => page.locator('#results-title');
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
 
 async function boxOf(target: Locator): Promise<Box> {
   return (await target.boundingBox())!;
-}
-
-async function sheetHeight(page: Page) {
-  return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
 async function waitSettled(page: Page) {

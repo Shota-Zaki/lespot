@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { hasWebGl } from './helpers';
 
 /**
  * テスト役の追加（2026-12-11 初期表示）。initial-view.spec.ts で見ていない点を確かめる。
@@ -56,13 +57,6 @@ async function stub(page: Page, json: unknown) {
   await page.route('**/api/submissions', (r) =>
     r.fulfill({ json: { submissions: [] } }),
   );
-}
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') ?? c.getContext('webgl'));
-  });
 }
 
 const zoomOf = async (page: Page) =>

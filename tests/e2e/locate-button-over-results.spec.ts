@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import {
+  type Box,
+  listButton,
+  results,
+  sheetHeight,
+  intersects,
+  expectAccessible,
+} from './helpers';
 
 // スマホ幅で一覧のシートを開いている間の現在地ボタン（2026-12-12）。
 // peek と場所のある half ではシートの上端の 12px 上へ持ち上げ、場所が無いとき（full、背の低い画面の half）は隠す。
@@ -10,8 +17,6 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
   schemaVersion: number;
   spots: { id: string; name: string }[];
 };
-
-type Box = { x: number; y: number; width: number; height: number };
 
 test.beforeEach(async ({ page }) => {
   // スポットの確認期限（validUntil）が実行日で変わらないよう、日付を固定する
@@ -23,34 +28,12 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const locateButton = (page: Page) => page.locator('[data-locate-button]');
-const results = (page: Page) => page.locator('#results');
 const grip = (page: Page) =>
   results(page).getByRole('button', { name: 'シートを拡大または縮小' });
 const sortLine = (page: Page) => page.locator('#results header p');
 const bubble = (page: Page) =>
   page.getByRole('status').filter({ hasText: '位置情報が許可されていません' });
-
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-}
-
-/** 2つの箱が重なるか（接するだけは重ならない） */
-function intersects(a: Box, b: Box) {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
 
 async function boxOf(page: Page): Promise<Box> {
   return (await locateButton(page).boundingBox())!;
@@ -92,10 +75,6 @@ async function openPeek(page: Page) {
   await page.getByRole('button', { name: /^検索条件を閉じる/ }).click();
   await expect(results(page)).toBeVisible();
   await expectSheetHeight(page, 170);
-}
-
-async function sheetHeight(page: Page) {
-  return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
 async function expectSheetHeight(page: Page, height: number) {

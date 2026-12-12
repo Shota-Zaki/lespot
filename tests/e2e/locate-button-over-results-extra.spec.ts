@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import {
+  type Box,
+  listButton,
+  results,
+  placeSheet,
+  sheetHeight,
+  expectAccessible,
+} from './helpers';
 
 // 一覧のシートの上の現在地ボタン（2026-12-12）の追加の確かめ：
 // 画面の大きさの変更・回転への追従、peek・half・full を行き来したときの揺れ、詳細のシートへの切り替え。
@@ -9,8 +16,6 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
   schemaVersion: number;
   spots: { id: string; name: string }[];
 };
-
-type Box = { x: number; y: number; width: number; height: number };
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T03:00:00Z'));
@@ -23,21 +28,12 @@ test.beforeEach(async ({ page }) => {
 
 test.skip(({ viewport }) => viewport?.width !== 390, 'スマホの設定で1回だけ');
 
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const locateButton = (page: Page) => page.locator('[data-locate-button]');
-const results = (page: Page) => page.locator('#results');
 const grip = (page: Page) =>
   results(page).getByRole('button', { name: 'シートを拡大または縮小' });
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
 
 async function boxOf(page: Page): Promise<Box> {
   return (await locateButton(page).boundingBox())!;
-}
-
-async function sheetHeight(page: Page) {
-  return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
 async function locateOnTop(page: Page) {
@@ -75,15 +71,6 @@ async function expectCovered(page: Page) {
       return document.activeElement === el;
     }),
   ).toBe(false);
-}
-
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
 }
 
 async function extend(page: Page) {

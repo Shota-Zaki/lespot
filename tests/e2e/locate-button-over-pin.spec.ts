@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { type Box, listButton, results, placeSheet } from './helpers';
 
 // スマホ幅でシートの上へ持ち上げた現在地ボタンが、ピンを覆わないこと（2026-12-12）。
 // ボタンの箱とピンのアイコンの箱が重なる間は、ボタンを隠す（位置は変えない）。PC の幅は変えない。
@@ -10,7 +11,6 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
   spots: { id: string; name: string }[];
 };
 
-type Box = { x: number; y: number; width: number; height: number };
 type Point = { x: number; y: number };
 
 test.beforeEach(async ({ page }) => {
@@ -38,11 +38,6 @@ const CASES = [
 ] as const;
 
 const locateButton = (page: Page) => page.locator('[data-locate-button]');
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
-const results = (page: Page) => page.locator('#results');
 
 async function boxOf(page: Page): Promise<Box> {
   return (await locateButton(page).boundingBox())!;
