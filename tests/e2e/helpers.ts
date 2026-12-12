@@ -27,6 +27,30 @@ export async function hasWebGl(page: Page) {
   });
 }
 
+/**
+ * read の値（JSON にして比べる）が2回続けて同じになるまで待つ（改善案 D5）。
+ * 地図・シート・ピンの動きが落ち着くのを、固定の時間ではなく値で待つ。
+ * intervals は読む間隔（ミリ秒）。省略すると expect.poll の既定（100・250・500・1000…）。
+ */
+export async function waitUntilSteady(
+  read: () => Promise<unknown>,
+  message: string,
+  intervals?: number[],
+) {
+  let last: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await read());
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { message, intervals },
+    )
+    .toBe(true);
+}
+
 /** 2つの箱が重なるか（接するだけは重ならない） */
 export function intersects(a: Box, b: Box) {
   return (

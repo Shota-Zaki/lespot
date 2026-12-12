@@ -474,6 +474,7 @@ test('読み込みの前に地図を動かしていたら、読み込みの後�
   const before = await zoomOf(page);
   release();
   await expect(page.locator('button[data-spot-id]').first()).toBeAttached();
+  // waitForTimeout のまま：データが届いた後、一定時間たってもズームが変わらない（起きないこと）を確かめる。条件待ちにできない
   await page.waitForTimeout(800);
   expect(await zoomOf(page)).toBe(before);
   expect(before).toBe(16);
@@ -490,6 +491,7 @@ test('合わせ込みの後に絞り込みを変えても、地図の中心と�
   const all = published.spots.map((s) => s.id);
   const before = await screenCenter(page, published.spots, all);
   const expectSameCamera = async () => {
+    // waitForTimeout のまま：絞り込みを変えた後、一定時間たってもズームと中心が変わらない（起きないこと）を確かめる
     await page.waitForTimeout(500);
     expect(await zoomOf(page)).toBe(zoom);
     expectNear(await screenCenter(page, published.spots, all), before);

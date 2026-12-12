@@ -7,6 +7,7 @@ import {
   placeSheet,
   sheetHeight,
   hasWebGl,
+  waitUntilSteady,
 } from './helpers';
 
 // covered-controls.spec.ts の追加確認（テスト役。2026-12-12）。
@@ -731,7 +732,19 @@ test.describe('re-measuring while the map moves', () => {
       await page.keyboard.press('Minus');
       await page.keyboard.press('Equal');
     }
-    await page.waitForTimeout(1000);
+    // ズームと測った回数が、間を 500ms 空けて2回続けて同じになるまで待つ
+    // （拡大縮小の動きと、その後の測り直しが終わってから数える）
+    await waitUntilSteady(
+      () =>
+        Promise.all([
+          page.locator('[data-zoom]').getAttribute('data-zoom'),
+          page.evaluate(
+            () => (window as unknown as { __measures: number }).__measures,
+          ),
+        ]),
+      'ズームと測った回数が止まる',
+      [500],
+    );
     const measures = await page.evaluate(
       () => (window as unknown as { __measures: number }).__measures,
     );

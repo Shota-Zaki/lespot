@@ -204,6 +204,7 @@ async function dragMap(page: Page, by: Point) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 12 });
+  // waitForTimeout のまま：マウスを止めたまま時間を置いてから離し、慣性で地図が動かないようにする（待つ相手の状態が無い）
   await page.waitForTimeout(300);
   await page.mouse.up();
 }

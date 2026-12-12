@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { spot } from '../fixtures';
-import { hasWebGl, expectNoAxeViolations } from './helpers';
+import { hasWebGl, expectNoAxeViolations, waitUntilSteady } from './helpers';
 
 /**
  * ピンの押せる範囲（2026-12-11、design.md の Place experience）。
@@ -53,7 +53,20 @@ async function openMap(page: Page, count: number) {
   await expect(close).toBeVisible();
   await close.click();
   await expect(close).toHaveCount(0);
-  await page.waitForTimeout(300);
+  // ズームと全部のピンの svg の箱が2回続けて同じ＝地図とピンが止まった
+  await waitUntilSteady(
+    () =>
+      Promise.all([
+        page.locator('[data-zoom]').getAttribute('data-zoom'),
+        page.locator('button[data-spot-id] svg').evaluateAll((svgs) =>
+          svgs.map((svg) => {
+            const r = svg.getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height];
+          }),
+        ),
+      ]),
+    '地図とピンが止まる',
+  );
 }
 
 /** svg の箱の中心を中心とする 44×44 の正方形の9点（端は内側へ2px） */
