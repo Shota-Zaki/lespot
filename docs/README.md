@@ -21,7 +21,7 @@
 - [DATA_MODEL.md](DATA_MODEL.md)：スポット情報の型・公開範囲
 - [API.md](API.md)：公開API・管理API
 
-ARCHITECTURE・DETAILED_DESIGN・API・DATA_MODEL・DATA_OPERATIONS と、FREE_MVP_STRATEGY・RESEARCH_AND_COSTS・UI_UX・TEST_PLAN の一部、design.md の「Technology and privacy」には、Vercel ＋ Upstash Redis・静的JSON・道路だけの地図の時期の記述が残っています。現行の構成と API は CLOUDFLARE.md、運用は OPERATIONS.md、地図の見た目は DECISIONS.md（2026-12-06）が正です。書き直しは `TASKS.md` の I-23 の残りです。
+ARCHITECTURE・API・DATA_MODEL・DETAILED_DESIGN・TEST_PLAN と design.md の「Technology and privacy」は、2026-12-12 に今の構成（Cloudflare Workers ＋ D1）に合わせて書き直しました（I-23 の2本目）。前の構成（Vercel ＋ Upstash Redis・静的JSON・道路だけの地図）の記述は、それぞれのファイルの「旧構成」「旧い記述」などの節に記録として残しています。DATA_OPERATIONS・FREE_MVP_STRATEGY・RESEARCH_AND_COSTS・UI_UX・VERIFICATION には、前の構成の時期の記述がそのまま残っています。現行の構成と API は CLOUDFLARE.md と ARCHITECTURE.md・API.md、運用は OPERATIONS.md、地図の見た目は DECISIONS.md（2026-12-06）が正です。
 
 ## データと運用
 
