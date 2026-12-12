@@ -119,7 +119,8 @@
   color: #ffffff;
   font-size: 0.66rem;
   font-weight: 800;
-  line-height: 19px;
+  /* box-sizing: border-box なので、高さ19pxから上下の枠2pxずつを引いた15pxを行の高さにする（19pxだと数字が下にずれる） */
+  line-height: 15px;
   text-align: center;
   font-variant-numeric: tabular-nums;
   border: 2px solid #ffffff;
