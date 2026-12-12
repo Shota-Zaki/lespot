@@ -67,5 +67,13 @@
 ## 残り
 
 - 揺れそのものは再現していない。CI でまた落ちたら、`playwright-test-results` のトレースで「intercepts pointer events」の行と、各回の知らせの箱を見る（30秒ずっと遮られた理由は未解明）。
-- 新しく見つけた揺れの候補（今回は直さない。1PR1目的）：`spot-link.spec.ts:62` の axe（地図の入れ物の `aria-label` に role が無い瞬間）と、`notices.spec.ts:725` の「8秒で消える」（知らせが早く消えた）。どちらも1回ずつ。
+- 新しく見つけた揺れの候補（今回は直さない。1PR1目的）：`spot-link.spec.ts:62` の axe の `aria-prohibited-attr`（地図の入れ物の `aria-label` に role が無い瞬間）と、`notices.spec.ts:725` の「8秒で消える」（知らせが早く消えた）。どちらも全件の実行で1回ずつ。
+- 同じファイルの、ほかの「通知を閉じる」（レビュー時点の 198・223・591 行。追記後は 212・237・605 行）には待ちを入れていない。どれも `?spot=does-not-exist` か `/` で開き、選んだスポットの詳細のシートが無いので、知らせが ready の後にシートの上へ動く道（H1）に当たらない。
+
+## レビュー後の追記（SHOULD・NIT への対応）
+
+- 起動時の知らせは自動で消える（時計を差し替えても実時間で8秒）ので、`noticeSettled` の待ちが長いと、待っている間に知らせが消えて時間切れになりうる（レビューの SHOULD）。待ちに明示の上限を入れた：「通知を閉じる」が見える 1秒、`slide-zoom-control` が見える 1.5秒、箱が止まる `expect.poll` 1.5秒（合計 約4秒）。箱は `evaluateAll` で、要素を待たずに読む（はじめ `boundingBox({ timeout: 250 })` にしたところ、負荷の高い100回の1回で、見えている知らせの測定が 250ms を超えて落ちたため）。
+- `expect.poll` の中で知らせの数が0なら「知らせが先に消えた（待ちの間に自動で消えた）」を返し、失敗の文で分かるようにした。
+- コメントに、250ms の根拠（測定96回の最大 150ms）と、PC 幅（800px 以上）では知らせは持ち上がらないが同じ待ちを入れていることを書いた。
+- 確かめたこと（`npm run build` の後）：`npx playwright test tests/e2e/notices-extra.spec.ts --repeat-each=20` → 240 passed・480 skipped・0 failed。タッチのテスト（171 行目）`--project=desktop --repeat-each=300 --workers=24` → 300 passed。1つ目のテスト（118 行目）`--repeat-each=100 --workers=24` → 100 passed。`npm run check` 終了コード 0（vitest 65ファイル 3,106件）。`npx playwright test --list` 1,923件。全件の E2E はこの追記の後は回していない（NOT_RUN）。
 - 候補（今回は直さない。計画の Q2）：`tests/live-check-extra.test.ts` の「ずっと 503 なら、5秒・10秒待って…」が、手元でまとめて流したときに1回揺れた記録がある（C3 の作業記録）。今回の `npm run check` では落ちなかった。

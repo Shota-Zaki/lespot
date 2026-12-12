@@ -56,24 +56,38 @@ async function hasWebGl(page: Page) {
  * 起動時の知らせが動き終わるまで待つ。地図は遅れて読み込み、地図が出た後（0〜150ms）に知らせが
  * 詳細のシートの上へ動く（390×664 で y 463 → 235）。負荷が高いと ready の後に動くことがあり、
  * 押す位置が地図の canvas になる（2026-12-13 の測定、D1）。地図を作れる環境では地図の部品を待ち、
- * そのあと 250ms あけて2回続けて同じ箱になるのを待つ
+ * そのあと 250ms あけて2回続けて同じ箱になるのを待つ。PC 幅（800px 以上）では知らせは持ち上がらないが、
+ * 同じ待ちを入れている。
+ * 起動時の知らせは自動で消える（時計を差し替えても実時間で8秒）ので、待ちは合計で約4秒以内に収める
  */
 async function noticeSettled(page: Page) {
-  await expect(closeNotice(page)).toBeVisible();
+  await expect(closeNotice(page)).toBeVisible({ timeout: 1000 });
   if (await hasWebGl(page))
-    await expect(page.getByTestId('slide-zoom-control')).toBeVisible();
+    await expect(page.getByTestId('slide-zoom-control')).toBeVisible({
+      timeout: 1500,
+    });
   let previous: string | undefined;
   await expect
     .poll(
       async () => {
-        const box = JSON.stringify(await bar(page).boundingBox());
+        // 要素を待たずに、いまの箱を読む（無ければ空）
+        const boxes = await bar(page).evaluateAll((items) =>
+          items.map((item) => {
+            const { x, y, width, height } = item.getBoundingClientRect();
+            return `${x},${y},${width},${height}`;
+          }),
+        );
+        if (boxes.length === 0)
+          return '知らせが先に消えた（待ちの間に自動で消えた）';
+        const box = boxes.join(' ');
         const same = box === previous;
         previous = box;
-        return same;
+        return same ? 'settled' : 'moving';
       },
-      { intervals: [250] },
+      // 250ms：地図の部品が出てから知らせが動くまでの最大（測定96回で 150ms）より長い間隔
+      { intervals: [250], timeout: 1500 },
     )
-    .toBe(true);
+    .toBe('settled');
 }
 /** 共有シートが無く、クリップボードへ書けるブラウザにする（「共有」で、自動で消える知らせが出る） */
 async function withClipboard(page: Page) {
