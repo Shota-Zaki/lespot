@@ -7,7 +7,7 @@ GeminiやClaudeなどのAIに作業を頼むときは、このファイルを読
 
 1. `data/spots/` に、スポット1件につき1ファイル（`<id>.json`）を追加する。
 2. 自分のブランチ（`noda` / `suzaki`）からmainへのPRを作る。PRでは形式の検査が自動で動く。
-3. PRがmainに入ったあと、オーナーが `npm run data:register` でDBへ登録する。
+3. PRがmainに入ったあと、オーナーが `npm run data:register:d1` でDBへ登録する。
 
 追加する人が行うのは1〜2だけです。DBの管理キーは不要で、本番には触りません。
 
@@ -226,19 +226,15 @@ PRを作ると同じ検査が自動で動き、結果がPRの検査画面（Summ
 ## 手元の画面で確認したいとき（任意）
 
 ```sh
-LESPOT_ADMIN_TOKEN=local-test npm run dev   # 別のターミナルで起動したままにする。http://localhost:3000
-LESPOT_BASE_URL=http://localhost:3000 LESPOT_ADMIN_TOKEN=local-test npm run data:register -- --apply
+npm run cf:dev                                 # 別のターミナルで起動したままにする。http://localhost:8787
+npm run data:register:d1 -- --local --apply    # ローカルのD1（.wrangler/）へ登録する
 ```
 
-手元のメモリ上のデータにだけ登録されます（`npm run dev` を止めると消えます）。本番には影響しません。
+手元のD1（`.wrangler/` の中。Gitに入らない）にだけ登録されます。本番には影響しません。登録後に画面を再読み込みすると、追加したスポットが出ます（Workerが一覧を最大60秒使い回すので、出なければ少し待ちます）。
 
 ## DBへの登録（オーナーだけ）
 
-PRがmainに入ったら、最新のmainを取得して実行します。方法は2つあり、どちらも書き込む中身は同じです（追加・更新だけ。削除はしない）。
-
-### 方法1：wrangler のログインで登録する（管理キーが要らない）
-
-`npx wrangler login` 済みのPCで実行します。管理キーは使いません。
+PRがmainに入ったら、最新のmainを取得して、`npx wrangler login` 済みのPCで実行します。管理キーは使いません。書き込むのは追加・更新だけで、削除はしません。
 
 ```sh
 npm run data:register:d1                    # 差分を表示するだけ（本番D1を読むだけ）
@@ -255,17 +251,7 @@ npm run data:register:d1 -- --local --apply # ローカルのD1（.wrangler/）�
 - wrangler の出力が読めなくても、書き込みの後は必ず D1 を読み直し、今回の write_token・revision・件数で反映したかどうかを判定します。
 - 空の DB（`dataset_meta` が無い）では、Worker のような初期データ（`data/bootstrap-spots.json`）の投入はせず、`data/spots/` の内容を revision 1 として入れます。
 - 検証用の空のDBに向けるときは `--local --persist-to <フォルダ>` を付けます（先に `npm run cf:migrate:local -- --persist-to <フォルダ>`）。
-
-### 方法2：管理キーで登録する
-
-```sh
-LESPOT_ADMIN_TOKEN=... npm run data:register            # 差分を表示するだけ
-LESPOT_ADMIN_TOKEN=... npm run data:register -- --apply # バックアップを取って保存
-```
-
-- 接続先は `LESPOT_BASE_URL` で指定します（省略時は本番の `https://lespot.zakkolab.com`）。
-- ファイルにあるスポットを追加・更新します。DBにあってファイルに無いスポットは消しません。
-- 管理キーはファイル・チャット・URLに書かず、環境変数だけで渡します。
+- wrangler のログインができないPCでは、管理画面（`/admin.html`）でスポットを追加・保存します（予備の方法）。
 
 ### 無料枠への配慮
 

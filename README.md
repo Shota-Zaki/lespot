@@ -52,7 +52,7 @@
 - 手順：[docs/ADDING_SPOTS.md](docs/ADDING_SPOTS.md)（GitHubの画面だけで追加する方法と、手元で追加する方法）
 - Geminiに頼むとき：最初に[docs/GEMINI_START.md](docs/GEMINI_START.md)を読ませ、続けて[docs/GEMINI_SPOT_PROMPT.md](docs/GEMINI_SPOT_PROMPT.md)の文面を貼ります。
 - 検査：`npm run spots:check`。PRを作ると同じ検査が自動で動き、直す場所が日本語で表示されます。
-- DBへの登録：PRがmainに入ったあと、オーナーが `npm run data:register` で行います。
+- DBへの登録：PRがmainに入ったあと、オーナーが `npm run data:register:d1` で行います（手順は[docs/ADDING_SPOTS.md](docs/ADDING_SPOTS.md)の「DBへの登録」）。
 
 確認できていない料金・設備は書きません。Googleマップ、口コミサイト、個人ブログは根拠にしません。
 
