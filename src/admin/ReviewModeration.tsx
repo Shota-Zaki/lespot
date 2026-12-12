@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { adminRequest } from './adminApi';
 import styles from './Admin.module.css';
 
 // 運営者向け：通報された口コミ・非公開の口コミの確認。
@@ -45,25 +46,13 @@ export function ReviewModeration({
     method: 'GET' | 'PUT' | 'DELETE',
     body?: unknown,
   ): Promise<unknown> {
-    const response = await fetch(`/api/admin/reviews${path}`, {
+    return adminRequest(token, `/api/admin/reviews${path}`, {
       method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      cache: 'no-store',
+      body,
+      ...(path === ''
+        ? { notFoundMessage: '口コミの機能はまだこの環境で使えません' }
+        : {}),
     });
-    const payload: unknown = await response.json().catch(() => null);
-    if (!response.ok)
-      throw new Error(
-        response.status === 404 && path === ''
-          ? '口コミの機能はまだこの環境で使えません'
-          : payload && typeof payload === 'object' && 'error' in payload
-            ? String(payload.error)
-            : '操作に失敗しました',
-      );
-    return payload;
   }
 
   async function run(action: () => Promise<void>): Promise<void> {
