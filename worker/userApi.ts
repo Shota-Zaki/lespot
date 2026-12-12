@@ -18,6 +18,7 @@ import {
   sameOrigin,
   tooLarge,
   tooMany,
+  tooNewAccount,
   under,
   writer,
 } from './http';
@@ -155,6 +156,8 @@ async function reviews(
     if (method !== 'POST') return notAllowed();
     const user = await writer(request, env, getUser);
     if (user instanceof Response) return user;
+    const tooNew = tooNewAccount(user);
+    if (tooNew) return tooNew;
     if (!spend(`reports:${user.id}`, 1, MAX_REPORTS_PER_HOUR, HOUR_MS))
       return tooMany('通報の操作が多すぎます。時間をおいてください');
     const reported = await reportReview(env.DB, user.id, id);

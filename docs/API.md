@@ -50,6 +50,8 @@
 
 口コミ（`/api/reviews`）・お気に入り（`/api/favorites`）・アカウント削除（`/api/account`）・管理用の口コミ（`/api/admin/reviews`）・投稿（`/api/submissions`）・管理用の投稿（`/api/admin/submissions`）は [CLOUDFLARE.md](CLOUDFLARE.md) の表のとおり。本文は `Content-Length` と文字数の両方で20,000まで（超えると413。`worker/http.ts` の `MAX_USER_BODY`）。回数を超えると429。
 
+- 投稿の確認・報告（`POST /api/submissions/:id/confirm`・`/report`）と口コミの通報（`POST /api/reviews/:id/report`）は、作成から24時間（仮。`src/lib/userContentRules.ts` の `MIN_ACCOUNT_AGE_HOURS`）以上たったアカウントだけ（2026-12-12〜、要件書6章・14章）。24時間未満・作成日時が分からない・未来のアカウントは 403 `{ "error": "確認・報告・通報は、アカウントを作ってから24時間たつとできます。時間をおいてください" }`。作成日時は Better Auth のセッションの `user.createdAt`（本文・ヘッダーからは取らない）。判定は送信元とログインの確認の後、利用者ごとの回数制限と D1 の前（断った要求は回数に数えず、票も増えない）。
+
 ## 回数制限・HSTS・https への転送（2026-12-12）
 
 - 書き込み（`/api/*` の GET・HEAD 以外。`/api/auth/*` と `/api/admin/*` を除く）は送信元 IP ごと（IPv6 は /64 ごと）に60秒で60回、`/api/admin/*`（すべてのメソッド）は60秒で30回まで（仮。拠点ごとのおおよその上限）。超えると、ログインや管理キーを確かめる前に 429 `{ "error": "短い時間に送信が多すぎます。しばらく待ってからもう一度お試しください" }`（`Cache-Control: no-store`）。詳しくは [CLOUDFLARE.md](CLOUDFLARE.md) の「回数制限と HSTS」。

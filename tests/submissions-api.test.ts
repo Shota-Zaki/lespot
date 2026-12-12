@@ -25,7 +25,7 @@ let env: Env;
 /** テストでは x-test-user ヘッダーの利用者としてログイン中とみなす */
 const getUser: GetUser = async (request) => {
   const id = request.headers.get('x-test-user');
-  return id ? { id, name: `${id}さん` } : null;
+  return id ? { id, name: `${id}さん`, createdAt: Date.UTC(2026, 0, 1) } : null;
 };
 
 function call(
