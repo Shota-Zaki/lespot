@@ -63,6 +63,8 @@ export function under(pathname: string, base: string): string | null {
 
 const LOG_MESSAGE_MAX = 200;
 const LOG_NAME_MAX = 60;
+const LOG_PATH_MAX = 200;
+const LOG_METHOD_MAX = 16;
 const LOG_PATH_PLACEHOLDER = ':id';
 
 /**
@@ -103,20 +105,26 @@ function logPath(pathname: string): string {
     .join('/');
 }
 
-/** 空白類（改行を含む）を1つの空白にしてから切る。1件の記録が複数行にならないようにする */
+/**
+ * 空白類（改行を含む）と、制御文字・書式文字（ESC・NUL・BS・U+0085・ゼロ幅空白 U+200B など）を
+ * 1つの空白にしてから切る。1件の記録が複数行にならず、端末の表示も変えないようにする
+ */
 function logText(value: unknown, max: number): string {
-  return String(value).replace(/\s+/g, ' ').slice(0, max);
+  return String(value)
+    .replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ')
+    .slice(0, max);
 }
 
 /**
- * 想定外の失敗を Workers のログに残す。出すのはメソッド・パス・エラーの名前とメッセージ（どちらも先頭だけ）。
+ * 想定外の失敗を Workers のログに残す。出すのはメソッド・パス・エラーの名前とメッセージ（どれも先頭だけ）。
  * パスは固定の語（LOG_PATH_WORDS）だけをそのまま出し、ID などの可変の部分は :id に置き換える。
  * 本文・ヘッダー・Cookie・利用者ID・トークン・URL のクエリ・error そのもの（スタックや付随の値）は出さない。
  * この関数は例外を投げない（記録の失敗で応答を壊さない）。
  */
 export function logFailure(request: Request, error: unknown): void {
   try {
-    const path = logPath(new URL(request.url).pathname);
+    const method = logText(request.method, LOG_METHOD_MAX);
+    const path = logPath(new URL(request.url).pathname).slice(0, LOG_PATH_MAX);
     const name = logText(
       error instanceof Error ? error.name : typeof error,
       LOG_NAME_MAX,
@@ -129,9 +137,7 @@ export function logFailure(request: Request, error: unknown): void {
           : '',
       LOG_MESSAGE_MAX,
     );
-    console.error(
-      `[api] ${request.method} ${path} failed: ${name}: ${message}`,
-    );
+    console.error(`[api] ${method} ${path} failed: ${name}: ${message}`);
   } catch {
     // 記録できなくても、呼び出し元の応答はそのまま返す
   }
