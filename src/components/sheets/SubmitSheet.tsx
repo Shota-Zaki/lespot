@@ -24,6 +24,7 @@ import {
   trimAuthorName,
 } from '../../lib/userContentRules';
 import type { Coordinates, SpotCategory } from '../../lib/validation';
+import { ModalSheet } from './ModalSheet';
 import styles from './SubmitSheet.module.css';
 
 // スポットの投稿と、確認待ちの投稿の確認（I-32）。どちらもログインが必要。
@@ -394,288 +395,264 @@ export function SubmitSheet({
   }
 
   return (
-    <div
-      ref={dialogRef}
-      className={styles.backdrop}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="submit-title"
+    <ModalSheet
+      dialogRef={dialogRef}
+      titleId="submit-title"
+      title="スポットを投稿"
+      closeLabel="スポットの投稿を閉じる"
+      onClose={onClose}
     >
-      <div className={styles.card}>
-        <div className={styles.topRow}>
-          <h2 id="submit-title" className={styles.heading} tabIndex={-1}>
-            スポットを投稿
-          </h2>
+      {(auth === null || auth.status === 'loading') && (
+        <p className={styles.text} role="status">
+          読み込み中…
+        </p>
+      )}
+
+      {auth?.status === 'unavailable' && (
+        <p className={styles.text}>
+          ログインは準備中です。準備ができると、休憩できる場所を投稿できるようになります。
+        </p>
+      )}
+
+      {auth?.status === 'signedOut' && (
+        <>
+          <p className={styles.text}>
+            休憩できる場所を投稿できます。投稿は、他の利用者
+            {CONFIRMS_TO_PUBLISH}
+            人の確認、または運営者の承認で公開されます。投稿と確認にはログインが必要です。
+          </p>
           <button
             type="button"
-            className={styles.closeIcon}
-            aria-label="スポットの投稿を閉じる"
-            onClick={onClose}
+            className={styles.primary}
+            onClick={onRequestLogin}
           >
-            ×
+            ログインして投稿する
           </button>
-        </div>
+        </>
+      )}
 
-        {(auth === null || auth.status === 'loading') && (
-          <p className={styles.text} role="status">
-            読み込み中…
-          </p>
-        )}
-
-        {auth?.status === 'unavailable' && (
-          <p className={styles.text}>
-            ログインは準備中です。準備ができると、休憩できる場所を投稿できるようになります。
-          </p>
-        )}
-
-        {auth?.status === 'signedOut' && (
-          <>
-            <p className={styles.text}>
-              休憩できる場所を投稿できます。投稿は、他の利用者
-              {CONFIRMS_TO_PUBLISH}
-              人の確認、または運営者の承認で公開されます。投稿と確認にはログインが必要です。
-            </p>
+      {signedIn && (
+        <>
+          <div className={styles.tabs} role="group" aria-label="表示の切り替え">
             <button
               type="button"
-              className={styles.primary}
-              onClick={onRequestLogin}
+              className={styles.tab}
+              aria-pressed={tab === 'form'}
+              onClick={() => setTab('form')}
             >
-              ログインして投稿する
+              投稿する
             </button>
-          </>
-        )}
-
-        {signedIn && (
-          <>
-            <div
-              className={styles.tabs}
-              role="group"
-              aria-label="表示の切り替え"
+            <button
+              type="button"
+              className={styles.tab}
+              aria-pressed={tab === 'pending'}
+              onClick={() => setTab('pending')}
             >
-              <button
-                type="button"
-                className={styles.tab}
-                aria-pressed={tab === 'form'}
-                onClick={() => setTab('form')}
-              >
-                投稿する
-              </button>
-              <button
-                type="button"
-                className={styles.tab}
-                aria-pressed={tab === 'pending'}
-                onClick={() => setTab('pending')}
-              >
-                確認待ち
-              </button>
-            </div>
+              確認待ち
+            </button>
+          </div>
 
-            {tab === 'form' && (
-              <form className={styles.form} onSubmit={submit}>
-                <div className={styles.place}>
-                  {/* 送る場所が決まっていない（地図の中心が伝わっていない、目印の場所のまま）ときは未定 */}
-                  <strong>
-                    {center === null ? '場所：未定' : '場所：いまの地図の中心'}
-                  </strong>
-                  <p>
-                    場所を変えるときは、シートを閉じて地図を動かし、「投稿の続きを書く」から開き直してください。このシートを閉じても、書きかけの内容は残ります。
+          {tab === 'form' && (
+            <form className={styles.form} onSubmit={submit}>
+              <div className={styles.place}>
+                {/* 送る場所が決まっていない（地図の中心が伝わっていない、目印の場所のまま）ときは未定 */}
+                <strong>
+                  {center === null ? '場所：未定' : '場所：いまの地図の中心'}
+                </strong>
+                <p>
+                  場所を変えるときは、シートを閉じて地図を動かし、「投稿の続きを書く」から開き直してください。このシートを閉じても、書きかけの内容は残ります。
+                </p>
+                <p>
+                  現在地を表示したまま投稿すると、その位置が公開されます。自宅など知られたくない場所では、地図を動かしてから投稿してください。
+                </p>
+                {center === null && openedOnPreview && (
+                  <p className={styles.error}>
+                    確認待ちの投稿の目印の場所では投稿できません。シートを閉じて地図を動かしてから開き直してください。
                   </p>
-                  <p>
-                    現在地を表示したまま投稿すると、その位置が公開されます。自宅など知られたくない場所では、地図を動かしてから投稿してください。
+                )}
+                {center === null && !openedOnPreview && (
+                  <p className={styles.error}>
+                    地図を読み込めていないため、場所を決められません。地図が表示されてから、もう一度開いてください。
                   </p>
-                  {center === null && openedOnPreview && (
-                    <p className={styles.error}>
-                      確認待ちの投稿の目印の場所では投稿できません。シートを閉じて地図を動かしてから開き直してください。
-                    </p>
-                  )}
-                  {center === null && !openedOnPreview && (
-                    <p className={styles.error}>
-                      地図を読み込めていないため、場所を決められません。地図が表示されてから、もう一度開いてください。
-                    </p>
-                  )}
-                  {center !== null && !inBounds && (
-                    <p className={styles.error}>
-                      地図の中心が名古屋周辺の範囲の外にあるため、投稿できません。地図を名古屋周辺に動かしてください。
-                    </p>
-                  )}
-                </div>
+                )}
+                {center !== null && !inBounds && (
+                  <p className={styles.error}>
+                    地図の中心が名古屋周辺の範囲の外にあるため、投稿できません。地図を名古屋周辺に動かしてください。
+                  </p>
+                )}
+              </div>
 
-                <label className={styles.label} htmlFor="submit-name">
-                  名前
-                </label>
-                <input
-                  id="submit-name"
-                  className={styles.input}
-                  type="text"
-                  value={draft.name}
-                  maxLength={MAX_SUBMISSION_NAME_LENGTH}
-                  placeholder="例：◯◯公園の東側のベンチ"
-                  autoComplete="off"
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                />
+              <label className={styles.label} htmlFor="submit-name">
+                名前
+              </label>
+              <input
+                id="submit-name"
+                className={styles.input}
+                type="text"
+                value={draft.name}
+                maxLength={MAX_SUBMISSION_NAME_LENGTH}
+                placeholder="例：◯◯公園の東側のベンチ"
+                autoComplete="off"
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              />
 
-                <label className={styles.label} htmlFor="submit-category">
-                  種類
-                </label>
-                <select
-                  id="submit-category"
-                  className={styles.input}
-                  value={draft.category}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      category: e.target.value as SpotCategory,
-                    })
-                  }
-                >
-                  {(Object.keys(categories) as SpotCategory[]).map((key) => (
+              <label className={styles.label} htmlFor="submit-category">
+                種類
+              </label>
+              <select
+                id="submit-category"
+                className={styles.input}
+                value={draft.category}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    category: e.target.value as SpotCategory,
+                  })
+                }
+              >
+                {(Object.keys(categories) as SpotCategory[]).map((key) => (
+                  <option key={key} value={key}>
+                    {categories[key]}
+                  </option>
+                ))}
+              </select>
+
+              <label className={styles.label} htmlFor="submit-cost">
+                料金
+              </label>
+              <select
+                id="submit-cost"
+                className={styles.input}
+                value={draft.cost}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    cost: e.target.value as SubmissionCost,
+                  })
+                }
+              >
+                {(Object.keys(submissionCostLabels) as SubmissionCost[]).map(
+                  (key) => (
                     <option key={key} value={key}>
-                      {categories[key]}
+                      {submissionCostLabels[key]}
                     </option>
-                  ))}
-                </select>
+                  ),
+                )}
+              </select>
 
-                <label className={styles.label} htmlFor="submit-cost">
-                  料金
-                </label>
-                <select
-                  id="submit-cost"
-                  className={styles.input}
-                  value={draft.cost}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      cost: e.target.value as SubmissionCost,
-                    })
-                  }
-                >
-                  {(Object.keys(submissionCostLabels) as SubmissionCost[]).map(
-                    (key) => (
-                      <option key={key} value={key}>
-                        {submissionCostLabels[key]}
-                      </option>
-                    ),
-                  )}
-                </select>
+              <label className={styles.label} htmlFor="submit-note">
+                メモ（目印や行き方。書かなくてもよい）
+              </label>
+              <textarea
+                id="submit-note"
+                className={styles.input}
+                value={draft.note}
+                maxLength={MAX_SUBMISSION_NOTE_LENGTH}
+                rows={3}
+                onChange={(e) => setDraft({ ...draft, note: e.target.value })}
+              />
 
-                <label className={styles.label} htmlFor="submit-note">
-                  メモ（目印や行き方。書かなくてもよい）
-                </label>
-                <textarea
-                  id="submit-note"
-                  className={styles.input}
-                  value={draft.note}
-                  maxLength={MAX_SUBMISSION_NOTE_LENGTH}
-                  rows={3}
-                  onChange={(e) => setDraft({ ...draft, note: e.target.value })}
-                />
-
-                <p className={styles.small}>
-                  {/* サーバーが保存する名前と同じ整え方（前後の空白を除き、40文字まで） */}
-                  {userName
-                    ? `アカウントの表示名「${userName}」で公開されます。`
-                    : '「利用者」という名前で公開されます。'}
-                  写真やURLは投稿できません。
-                </p>
-                {confirmingLocation ? (
-                  <>
-                    <p
-                      id="submit-location-note"
-                      role="status"
-                      className={styles.error}
-                    >
-                      この場所は現在地とほぼ同じです。現在地が公開されます。投稿しますか？
-                    </p>
-                    <div className={styles.itemActions}>
-                      <button
-                        type="button"
-                        className={styles.secondary}
-                        disabled={busy}
-                        onClick={send}
-                      >
-                        現在地のまま投稿する
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.secondary}
-                        ref={focusOnMount}
-                        aria-describedby="submit-location-note"
-                        onClick={() => {
-                          setConfirmingLocation(false);
-                          setReturnFocusTo('location');
-                        }}
-                      >
-                        やめる
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <button
-                    type="submit"
-                    className={styles.primary}
-                    ref={returnFocusRef('location')}
-                    disabled={
-                      busy || !inBounds || draft.name.trim().length === 0
-                    }
+              <p className={styles.small}>
+                {/* サーバーが保存する名前と同じ整え方（前後の空白を除き、40文字まで） */}
+                {userName
+                  ? `アカウントの表示名「${userName}」で公開されます。`
+                  : '「利用者」という名前で公開されます。'}
+                写真やURLは投稿できません。
+              </p>
+              {confirmingLocation ? (
+                <>
+                  <p
+                    id="submit-location-note"
+                    role="status"
+                    className={styles.error}
                   >
-                    {/* 切り替えの「投稿する」と名前が重ならないようにしている */}
-                    この場所を投稿する
-                  </button>
-                )}
-              </form>
-            )}
-
-            {tab === 'pending' && (
-              <>
-                <p className={styles.small}>
-                  実際に行って確かめた場所だけ、「この場所は正しい」を押してください。
-                  {CONFIRMS_TO_PUBLISH}人の確認がそろうと公開されます。
-                  {`確認・報告は、アカウントを作ってから${MIN_ACCOUNT_AGE_HOURS}時間たつとできます。`}
-                </p>
-                {pending.status === 'loading' && (
-                  <p className={styles.text} role="status">
-                    読み込み中…
+                    この場所は現在地とほぼ同じです。現在地が公開されます。投稿しますか？
                   </p>
-                )}
-                {pending.status === 'unavailable' && (
-                  <p className={styles.text}>{pending.message}</p>
-                )}
-                {pending.status === 'ready' && (
-                  <>
-                    <h3 className={styles.listTitle}>あなたの投稿</h3>
-                    {mine.length === 0 ? (
-                      <p className={styles.text}>まだ投稿はありません。</p>
-                    ) : (
-                      <ul className={styles.list}>{mine.map(renderItem)}</ul>
-                    )}
-                    <h3 className={styles.listTitle}>
-                      ほかの人の確認待ち（長く待っている順）
-                    </h3>
-                    {others.length === 0 ? (
-                      <p className={styles.text}>
-                        確認待ちの投稿はありません。
-                      </p>
-                    ) : (
-                      <ul className={styles.list}>{others.map(renderItem)}</ul>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </>
-        )}
+                  <div className={styles.itemActions}>
+                    <button
+                      type="button"
+                      className={styles.secondary}
+                      disabled={busy}
+                      onClick={send}
+                    >
+                      現在地のまま投稿する
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.secondary}
+                      ref={focusOnMount}
+                      aria-describedby="submit-location-note"
+                      onClick={() => {
+                        setConfirmingLocation(false);
+                        setReturnFocusTo('location');
+                      }}
+                    >
+                      やめる
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="submit"
+                  className={styles.primary}
+                  ref={returnFocusRef('location')}
+                  disabled={busy || !inBounds || draft.name.trim().length === 0}
+                >
+                  {/* 切り替えの「投稿する」と名前が重ならないようにしている */}
+                  この場所を投稿する
+                </button>
+              )}
+            </form>
+          )}
 
-        {notice && (
-          <p role="status" className={styles.notice}>
-            {notice}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className={styles.error}>
-            {error}
-          </p>
-        )}
-      </div>
-    </div>
+          {tab === 'pending' && (
+            <>
+              <p className={styles.small}>
+                実際に行って確かめた場所だけ、「この場所は正しい」を押してください。
+                {CONFIRMS_TO_PUBLISH}人の確認がそろうと公開されます。
+                {`確認・報告は、アカウントを作ってから${MIN_ACCOUNT_AGE_HOURS}時間たつとできます。`}
+              </p>
+              {pending.status === 'loading' && (
+                <p className={styles.text} role="status">
+                  読み込み中…
+                </p>
+              )}
+              {pending.status === 'unavailable' && (
+                <p className={styles.text}>{pending.message}</p>
+              )}
+              {pending.status === 'ready' && (
+                <>
+                  <h3 className={styles.listTitle}>あなたの投稿</h3>
+                  {mine.length === 0 ? (
+                    <p className={styles.text}>まだ投稿はありません。</p>
+                  ) : (
+                    <ul className={styles.list}>{mine.map(renderItem)}</ul>
+                  )}
+                  <h3 className={styles.listTitle}>
+                    ほかの人の確認待ち（長く待っている順）
+                  </h3>
+                  {others.length === 0 ? (
+                    <p className={styles.text}>確認待ちの投稿はありません。</p>
+                  ) : (
+                    <ul className={styles.list}>{others.map(renderItem)}</ul>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {notice && (
+        <p role="status" className={styles.notice}>
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </ModalSheet>
   );
 }

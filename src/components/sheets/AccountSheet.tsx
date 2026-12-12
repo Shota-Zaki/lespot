@@ -9,6 +9,7 @@ import {
   type AuthState,
 } from '../../lib/authClient';
 import { deleteAccount } from '../../lib/userApi';
+import { ModalSheet } from './ModalSheet';
 import styles from './AccountSheet.module.css';
 
 const PROVIDER_LABELS: Record<AuthProvider, string> = {
@@ -85,137 +86,122 @@ export function AccountSheet({
   }
 
   return (
-    <div
-      ref={dialogRef}
-      className={styles.backdrop}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="account-title"
+    <ModalSheet
+      dialogRef={dialogRef}
+      titleId="account-title"
+      title="アカウント"
+      closeLabel="アカウントを閉じる"
+      onClose={onClose}
+      narrow
     >
-      <div className={styles.card}>
-        <div className={styles.topRow}>
-          <h2 id="account-title" className={styles.heading} tabIndex={-1}>
-            アカウント
-          </h2>
-          <button
-            type="button"
-            className={styles.closeIcon}
-            aria-label="アカウントを閉じる"
-            onClick={onClose}
-          >
-            ×
-          </button>
-        </div>
-
-        {state.status === 'loading' && (
-          <p className={styles.text} role="status">
-            読み込み中…
-          </p>
-        )}
-
-        {state.status === 'unavailable' && (
-          <p className={styles.text}>
-            ログインは準備中です。地図・一覧・スポットの詳細はログインなしで使えます。
-          </p>
-        )}
-
-        {state.status === 'signedOut' && (
-          <>
-            <p className={styles.text}>
-              ログインすると、口コミやスポットの投稿ができるようになります。地図や一覧はログインなしで使えます。
-            </p>
-            <div className={styles.actions}>
-              {(['google', 'line'] as const)
-                .filter((p) => state.providers[p])
-                .map((provider) => (
-                  <button
-                    key={provider}
-                    type="button"
-                    className={`${styles.providerButton} ${styles[provider]}`}
-                    disabled={busy}
-                    onClick={() => void handleSignIn(provider)}
-                  >
-                    {PROVIDER_LABELS[provider]}
-                  </button>
-                ))}
-            </div>
-          </>
-        )}
-
-        {state.status === 'signedIn' && !confirmingDelete && (
-          <>
-            <p className={styles.text}>
-              <strong>{state.user.name || '利用者'}</strong>
-              さんとしてログインしています。
-            </p>
-            <div className={styles.actions}>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={busy}
-                onClick={() => void handleSignOut()}
-              >
-                ログアウト
-              </button>
-              <button
-                type="button"
-                className={styles.dangerLink}
-                disabled={busy}
-                ref={returnFocusRef('delete')}
-                onClick={() => {
-                  setReturnFocusTo(null);
-                  setConfirmingDelete(true);
-                }}
-              >
-                アカウントを削除する
-              </button>
-            </div>
-          </>
-        )}
-
-        {state.status === 'signedIn' && confirmingDelete && (
-          <>
-            <p id="account-delete-note" className={styles.text}>
-              アカウントを削除すると、保存済みの場所、あなたが書いた口コミ、あなたが投稿したスポットがすべて消えます。元に戻すことはできません。
-            </p>
-            <div className={styles.actions}>
-              <button
-                type="button"
-                className={styles.dangerButton}
-                disabled={busy}
-                onClick={() => void handleDeleteAccount()}
-              >
-                削除する
-              </button>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={busy}
-                ref={focusOnMount}
-                aria-describedby="account-delete-note"
-                onClick={cancelDelete}
-              >
-                やめる
-              </button>
-            </div>
-          </>
-        )}
-
-        <p className={styles.legal}>
-          <a href="/terms.html" target="_blank" rel="noopener">
-            利用規約
-          </a>
-          <a href="/privacy.html" target="_blank" rel="noopener">
-            プライバシーポリシー
-          </a>
+      {state.status === 'loading' && (
+        <p className={styles.text} role="status">
+          読み込み中…
         </p>
+      )}
 
-        {error && (
-          <p role="alert" className={styles.error}>
-            {error}
+      {state.status === 'unavailable' && (
+        <p className={styles.text}>
+          ログインは準備中です。地図・一覧・スポットの詳細はログインなしで使えます。
+        </p>
+      )}
+
+      {state.status === 'signedOut' && (
+        <>
+          <p className={styles.text}>
+            ログインすると、口コミやスポットの投稿ができるようになります。地図や一覧はログインなしで使えます。
           </p>
-        )}
-      </div>
-    </div>
+          <div className={styles.actions}>
+            {(['google', 'line'] as const)
+              .filter((p) => state.providers[p])
+              .map((provider) => (
+                <button
+                  key={provider}
+                  type="button"
+                  className={`${styles.providerButton} ${styles[provider]}`}
+                  disabled={busy}
+                  onClick={() => void handleSignIn(provider)}
+                >
+                  {PROVIDER_LABELS[provider]}
+                </button>
+              ))}
+          </div>
+        </>
+      )}
+
+      {state.status === 'signedIn' && !confirmingDelete && (
+        <>
+          <p className={styles.text}>
+            <strong>{state.user.name || '利用者'}</strong>
+            さんとしてログインしています。
+          </p>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              disabled={busy}
+              onClick={() => void handleSignOut()}
+            >
+              ログアウト
+            </button>
+            <button
+              type="button"
+              className={styles.dangerLink}
+              disabled={busy}
+              ref={returnFocusRef('delete')}
+              onClick={() => {
+                setReturnFocusTo(null);
+                setConfirmingDelete(true);
+              }}
+            >
+              アカウントを削除する
+            </button>
+          </div>
+        </>
+      )}
+
+      {state.status === 'signedIn' && confirmingDelete && (
+        <>
+          <p id="account-delete-note" className={styles.text}>
+            アカウントを削除すると、保存済みの場所、あなたが書いた口コミ、あなたが投稿したスポットがすべて消えます。元に戻すことはできません。
+          </p>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={styles.dangerButton}
+              disabled={busy}
+              onClick={() => void handleDeleteAccount()}
+            >
+              削除する
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              disabled={busy}
+              ref={focusOnMount}
+              aria-describedby="account-delete-note"
+              onClick={cancelDelete}
+            >
+              やめる
+            </button>
+          </div>
+        </>
+      )}
+
+      <p className={styles.legal}>
+        <a href="/terms.html" target="_blank" rel="noopener">
+          利用規約
+        </a>
+        <a href="/privacy.html" target="_blank" rel="noopener">
+          プライバシーポリシー
+        </a>
+      </p>
+
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </ModalSheet>
   );
 }
