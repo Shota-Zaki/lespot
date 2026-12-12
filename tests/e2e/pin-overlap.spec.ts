@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { spot } from '../fixtures';
+import { hasWebGl } from './helpers';
 
 /**
  * 近くに並んだピンを、どれも押せること。地図にスポット名を出さず、種類を記号と色で見分けられること（2026-12-11）。
@@ -61,13 +62,6 @@ test.beforeEach(async ({ page }) => {
     r.fulfill({ json: { submissions: [] } }),
   );
 });
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
-}
 
 const pinOf = (page: Page, id: string) =>
   page.locator(`button[data-spot-id="${id}"]`);

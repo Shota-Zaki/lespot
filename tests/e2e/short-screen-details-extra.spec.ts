@@ -7,6 +7,7 @@ import {
   type Route,
 } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { bar, placeSheet, hasWebGl } from './helpers';
 
 // 背の低い画面の「詳細を見る」と利用者の投稿の詳細を、利用者の操作（指のスワイプ・ホイール・Tab・Escape）と
 // ログインあり・なしで確かめる（2026-12-08、テスト役）。
@@ -52,9 +53,6 @@ const USER = {
   updatedAt: '2026-12-01T00:00:00.000Z',
 };
 
-const bar = (page: Page) => page.locator('[data-notice-bar]');
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
 const submissionSheet = (page: Page) =>
   page.locator('section[aria-labelledby="selected-submission-title"]');
 const sourceSummary = (page: Page) =>
@@ -341,13 +339,6 @@ for (const { size, font, desktop } of LOW) {
 }
 
 // ---- 利用者の投稿の詳細（ログインあり・なし） ----
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
-}
 
 async function openLongPost(
   page: Page,

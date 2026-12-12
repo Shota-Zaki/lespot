@@ -1,5 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import {
+  bar,
+  closeNotice,
+  listButton,
+  results,
+  resultsGrip,
+  sheetHeight,
+} from './helpers';
 
 // notice-over-sheet-top.spec.ts の追加の確認（テスト役、2026-12-12）。
 // スマホ幅で、知らせがシートの上端の帯（つまみ・見出し・×）をふさがないことを、
@@ -44,23 +52,10 @@ test.beforeEach(async ({ page }, testInfo) => {
   );
 });
 
-const bar = (page: Page) => page.locator('[data-notice-bar]');
-const closeNotice = (page: Page) =>
-  page.getByRole('button', { name: '通知を閉じる' });
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
-const results = (page: Page) => page.locator('#results');
-const resultsGrip = (page: Page) =>
-  results(page).getByRole('button', { name: 'シートを拡大または縮小' });
-
 async function hold(page: Page, text: string) {
   await expect(bar(page)).toContainText(text);
   await closeNotice(page).focus();
   await expect(closeNotice(page)).toBeFocused();
-}
-
-async function sheetHeight(page: Page) {
-  return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
 async function settledList(page: Page) {

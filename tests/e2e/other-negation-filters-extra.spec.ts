@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { listButton } from './helpers';
 
 // 喫煙・Wi-Fi・空調・椅子の種類の文の打ち消し（2026-12-08）を、ビルドした利用者画面で確かめる（テスト役の追加観点）。
 // /api/spots は page.route で差し替える。設備の文を差し替えた合成の応答はこのテストの中だけで使う。
@@ -16,8 +17,6 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
 };
 const name = (id: string) => data.spots.find((s) => s.id === id)!.name;
 
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const quick = (page: Page, label: string) =>
   page.getByRole('button', { name: label, exact: true });
 const expectCount = (page: Page, count: number) =>

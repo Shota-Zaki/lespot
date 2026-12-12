@@ -1,5 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import {
+  type Box,
+  bar,
+  closeNotice,
+  listButton,
+  results,
+  resultsGrip,
+  placeSheet,
+  sheetHeight,
+} from './helpers';
 
 // スマホ幅で、知らせ（トースト）がシートの上端の帯（つまみ・見出し・×）をふさがない（2026-12-12）。
 // 置き場所は上から順に：パネルの上 → 既定の位置（帯に重ならないとき）→ 帯のすぐ下
@@ -19,7 +29,6 @@ const DENIED =
   '位置情報が許可されていません。ブラウザの設定で許可すると、現在地から探せます。';
 type Size = { width: number; height: number };
 type State = 'half' | 'peek' | 'full' | 'place' | 'expanded';
-type Box = { x: number; y: number; width: number; height: number };
 
 const SIZES: Size[] = [
   { width: 390, height: 600 },
@@ -41,26 +50,11 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const bar = (page: Page) => page.locator('[data-notice-bar]');
-const closeNotice = (page: Page) =>
-  page.getByRole('button', { name: '通知を閉じる' });
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
-const results = (page: Page) => page.locator('#results');
-const resultsGrip = (page: Page) =>
-  results(page).getByRole('button', { name: 'シートを拡大または縮小' });
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
-
 /** 知らせが出ていて、8秒で消えないよう「通知を閉じる」にフォーカスを置く */
 async function holdNotice(page: Page) {
   await expect(bar(page)).toContainText(DENIED);
   await closeNotice(page).focus();
   await expect(closeNotice(page)).toBeFocused();
-}
-
-async function sheetHeight(page: Page) {
-  return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
 /** 一覧ボタンで一覧を開き、高さが落ち着くまで待つ */

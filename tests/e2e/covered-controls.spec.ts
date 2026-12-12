@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
 import {
   listButton,
   results,
   resultsGrip,
   sheetHeight,
   hasWebGl,
+  expectNoAxeViolations,
 } from './helpers';
 
 // スマホの作り（幅 799px 以下）で、一覧・詳細・投稿の詳細・情報のシートに完全に覆われた部品
@@ -452,10 +452,6 @@ async function expectRule(page: Page) {
     ).toHaveCount(0);
   }
   return judged;
-}
-
-async function expectNoAxeViolations(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
 async function expectNoHorizontalScroll(page: Page) {

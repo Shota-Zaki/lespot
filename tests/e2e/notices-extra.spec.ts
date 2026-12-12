@@ -1,5 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import {
+  type Box,
+  bar,
+  closeNotice,
+  listButton,
+  hasWebGl,
+  intersects,
+} from './helpers';
 
 // 画面の知らせ（トースト）の追加の確認（2026-12-08、テスト役）。tests/e2e/notices.spec.ts に無い操作。
 // 画面の大きさをテストごとに決めるので、desktop のプロジェクトだけで動かす。
@@ -16,25 +24,11 @@ const SUCCESS = '現在地を中心に表示しました。';
 const UNAVAILABLE =
   '現在地を取得できませんでした。もう一度試すか、地域を選んでください。';
 
-type Box = { x: number; y: number; width: number; height: number };
-const bar = (page: Page) => page.locator('[data-notice-bar]');
-const closeNotice = (page: Page) =>
-  page.getByRole('button', { name: '通知を閉じる' });
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const heading = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { name, level: 2 });
 const share = (page: Page) =>
   page.getByRole('button', { name: '共有', exact: true });
 
-function intersects(a: Box, b: Box) {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
 async function settle(page: Page) {
   await page.evaluate(
     () =>
@@ -45,12 +39,6 @@ async function settle(page: Page) {
 }
 async function ready(page: Page) {
   await expect(listButton(page)).toHaveAttribute('aria-label', /（\d+件）/);
-}
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
 }
 /**
  * 起動時の知らせが動き終わるまで待つ。地図は遅れて読み込み、地図が出た後（0〜150ms）に知らせが
