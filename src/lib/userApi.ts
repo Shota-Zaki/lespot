@@ -1,19 +1,27 @@
 // お気に入り・口コミ・アカウント削除の API 呼び出し（Cloudflare Worker の /api/*）。
 // Vercel 版や開発サーバーなど API が無い環境では ApiError になる。呼び出し側で「準備中」として扱う。
 
-export interface Review {
-  id: string;
-  authorName: string;
-  body: string;
-  createdAt: string;
-}
+import { z } from 'zod';
+import { validItemsIn } from './responseSchemas';
+
+const reviewSchema = z.object({
+  id: z.string(),
+  authorName: z.string(),
+  body: z.string(),
+  createdAt: z.string(),
+});
+
+export type Review = z.infer<typeof reviewSchema>;
+
+/** hidden は true のときだけ true */
+const ownReviewSchema = z.object({
+  id: z.string(),
+  spotId: z.string(),
+  hidden: z.boolean().catch(false),
+});
 
 /** 自分が書いた口コミ。hidden は通報で非公開にされている状態 */
-export interface OwnReview {
-  id: string;
-  spotId: string;
-  hidden: boolean;
-}
+export type OwnReview = z.infer<typeof ownReviewSchema>;
 
 export class ApiError extends Error {
   constructor(
@@ -65,24 +73,6 @@ function stringArray(value: unknown): string[] {
     : [];
 }
 
-function parseReview(value: unknown): Review | null {
-  if (!value || typeof value !== 'object') return null;
-  const v = value as Record<string, unknown>;
-  if (
-    typeof v.id !== 'string' ||
-    typeof v.authorName !== 'string' ||
-    typeof v.body !== 'string' ||
-    typeof v.createdAt !== 'string'
-  )
-    return null;
-  return {
-    id: v.id,
-    authorName: v.authorName,
-    body: v.body,
-    createdAt: v.createdAt,
-  };
-}
-
 export async function fetchFavorites(): Promise<string[]> {
   const data = (await request('/api/favorites')) as { spotIds?: unknown };
   return stringArray(data?.spotIds);
@@ -106,40 +96,32 @@ export async function fetchReviews(
   spotId: string,
   fresh = false,
 ): Promise<Review[]> {
-  const data = (await request(
+  const data = await request(
     `/api/reviews?spotId=${encodeURIComponent(spotId)}`,
     'GET',
     undefined,
     fresh ? 'no-store' : undefined,
-  )) as { reviews?: unknown };
-  if (!Array.isArray(data?.reviews)) throw new ApiError(0, '形式が不正です');
-  return data.reviews
-    .map(parseReview)
-    .filter((review): review is Review => review !== null);
+  );
+  const reviews = validItemsIn(data, 'reviews', reviewSchema);
+  if (!reviews) throw new ApiError(0, '形式が不正です');
+  return reviews;
 }
 
 /** 自分が書いた口コミ（非公開にされたものを含む） */
 export async function fetchOwnReviews(): Promise<OwnReview[]> {
-  const data = (await request('/api/reviews/mine')) as { reviews?: unknown };
-  if (!Array.isArray(data?.reviews)) return [];
-  return data.reviews.flatMap((item) => {
-    const v = (item ?? {}) as Record<string, unknown>;
-    return typeof v.id === 'string' && typeof v.spotId === 'string'
-      ? [{ id: v.id, spotId: v.spotId, hidden: v.hidden === true }]
-      : [];
-  });
+  const data = await request('/api/reviews/mine');
+  return validItemsIn(data, 'reviews', ownReviewSchema) ?? [];
 }
 
 export async function postReview(
   spotId: string,
   body: string,
 ): Promise<Review> {
-  const data = (await request('/api/reviews', 'POST', { spotId, body })) as {
-    review?: unknown;
-  };
-  const review = parseReview(data?.review);
-  if (!review) throw new ApiError(0, '形式が不正です');
-  return review;
+  const parsed = z
+    .object({ review: reviewSchema })
+    .safeParse(await request('/api/reviews', 'POST', { spotId, body }));
+  if (!parsed.success) throw new ApiError(0, '形式が不正です');
+  return parsed.data.review;
 }
 
 export async function deleteReview(id: string): Promise<void> {

@@ -67,7 +67,9 @@
 
 ## 残り作業
 
-- push と PR 作成（PR #67 が main に入ってから、`git merge origin/main` をして行う）。
+- ~~push と PR 作成~~：PR #68 として 2026-12-12 に main へマージ済み（CI の E2E は1回目が制限時間25分で打ち切られ、失敗0件のまま再実行で成功）。
+- ~~本番反映~~：2026-12-12、main（f0d5eac）を `npx wrangler deploy`（Version ID 58ecf601-cc76-43b8-afb7-f854701cdab6。D1 のマイグレーションの追加なし）。`npm run check:live` は OK 18件・WARN 0件・FAIL 0件。公開URLで `/api/spots` 200、ログインなしの `/api/favorites` と `/api/admin/spots` 401、`/api/reviews?spotId=-a` 400、`/api/nope` 404。
+- 本番で未確認：失敗時のログが Cloudflare のログに出ること（失敗を起こす手段が無いため）。
 - 次の PR：PR3（応答の検証を zod にそろえる）。
 - オーナーに確認したい点：`readJson()` が本文 `"too_large"` を「大きすぎる」と取り違える件を直すか（直すと、利用者の API で本文 `"too_large"` の応答が 413 から 400 に変わる。そのあとなら `adminPut` も `readJson()` にできる）。
 - 気づいた点（今回は直していない）：`logText` は切る位置がサロゲートペアの途中になりうる（計画に記載済み）。

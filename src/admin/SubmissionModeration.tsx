@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { z } from 'zod';
+import type { AdminSubmission as WorkerAdminSubmission } from '../../worker/submissions';
 import { categories, submissionCostLabels } from '../lib/config';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { focusOnMount } from '../lib/focusOnMount';
+import { anyNumber, validItemsIn, type Accepts } from '../lib/responseSchemas';
 import { adminRequest } from './adminApi';
 import styles from './Admin.module.css';
 
@@ -11,46 +14,42 @@ import styles from './Admin.module.css';
 type Status = 'pending' | 'published' | 'hidden';
 type Action = 'publish' | 'hide' | 'delete';
 
-interface AdminSubmission {
-  id: string;
-  name: string;
-  category: string;
-  lat: number;
-  lon: number;
-  cost: string;
-  note: string;
-  authorName: string;
-  status: Status;
-  publishedBy: 'users' | 'admin' | null;
-  createdAt: string;
-  confirms: number;
-  wrongs: number;
-}
-
 const STATUS_LABELS: Record<Status, string> = {
   pending: '確認待ち',
   published: '公開中',
   hidden: '非公開',
 };
 
+/**
+ * category は知らない値でも通す（そのまま表示する）。cost と publishedBy は確かめない
+ * （読めなくてもその1件を捨てず、料金は「未確認」として表示する）。
+ */
+const adminSubmissionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  category: z.string(),
+  lat: anyNumber,
+  lon: anyNumber,
+  cost: z.unknown().optional(),
+  note: z.string(),
+  authorName: z.string(),
+  // z.enum にすると、手書きの確認（in）が通していた値（文字列にすると合う配列など）を断るようになる。
+  // 受け入れ方を変えないために、同じ確認のままにしてある
+  status: z.custom<Status>((value) => String(value) in STATUS_LABELS),
+  publishedBy: z.unknown().optional(),
+  createdAt: z.string(),
+  confirms: anyNumber,
+  wrongs: anyNumber,
+});
+
+/** Worker が返す投稿（worker/submissions.ts）が代入できなくなると、ここで型エラーになる */
+type AdminSubmission = Accepts<
+  z.infer<typeof adminSubmissionSchema>,
+  WorkerAdminSubmission
+>;
+
 function parseSubmissions(payload: unknown): AdminSubmission[] {
-  const list = (payload as { submissions?: unknown } | null)?.submissions;
-  if (!Array.isArray(list)) return [];
-  return list.filter(
-    (item): item is AdminSubmission =>
-      Boolean(item) &&
-      typeof (item as AdminSubmission).id === 'string' &&
-      typeof (item as AdminSubmission).name === 'string' &&
-      typeof (item as AdminSubmission).category === 'string' &&
-      typeof (item as AdminSubmission).lat === 'number' &&
-      typeof (item as AdminSubmission).lon === 'number' &&
-      typeof (item as AdminSubmission).note === 'string' &&
-      typeof (item as AdminSubmission).authorName === 'string' &&
-      typeof (item as AdminSubmission).createdAt === 'string' &&
-      typeof (item as AdminSubmission).confirms === 'number' &&
-      typeof (item as AdminSubmission).wrongs === 'number' &&
-      (item as AdminSubmission).status in STATUS_LABELS,
-  );
+  return validItemsIn(payload, 'submissions', adminSubmissionSchema) ?? [];
 }
 
 export function SubmissionModeration({ token }: { token: string }) {
@@ -137,8 +136,9 @@ export function SubmissionModeration({ token }: { token: string }) {
                 {(categories as Record<string, string>)[item.category] ??
                   item.category}
                 ・料金：
-                {(submissionCostLabels as Record<string, string>)[item.cost] ??
-                  submissionCostLabels.unknown}
+                {(submissionCostLabels as Record<string, string>)[
+                  String(item.cost)
+                ] ?? submissionCostLabels.unknown}
               </p>
               {item.note && <p>{item.note}</p>}
               <small className={styles.telemetryMeta}>
