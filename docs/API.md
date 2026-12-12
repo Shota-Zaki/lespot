@@ -50,6 +50,13 @@
 
 口コミ（`/api/reviews`）・お気に入り（`/api/favorites`）・アカウント削除（`/api/account`）・管理用の口コミ（`/api/admin/reviews`）・投稿（`/api/submissions`）・管理用の投稿（`/api/admin/submissions`）は [CLOUDFLARE.md](CLOUDFLARE.md) の表のとおり。本文は `Content-Length` と文字数の両方で20,000まで（超えると413。`worker/http.ts` の `MAX_USER_BODY`）。回数を超えると429。
 
+## 回数制限・HSTS・https への転送（2026-12-12）
+
+- 書き込み（`/api/*` の GET・HEAD 以外。`/api/auth/*` と `/api/admin/*` を除く）は送信元 IP ごと（IPv6 は /64 ごと）に60秒で60回、`/api/admin/*`（すべてのメソッド）は60秒で30回まで（仮。拠点ごとのおおよその上限）。超えると、ログインや管理キーを確かめる前に 429 `{ "error": "短い時間に送信が多すぎます。しばらく待ってからもう一度お試しください" }`（`Cache-Control: no-store`）。詳しくは [CLOUDFLARE.md](CLOUDFLARE.md) の「回数制限と HSTS」。
+- Worker の中で受け止めそこねた例外は、記録して 500 `{ "error": "処理できませんでした" }`（HSTS 付き）を返す。
+- Worker の応答には `Strict-Transport-Security: max-age=31536000` が付く。
+- Worker に http で来た要求（手元を除く：ホストが `localhost`・`127.0.0.1`・`[::1]` か、送信元がループバック・プライベートアドレス）は、同じパス・クエリの https へ転送する（GET・HEAD は 301、それ以外はメソッドと本文を保つ 308）。
+
 ## 旧：静的データ配信契約（2026-10-24 より前の記録）
 
 下は `public/spots.json` を配信していた時期の記述で、もう使っていません。

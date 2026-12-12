@@ -6,6 +6,7 @@ import {
 } from './auth';
 import type { Env } from './d1';
 import {
+  HSTS_VALUE,
   PUBLIC_CACHE_MS,
   apiHeaders,
   authorized,
@@ -20,6 +21,7 @@ import {
   sameOrigin,
   tooLarge,
 } from './http';
+import { rateLimited } from './rateLimit';
 import { getSessionUser, type GetUser } from './session';
 import { loadStored, replaceStored } from './spotStore';
 import { handleSubmissionApi } from './submissionApi';
@@ -109,6 +111,9 @@ export async function handleRequest(
 ): Promise<Response> {
   const { pathname } = new URL(request.url);
   const method = request.method;
+  // 送信元 IP ごとの短い時間の回数制限。ログイン確認（D1）と管理キーの比較より前に止める
+  const limited = await rateLimited(request, env);
+  if (limited) return limited;
   if (pathname === '/api/spots') {
     if (method === 'GET') return getSpots(request, env);
     return notAllowed();
@@ -189,8 +194,71 @@ function missingAsset(): Response {
   });
 }
 
+/** 手元の開発（wrangler dev・テスト）のホスト。http のままでも https へ転送しない */
+const LOCAL_HOSTS: ReadonlySet<string> = new Set([
+  'localhost',
+  '127.0.0.1',
+  '[::1]',
+]);
+
+/**
+ * 手元・同じネットワークの送信元（ループバック・プライベートアドレス）。
+ * wrangler dev は要求の URL のホストを wrangler.jsonc の routes（lespot.zakkolab.com）に書き換え、
+ * cf-connecting-ip に 127.0.0.1 などを入れる（2026-12-12、wrangler 4.171.0 で確認）。
+ * 本番の Cloudflare から来る要求の送信元は、これらにならない。
+ */
+const LOCAL_CLIENT =
+  /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|::1$|::ffff:127\.|f[cd][0-9a-f]{2}:|fe80:)/i;
+
+function isLocalRequest(request: Request, url: URL): boolean {
+  if (LOCAL_HOSTS.has(url.hostname)) return true;
+  const client = request.headers.get('cf-connecting-ip');
+  return client !== null && LOCAL_CLIENT.test(client);
+}
+
+/**
+ * http で来た要求を、同じパス・クエリの https へ転送する。GET・HEAD は 301、それ以外はメソッドと本文を
+ * 保つよう 308。手元の要求は転送しない。
+ * Worker に来るのは /api/* と、dist/ に無いファイル・GET/HEAD 以外の要求だけ（wrangler.jsonc）なので、
+ * ある静的ファイル（/ など）の http はここを通らない。そちらは Cloudflare の「Always Use HTTPS」で転送する。
+ */
+export function httpsRedirect(request: Request): Response | null {
+  const url = new URL(request.url);
+  if (url.protocol !== 'http:' || isLocalRequest(request, url)) return null;
+  url.protocol = 'https:';
+  const keepsMethod = request.method !== 'GET' && request.method !== 'HEAD';
+  return new Response(null, {
+    status: keepsMethod ? 308 : 301,
+    headers: { Location: url.toString(), 'Cache-Control': 'no-store' },
+  });
+}
+
+/**
+ * Worker が返す応答に HSTS を付ける（public/_headers は Worker の応答には付かないため）。
+ * 静的ファイルの応答などヘッダーを変えられないものは、作り直してから付ける。
+ */
+export function withHsts(response: Response): Response {
+  try {
+    response.headers.set('Strict-Transport-Security', HSTS_VALUE);
+    return response;
+  } catch {
+    const copy = new Response(response.body, response);
+    copy.headers.set('Strict-Transport-Security', HSTS_VALUE);
+    return copy;
+  }
+}
+
 export default {
   // Workers は第3引数に実行コンテキストを渡すため、getUser と取り違えないよう包む
-  fetch: (request: Request, env: Env): Promise<Response> =>
-    handleRequest(request, env),
+  fetch: async (request: Request, env: Env): Promise<Response> => {
+    const redirect = httpsRedirect(request);
+    if (redirect) return redirect;
+    try {
+      return withHsts(await handleRequest(request, env));
+    } catch (error) {
+      // 受け止めそこねた例外でも、Cloudflare の既定のエラー（HSTS なし）にせず、記録して 500 を返す
+      logFailure(request, error);
+      return withHsts(json({ error: '処理できませんでした' }, 500));
+    }
+  },
 };

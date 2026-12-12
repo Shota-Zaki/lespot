@@ -1,0 +1,57 @@
+# 送信元 IP ごとの回数制限と HSTS・https への転送（改善案 E1）
+
+日付：2026-12-12　担当：ざき（Claude）　ブランチ：suzaki　PR：未作成
+
+オーナーが 2026-12-12 に改善案 E を推奨案で進めることを承認。計画は改善案 E の E1。指揮役の追加で、Worker に http で来た要求を https へ転送する処理を足した（本番で `http://lespot.zakkolab.com/` が 200 を返すのを指揮役が確認したため）。
+
+## やったこと
+
+- **回数制限（Workers Rate Limiting バインディング）**：`wrangler.jsonc` に `ratelimits` を2つ（`WRITE_RATE_LIMITER` 60秒に60回、`ADMIN_RATE_LIMITER` 60秒に30回。値は仮）。`worker/rateLimit.ts`（新規）で、どの要求をどちらで数えるかを決める。
+  - 書き込み：`/api/*` のうち GET・HEAD 以外。`/api/auth/*`（Better Auth に任せる）と `/api/admin/*` を除く。
+  - 管理：`/api/admin` と `/api/admin/*` のすべてのメソッド。
+  - `worker/index.ts` の `handleRequest` の先頭で判定するので、ログイン確認（D1）・管理キーの比較より前に 429 `{ error: "短い時間に送信が多すぎます。しばらく待ってからもう一度お試しください" }`（`Cache-Control: no-store`）を返す。
+  - キーは `cf-connecting-ip` から作る単位（IPv4 はそのまま、IPv6 は /64 に丸める。IPv4 射影アドレスは IPv4 として扱う。`worker/rateLimit.ts` の `clientBucket`）に固定の文字を足した SHA-256 の16進。IP の文字列そのものはバインディング・ログ・D1 に渡さない。仮名化で匿名化ではない（IPv4 は総当たりで戻せる）ことを文書に書いた。
+  - バインディングが無い環境（単体テスト）では数えない。バインディングの呼び出しが失敗したら `logFailure` で記録して通す（記録にはメソッド・パス・エラー名と文だけ。IP は入らない）。
+  - 利用者ごとの1時間の上限（`worker/limiter.ts`）はそのまま。
+- **HSTS**：`Strict-Transport-Security: max-age=31536000`（`includeSubDomains`・`preload` なし）。静的ファイルは `public/_headers` の `/*`、Worker の応答は default export の `fetch` で `withHsts` が付ける（ヘッダーを変えられない応答は作り直す）。値は `worker/http.ts` の `HSTS_VALUE`。
+- **http → https（指揮役の追加）**：default export の `fetch` の最初で、`request.url` が `http:` なら同じパス・クエリの `https:` へ転送（GET・HEAD は 301、それ以外はメソッドと本文を保つ 308。`Cache-Control: no-store`）。転送は回数制限・D1 より前。手元の要求は転送しない（`wrangler dev`・単体テストを壊さない。E2E は `vite preview` で Worker を通らない）：
+  - URL のホストが `localhost`・`127.0.0.1`・`[::1]`。
+  - `cf-connecting-ip` がループバック・プライベートアドレス。**`wrangler dev` は要求の URL のホストを routes の `lespot.zakkolab.com` に書き換え、`cf-connecting-ip` に `127.0.0.1` を入れる**（手元で URL とヘッダーを返す小さな Worker を動かして確認。最初はホストだけで判定していて、`wrangler dev` で全部の API が自分自身へ 301 し続けたため直した）。
+- `scripts/live-check.ts`：`/` の応答の「HSTS」項目（`max-age` が1以上で OK。引用符付きの `max-age="31536000"`（RFC 6797 で許される）も OK。無ければ WARN。デプロイ前の点検で FAIL にしないため）。
+- テスト：`tests/rate-limit.test.ts`（新規）。`tests/live-check.test.ts`・`tests/live-check-extra.test.ts` は、正常な応答のヘッダーに HSTS を1行足しただけ（＋HSTS 項目のテスト2件）。
+- 文書：`docs/CLOUDFLARE.md`（新しい節「回数制限と HSTS」）、`docs/OPERATIONS.md`（check:live の表に HSTS、429 の見分け方）、`docs/API.md`。
+
+### レビューを受けて直した点（2026-12-12）
+
+- IPv6 の送信元を /128 のままキーにしていた（/64 を持つ相手がアドレスを変えて上限を逃れられる）→ `clientBucket` で /64 に丸める。`::` の省略形・ゾーン ID・末尾の IPv4 表記を読み、IPv4 射影アドレス（`::ffff:1.2.3.4`）は IPv4 として数える。読めない値はそのままの文字列を単位にする。テスト 5b・5c。
+- http の転送：GET・HEAD は 301、それ以外はメソッドと本文を保つ 308 にした（テストを合わせた）。
+- 文書に「キーは IP の仮名化で匿名化ではない（IPv4 は総当たりで戻せる）。渡す先は Rate Limiting バインディングだけで、ログ・D1 に書かない」を足した（`docs/CLOUDFLARE.md`、`worker/rateLimit.ts` のコメント）。
+- check:live の HSTS の判定が引用符付きの `max-age` を WARN にしていた → 受け入れる（テスト1件）。
+- テスト役が `tests/rate-limit-edge.test.ts`（新規、境目・メソッドごとの 301/308・IPv6 の /64 など）を足した。POST の転送の期待は 308 に合わせた。
+- テスト役の指摘：Worker の中で例外が投げられると応答が返らず、Cloudflare の既定のエラー（HSTS なし）になっていた → default export の `fetch` に try/catch を足し、`logFailure` で記録して HSTS 付きの 500 `{ error: "処理できませんでした" }` を返す（テスト1件、`docs/API.md` に1行）。
+- 直した後の検証：`npm run check` 終了コード 0（55ファイル 2726件 成功・build）。`npx wrangler deploy --dry-run` 成功（Rate Limit 2つ、プラン・課金の警告なし）。再レビュー：MUST なし。E2E は直した後は NOT_RUN（Worker を通らないため影響なし。CI で実行）。
+
+## 気づいた点（オーナーへ）
+
+- **ある静的ファイル（`/`・`/assets/*`・`/admin.html` など）は Worker を通らない**（`run_worker_first: ["/api/*"]`、`not_found_handling: "none"`）。そのため Worker の https への転送が効くのは `/api/*` と無いパスだけで、`http://lespot.zakkolab.com/` は今回の変更だけでは転送されない。`/` も転送するには、ダッシュボードの SSL/TLS → Edge Certificates →「Always Use HTTPS」をオンにする（無料。計画の「オーナーが行う作業」1）。`run_worker_first: true` にすると Worker で転送できるが、画面のファイルもすべて Workers の1日10万回の回数に入るので採らなかった。
+- `wrangler deploy --dry-run` の出力に、プラン・課金を示す表示は無かった（下の検証）。Workers Free で使えるかは、実際のデプロイで確かめる（計画の Q1）。
+
+## 検証
+
+| コマンド                                                                                                                                                                                        | 結果                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx vitest run tests/rate-limit.test.ts tests/live-check.test.ts tests/live-check-extra.test.ts tests/worker*.test.ts tests/submissions-api.test.ts tests/user-api.test.ts tests/auth.test.ts` | 11ファイル 453件 成功                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `npm ci`                                                                                                                                                                                        | 成功                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `npm run check`                                                                                                                                                                                 | 終了コード 0（typecheck・lint・format:check・vitest 55ファイル 2726件 成功・build）                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `npx wrangler deploy --dry-run --outdir <一時フォルダ>`                                                                                                                                         | 成功。バインディングに `env.WRITE_RATE_LIMITER (60 requests/60s) Rate Limit`・`env.ADMIN_RATE_LIMITER (30 requests/60s) Rate Limit` が出た。プラン・課金の警告なし                                                                                                                                                                                                                                                                                                                                                                |
+| `npx playwright test --reporter=line`（desktop・mobile・narrow、build のあと）                                                                                                                  | 1回目（http→https の手元除外を直す前）：全1,923件のうち 897件成功・1,026件 skipped・失敗0。2回目（最終のコード）：896件成功・1,026件 skipped・失敗1（`notice-close-and-detail-overflow.spec.ts` の narrow 1件が `page.goto: net::ERR_NO_BUFFER_SPACE`。直前に手元で curl を多数送った後の Windows のソケット不足とみられ、Worker を通らない `vite preview` での失敗）。その spec だけ再実行して 24件成功・33件 skipped・失敗0。E2E は Worker を通らないので、今回の変更の影響は受けない                                           |
+| `npm run cf:dev`（手元の wrangler dev）＋ `curl`                                                                                                                                                | Origin なしの `POST /api/reviews` を65回：403 が60回、そのあと 429 が5回。429 は `Content-Type: application/json`・`Cache-Control: no-store`・HSTS 付き、本文は上の文。その後も `GET /api/spots`・`/api/reviews?spotId=abc`・`/api/submissions` は 200。認証なしの `GET /api/admin/spots` を35回：401 が30回、そのあと 429 が5回。HSTS は `/`・`/assets/main-*.js`（静的ファイル）、`/some/path`・`/assets/missing.js`（404）・`/api/auth-providers`・`/admin.html`（307）・`HEAD /api/spots`（405）のすべてに `max-age=31536000` |
+| `LESPOT_BASE_URL=http://localhost:8787 npm run check:live`（上の手元）                                                                                                                          | FAIL 0（OK 17、WARN 2）。「HSTS」は OK                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| http → https の転送の手元確認                                                                                                                                                                   | NOT_RUN（手元の要求は転送しない作りのため。単体テストで確かめた）                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 本番（`curl -sI`・`check:live`・120回の POST など。完了条件 E1-8・9）                                                                                                                           | NOT_RUN（デプロイしていない。デプロイ後に指揮役が行う）                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+
+## 残り作業
+
+- PR の作成、CI、マージ、本番への反映（`npm run build && npx wrangler deploy`）。デプロイが Rate Limiting のバインディングの作成で失敗したら止める（計画 E1 の手順7）。
+- 本番の確認（完了条件 E1-8・9）。
+- オーナー：「Always Use HTTPS」をオンにするか（上の「気づいた点」）。

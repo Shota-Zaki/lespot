@@ -16,6 +16,12 @@ export function json(body: unknown, status = 200): Response {
 
 export const HOUR_MS = 60 * 60 * 1000;
 
+/**
+ * Strict-Transport-Security の値（1年）。public/_headers の /* と同じにする。
+ * includeSubDomains・preload は付けない（zakkolab.com のほかのサブドメインに影響させないため）
+ */
+export const HSTS_VALUE = 'max-age=31536000';
+
 /** 利用者の API（口コミ・お気に入り・投稿と、その管理用）が受け付ける本文の上限。Content-Length（バイト）と本文の文字数の両方で確かめる */
 export const MAX_USER_BODY = 20_000;
 
