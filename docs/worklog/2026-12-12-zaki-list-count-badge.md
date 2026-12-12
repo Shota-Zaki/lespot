@@ -24,3 +24,7 @@
 
 - PR #64 をマージ（CI 緑。E2E を含む）。`npm run build && npx wrangler deploy`、Version ID `17471756-3c6e-4a1e-8a93-3ee66ec89dcf`。`npm run check:live`：OK 18・WARN 0・FAIL 0。
 - 公開URLで件数の丸の `line-height` が `15px` になっていることを確かめた。
+
+## 実機での確認（2026-12-12）
+
+- 反映後、オーナーが手元の iPhone（Safari）で確かめ、「実機OK」と答えた。
