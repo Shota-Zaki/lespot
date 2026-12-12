@@ -45,7 +45,7 @@ flowchart TD
 
 ### 利用者の機能（ログインが要るもの）
 
-口コミ・保存（お気に入り）・アカウント削除は `worker/userApi.ts` ＋ `worker/userContent.ts`、利用者のスポット投稿は `worker/submissionApi.ts` ＋ `worker/submissions.ts`。閲覧はログイン不要。書き込みは同一オリジンからだけ受け付け、本文は `Content-Length` と文字数の両方で20,000まで（`worker/userApi.ts` の `MAX_BODY`。超えると413）。繰り返しの書き込みは `worker/limiter.ts`（インスタンス内のメモリで数える。厳密な上限ではない）で止める。API の一覧と件数の決まりは [CLOUDFLARE.md](CLOUDFLARE.md)。
+口コミ・保存（お気に入り）・アカウント削除は `worker/userApi.ts` ＋ `worker/userContent.ts`、利用者のスポット投稿は `worker/submissionApi.ts` ＋ `worker/submissions.ts`。閲覧はログイン不要。書き込みは同一オリジンからだけ受け付け、本文は `Content-Length` と文字数の両方で20,000まで（`worker/http.ts` の `MAX_USER_BODY`。超えると413）。繰り返しの書き込みは `worker/limiter.ts`（インスタンス内のメモリで数える。厳密な上限ではない）で止める。API の一覧と件数の決まりは [CLOUDFLARE.md](CLOUDFLARE.md)。
 
 ### D1 のテーブル
 

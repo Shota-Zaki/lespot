@@ -1,12 +1,29 @@
-import { ZodError, z } from 'zod';
+import { z } from 'zod';
 import type { Env } from './d1';
-import { authorized, json, logFailure, readJson, sameOrigin } from './http';
-import { spend } from './limiter';
 import {
-  expiredSessionCookies,
-  type GetUser,
-  type SessionUser,
-} from './session';
+  HOUR_MS,
+  MAX_USER_BODY,
+  PUBLIC_CACHE_MS,
+  UUID_PATTERN,
+  authorized,
+  badInput,
+  badOrigin,
+  failureResponse,
+  json,
+  keyRequired,
+  loginRequired,
+  notAllowed,
+  notFound,
+  publicJson,
+  readJson,
+  sameOrigin,
+  tooLarge,
+  tooMany,
+  under,
+  writer,
+} from './http';
+import { spend } from './limiter';
+import { expiredSessionCookies, type GetUser } from './session';
 import { clearSubmissionsCache } from './submissions';
 import {
   MAX_FAVORITE_CHANGES_PER_HOUR,
@@ -31,40 +48,16 @@ import {
 // お気に入り・口コミ・アカウント削除の API（I-29〜I-31）。
 // 閲覧（口コミの一覧）はログイン不要。書き込みはログインと同一オリジンからの送信が必要。
 
-export const MAX_BODY = 20_000;
-const REVIEW_ID = /^[0-9a-f-]{36}$/;
-
 /**
  * 口コミの公開応答をスポットごとに60秒だけ使い回し、D1 の読み込み行数を抑える。
  * 同じインスタンスで書き込みがあったスポットは消す（別インスタンスでは最大60秒古い内容が出る）。
  */
-const REVIEWS_CACHE_MS = 60_000;
 const REVIEWS_CACHE_MAX = 200;
 const reviewsCache = new Map<string, { body: string; expires: number }>();
 
 export function clearReviewsCache(spotId?: string): void {
   if (spotId === undefined) reviewsCache.clear();
   else reviewsCache.delete(spotId);
-}
-
-// 共通の応答とログイン確認は、スポット投稿の API（submissionApi.ts）でも使う
-export const loginRequired = () => json({ error: 'ログインが必要です' }, 401);
-export const badOrigin = () => json({ error: '不正な送信元です' }, 403);
-export const badInput = () => json({ error: '入力内容が不正です' }, 400);
-export const notFound = () => json({ error: '見つかりません' }, 404);
-export const notAllowed = () =>
-  json({ error: '許可されていない操作です' }, 405);
-export const tooMany = (error: string) => json({ error }, 429);
-export const HOUR_MS = 60 * 60 * 1000;
-
-/** 書き込みの共通確認。送信元とログイン（D1 で確かめる）を見て、利用者か拒否の応答を返す */
-export async function writer(
-  request: Request,
-  env: Env,
-  getUser: GetUser,
-): Promise<SessionUser | Response> {
-  if (!sameOrigin(request)) return badOrigin();
-  return (await getUser(request, env, { fresh: true })) ?? loginRequired();
 }
 
 async function getPublicReviews(url: URL, env: Env): Promise<Response> {
@@ -77,16 +70,10 @@ async function getPublicReviews(url: URL, env: Env): Promise<Response> {
       reviews: await listReviews(env.DB, spotId.data),
     });
     if (reviewsCache.size >= REVIEWS_CACHE_MAX) reviewsCache.clear();
-    cached = { body, expires: now + REVIEWS_CACHE_MS };
+    cached = { body, expires: now + PUBLIC_CACHE_MS };
     reviewsCache.set(spotId.data, cached);
   }
-  return new Response(cached.body, {
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'public, max-age=60',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  return publicJson(cached.body);
 }
 
 async function favorites(
@@ -102,9 +89,8 @@ async function favorites(
   if (request.method !== 'PUT') return notAllowed();
   const user = await writer(request, env, getUser);
   if (user instanceof Response) return user;
-  const payload = await readJson(request, MAX_BODY);
-  if (payload === 'too_large')
-    return json({ error: 'データが大きすぎます' }, 413);
+  const payload = await readJson(request, MAX_USER_BODY);
+  if (payload === 'too_large') return tooLarge();
   const change = favoritesChangeSchema.parse(payload);
   if (
     !spend(
@@ -134,9 +120,8 @@ async function reviews(
     if (method !== 'POST') return notAllowed();
     const user = await writer(request, env, getUser);
     if (user instanceof Response) return user;
-    const payload = await readJson(request, MAX_BODY);
-    if (payload === 'too_large')
-      return json({ error: 'データが大きすぎます' }, 413);
+    const payload = await readJson(request, MAX_USER_BODY);
+    if (payload === 'too_large') return tooLarge();
     const input = reviewInputSchema.parse(payload);
     const busy = '短い時間に多くの口コミが投稿されました。時間をおいてください';
     // 消して書き直す繰り返しは D1 の件数では数えられないため、試した回数でも止める
@@ -157,7 +142,7 @@ async function reviews(
     return json({ reviews: await listOwnReviews(env.DB, user.id) });
   }
   const [, id, action, ...extra] = rest.split('/');
-  if (!id || !REVIEW_ID.test(id) || extra.length > 0) return notFound();
+  if (!id || !UUID_PATTERN.test(id) || extra.length > 0) return notFound();
   if (action === undefined) {
     if (method !== 'DELETE') return notAllowed();
     const user = await writer(request, env, getUser);
@@ -209,22 +194,20 @@ async function adminReviews(
   env: Env,
   rest: string,
 ): Promise<Response> {
-  if (!(await authorized(request, env)))
-    return json({ error: '認証が必要です' }, 401);
+  if (!(await authorized(request, env))) return keyRequired();
   const method = request.method;
   if (rest === '') {
     if (method !== 'GET') return notAllowed();
     return json({ reviews: await listReviewsForAdmin(env.DB) });
   }
   const id = rest.slice(1);
-  if (!REVIEW_ID.test(id)) return notFound();
+  if (!UUID_PATTERN.test(id)) return notFound();
   if (method !== 'PUT' && method !== 'DELETE') return notAllowed();
   if (!sameOrigin(request)) return badOrigin();
   let spotId: string | null;
   if (method === 'PUT') {
-    const payload = await readJson(request, MAX_BODY);
-    if (payload === 'too_large')
-      return json({ error: 'データが大きすぎます' }, 413);
+    const payload = await readJson(request, MAX_USER_BODY);
+    if (payload === 'too_large') return tooLarge();
     spotId = await setReviewStatus(
       env.DB,
       id,
@@ -246,27 +229,18 @@ export async function handleUserApi(
 ): Promise<Response | null> {
   const url = new URL(request.url);
   const { pathname } = url;
-  const under = (base: string): string | null =>
-    pathname === base
-      ? ''
-      : pathname.startsWith(`${base}/`)
-        ? pathname.slice(base.length)
-        : null;
   try {
     if (pathname === '/api/favorites')
       return await favorites(request, env, getUser);
     if (pathname === '/api/account')
       return await account(request, env, getUser);
-    const adminRest = under('/api/admin/reviews');
+    const adminRest = under(pathname, '/api/admin/reviews');
     if (adminRest !== null) return await adminReviews(request, env, adminRest);
-    const reviewRest = under('/api/reviews');
+    const reviewRest = under(pathname, '/api/reviews');
     if (reviewRest !== null)
       return await reviews(request, env, getUser, url, reviewRest);
     return null;
   } catch (error) {
-    if (error instanceof ZodError || error instanceof SyntaxError)
-      return badInput();
-    logFailure(request, error);
-    return json({ error: '処理できませんでした' }, 503);
+    return failureResponse(request, error);
   }
 }

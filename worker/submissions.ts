@@ -13,6 +13,7 @@ import {
 } from '../src/lib/submissionRules';
 import { storedAuthorName } from '../src/lib/userContentRules';
 import type { D1Database, D1PreparedStatement } from './d1';
+import { PUBLIC_CACHE_MS } from './http';
 import type { SessionUser } from './session';
 
 // 利用者のスポット投稿・確認・報告の D1 読み書き（I-32）。
@@ -101,7 +102,6 @@ function toPublic(row: Row): PublicSubmission {
  * 公開済みの一覧の応答を同じ Worker インスタンス内で60秒だけ使い回し、D1 の読み込み行数を抑える。
  * このファイルの中で状態を変えたときは必ず消す（別インスタンスでは最大60秒古い内容が出る）。
  */
-const PUBLISHED_CACHE_MS = 60_000;
 let publishedCache: { body: string; expires: number } | null = null;
 
 export function clearSubmissionsCache(): void {
@@ -122,7 +122,7 @@ export async function publishedSubmissionsBody(
       .all<Row>();
     publishedCache = {
       body: JSON.stringify({ submissions: results.map(toPublic) }),
-      expires: now + PUBLISHED_CACHE_MS,
+      expires: now + PUBLIC_CACHE_MS,
     };
   }
   return publishedCache.body;

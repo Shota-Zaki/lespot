@@ -7,7 +7,7 @@
 - エラーは `{ "error": "<日本語の文>" }` の JSON。API の応答には `X-Content-Type-Options: nosniff` を付け、`Cache-Control` は `no-store`（`worker/http.ts` の `apiHeaders`）。例外は `GET /api/spots`・`GET /api/reviews`・`GET /api/submissions` の公開の応答で、`public, max-age=60`。
 - 決まっていないパスの `/api/*` は 404（`見つかりません`）、決まったパスでも許していないメソッドは 405。
 - 管理 API（`/api/admin/*`）は `Authorization: Bearer <管理キー>` が要る。管理キーは Worker の秘密の値 `LESPOT_ADMIN_TOKEN`（値はここに書かない）。未登録なら、どのキーでも 401。比べるときは両方の SHA-256 を全バイト比べる。
-- ログインが要る API は Better Auth のセッションで確かめる（`worker/session.ts`）。書き込み（`worker/userApi.ts` の `writer`）は、`Origin` が同じオリジンのときだけ受け付け（違えば 403）、Cookie のキャッシュを使わず D1 のセッションを確かめる。読み込みは Cookie のキャッシュ（5分）を使うことがある。
+- ログインが要る API は Better Auth のセッションで確かめる（`worker/session.ts`）。書き込み（`worker/http.ts` の `writer`）は、`Origin` が同じオリジンのときだけ受け付け（違えば 403）、Cookie のキャッシュを使わず D1 のセッションを確かめる。読み込みは Cookie のキャッシュ（5分）を使うことがある。
 
 ## スポット
 
@@ -33,7 +33,7 @@
 
 1. 管理キー → 違えば 401 `認証が必要です`。
 2. `Origin` が同じオリジン → 違う・無ければ 403 `不正な送信元です`。
-3. 本文の大きさ：`Content-Length`（バイト）と本文の文字数のどちらかが 2,000,000 を超えれば 413 `データが大きすぎます`（`worker/index.ts` の `MAX_BODY`。2026-12-12。スキーマの上限500件で約1MB、158件で約309KBの見込みから）。
+3. 本文の大きさ：`Content-Length`（バイト）と本文の文字数のどちらかが 2,000,000 を超えれば 413 `データが大きすぎます`（`worker/index.ts` の `MAX_ADMIN_SPOTS_BODY`。2026-12-12。スキーマの上限500件で約1MB、158件で約309KBの見込みから）。
 4. JSON と `revision`（安全な整数）→ 不正なら 400 `入力内容が不正です。必須項目や日付を確認してください`（`worker/index.ts` の `adminPut`）。
 5. D1 の `dataset_meta.revision` と比べる → 違えば 409 `更新競合です。再読込してください`（ここから `worker/spotStore.ts` の `replaceStored`）。
 6. `data` を `datasetSchema` で検証 → 通らなければ 400（4 と同じ文）。
@@ -48,7 +48,7 @@
 
 ## 利用者の機能
 
-口コミ（`/api/reviews`）・お気に入り（`/api/favorites`）・アカウント削除（`/api/account`）・管理用の口コミ（`/api/admin/reviews`）・投稿（`/api/submissions`）・管理用の投稿（`/api/admin/submissions`）は [CLOUDFLARE.md](CLOUDFLARE.md) の表のとおり。本文は `Content-Length` と文字数の両方で20,000まで（超えると413。`worker/userApi.ts` の `MAX_BODY`）。回数を超えると429。
+口コミ（`/api/reviews`）・お気に入り（`/api/favorites`）・アカウント削除（`/api/account`）・管理用の口コミ（`/api/admin/reviews`）・投稿（`/api/submissions`）・管理用の投稿（`/api/admin/submissions`）は [CLOUDFLARE.md](CLOUDFLARE.md) の表のとおり。本文は `Content-Length` と文字数の両方で20,000まで（超えると413。`worker/http.ts` の `MAX_USER_BODY`）。回数を超えると429。
 
 ## 旧：静的データ配信契約（2026-10-24 より前の記録）
 

@@ -391,6 +391,16 @@ describe('getSessionUser', () => {
   });
 });
 
+const at = (code: number): string => String.fromCodePoint(code);
+const ESC = at(0x1b);
+
+/** 記録に残ってはいけない文字（空白以外の空白類・制御文字・書式文字）のコード */
+function hiddenCharacters(line: string): string[] {
+  return [...line]
+    .filter((char) => char !== ' ' && /[\s\p{Cc}\p{Cf}]/u.test(char))
+    .map((char) => `U+${char.codePointAt(0)?.toString(16).padStart(4, '0')}`);
+}
+
 describe('logFailure', () => {
   it('never throws, even when the request cannot be read', () => {
     const spy = spyError();
@@ -489,5 +499,72 @@ describe('logFailure', () => {
       '[api] GET /api/spots failed: Error: 12345',
       '[api] GET /api/spots failed: undefined: y',
     ]);
+  });
+
+  it('replaces control and format characters that \\s does not match', () => {
+    const spy = spyError();
+    // ESC・NUL・BS・U+0085（NEL）・U+200B（ゼロ幅空白）は \s に入らない
+    const dirty = `a${ESC}[31mb${at(0x00)}c${at(0x08)}d${at(0x85)}e${at(0x200b)}f`;
+    const named = new Error('boom');
+    named.name = dirty;
+
+    logFailure(new Request(`${ORIGIN}/api/spots`), new Error(dirty));
+    logFailure(new Request(`${ORIGIN}/api/spots`), named);
+    logFailure(
+      new Request(`${ORIGIN}/api/spots`),
+      `x${at(0x07)}${at(0x7f)}${at(0x9b)}${at(0xfeff)}y`,
+    );
+
+    const lines = logged(spy);
+    expect(lines).toEqual([
+      '[api] GET /api/spots failed: Error: a [31mb c d e f',
+      '[api] GET /api/spots failed: a [31mb c d e f: boom',
+      '[api] GET /api/spots failed: string: x y',
+    ]);
+    for (const line of lines) expect(hiddenCharacters(line)).toEqual([]);
+  });
+
+  it('cuts the whole path at 200 characters', () => {
+    const spy = spyError();
+    const long = '/api' + `/${BODY_MARK}`.repeat(120);
+    const words = '/api' + '/reviews'.repeat(40);
+    const exact = `/api${'/spots'.repeat(32)}/api`;
+
+    logFailure(new Request(`${ORIGIN}${long}`), 'x');
+    logFailure(new Request(`${ORIGIN}${words}`), 'x');
+    logFailure(new Request(`${ORIGIN}${exact}`), 'x');
+
+    const paths = logged(spy).map((line) => {
+      const match = /^\[api\] GET (.*) failed: string: x$/.exec(line);
+      expect(match).not.toBeNull();
+      return match?.[1] ?? '';
+    });
+    expect(paths[0]).toBe(('/api' + '/:id'.repeat(120)).slice(0, 200));
+    expect(paths[0]).toHaveLength(200);
+    expect(paths[1]).toBe(words.slice(0, 200));
+    expect(paths[1]).toHaveLength(200);
+    // ちょうど200文字のパスは切らない
+    expect(paths[2]).toBe(exact);
+    expect(paths[2]).toHaveLength(200);
+  });
+
+  it('keeps the method on one line and cuts it at 16 characters', () => {
+    const spy = spyError();
+    const fake = (method: string) =>
+      ({ method, url: `${ORIGIN}/api/spots` }) as Request;
+
+    logFailure(fake('GET\n[api] forged'), 'x');
+    logFailure(fake('M'.repeat(17)), 'x');
+    logFailure(fake('M'.repeat(16)), 'x');
+    logFailure(fake(`PUT${ESC}[2J\r\nX`), 'x');
+
+    const lines = logged(spy);
+    expect(lines).toEqual([
+      '[api] GET [api] forged /api/spots failed: string: x',
+      `[api] ${'M'.repeat(16)} /api/spots failed: string: x`,
+      `[api] ${'M'.repeat(16)} /api/spots failed: string: x`,
+      '[api] PUT [2J X /api/spots failed: string: x',
+    ]);
+    for (const line of lines) expect(hiddenCharacters(line)).toEqual([]);
   });
 });

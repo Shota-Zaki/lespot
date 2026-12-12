@@ -1,6 +1,25 @@
-import { ZodError, z } from 'zod';
+import { z } from 'zod';
 import type { Env } from './d1';
-import { authorized, json, logFailure, readJson, sameOrigin } from './http';
+import {
+  HOUR_MS,
+  MAX_USER_BODY,
+  UUID_PATTERN,
+  authorized,
+  badOrigin,
+  failureResponse,
+  json,
+  keyRequired,
+  loginRequired,
+  notAllowed,
+  notFound,
+  publicJson,
+  readJson,
+  sameOrigin,
+  tooLarge,
+  tooMany,
+  under,
+  writer,
+} from './http';
 import { refund, spend, spendInWindow } from './limiter';
 import type { GetUser } from './session';
 import {
@@ -19,32 +38,12 @@ import {
   submissionInputSchema,
   voteOnSubmission,
 } from './submissions';
-import {
-  HOUR_MS,
-  MAX_BODY,
-  badInput,
-  badOrigin,
-  loginRequired,
-  notAllowed,
-  notFound,
-  tooMany,
-  writer,
-} from './userApi';
 
 // 利用者のスポット投稿・確認・報告の API（I-32）。
 // 公開済みの一覧はログイン不要。それ以外はログインが必要で、書き込みは同一オリジンからの送信だけ受け付ける。
 
-const SUBMISSION_ID = /^[0-9a-f-]{36}$/;
-
 async function publicList(env: Env): Promise<Response> {
-  return new Response(await publishedSubmissionsBody(env.DB), {
-    headers: {
-      'Content-Type': 'application/json',
-      // ブラウザ側でも60秒は再取得しない
-      'Cache-Control': 'public, max-age=60',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  return publicJson(await publishedSubmissionsBody(env.DB));
 }
 
 async function submissions(
@@ -59,9 +58,8 @@ async function submissions(
     if (method !== 'POST') return notAllowed();
     const user = await writer(request, env, getUser);
     if (user instanceof Response) return user;
-    const payload = await readJson(request, MAX_BODY);
-    if (payload === 'too_large')
-      return json({ error: 'データが大きすぎます' }, 413);
+    const payload = await readJson(request, MAX_USER_BODY);
+    if (payload === 'too_large') return tooLarge();
     const input = submissionInputSchema.parse(payload);
     // 試した回数（断られた分も数える）と、実際に投稿した件数の両方で止める
     const busy =
@@ -113,7 +111,7 @@ async function submissions(
     return json({ submissions: await listForUser(env.DB, user.id) });
   }
   const [, id, action, ...extra] = rest.split('/');
-  if (!id || !SUBMISSION_ID.test(id) || extra.length > 0) return notFound();
+  if (!id || !UUID_PATTERN.test(id) || extra.length > 0) return notFound();
   if (action === undefined) {
     if (method !== 'DELETE') return notAllowed();
     const user = await writer(request, env, getUser);
@@ -167,20 +165,18 @@ async function adminSubmissions(
   env: Env,
   rest: string,
 ): Promise<Response> {
-  if (!(await authorized(request, env)))
-    return json({ error: '認証が必要です' }, 401);
+  if (!(await authorized(request, env))) return keyRequired();
   const method = request.method;
   if (rest === '') {
     if (method !== 'GET') return notAllowed();
     return json({ submissions: await listSubmissionsForAdmin(env.DB) });
   }
   const id = rest.slice(1);
-  if (!SUBMISSION_ID.test(id)) return notFound();
+  if (!UUID_PATTERN.test(id)) return notFound();
   if (method !== 'POST') return notAllowed();
   if (!sameOrigin(request)) return badOrigin();
-  const payload = await readJson(request, MAX_BODY);
-  if (payload === 'too_large')
-    return json({ error: 'データが大きすぎます' }, 413);
+  const payload = await readJson(request, MAX_USER_BODY);
+  if (payload === 'too_large') return tooLarge();
   const { action } = adminActionSchema.parse(payload);
   if (!(await moderateSubmission(env.DB, id, action))) return notFound();
   return json({ ok: true });
@@ -193,23 +189,14 @@ export async function handleSubmissionApi(
   getUser: GetUser,
 ): Promise<Response | null> {
   const { pathname } = new URL(request.url);
-  const under = (base: string): string | null =>
-    pathname === base
-      ? ''
-      : pathname.startsWith(`${base}/`)
-        ? pathname.slice(base.length)
-        : null;
   try {
-    const adminRest = under('/api/admin/submissions');
+    const adminRest = under(pathname, '/api/admin/submissions');
     if (adminRest !== null)
       return await adminSubmissions(request, env, adminRest);
-    const rest = under('/api/submissions');
+    const rest = under(pathname, '/api/submissions');
     if (rest !== null) return await submissions(request, env, getUser, rest);
     return null;
   } catch (error) {
-    if (error instanceof ZodError || error instanceof SyntaxError)
-      return badInput();
-    logFailure(request, error);
-    return json({ error: '処理できませんでした' }, 503);
+    return failureResponse(request, error);
   }
 }

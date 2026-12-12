@@ -1,4 +1,3 @@
-import { ZodError } from 'zod';
 import {
   AUTH_BASE_PATH,
   authConfigured,
@@ -6,7 +5,21 @@ import {
   enabledProviders,
 } from './auth';
 import type { Env } from './d1';
-import { apiHeaders, authorized, json, logFailure } from './http';
+import {
+  PUBLIC_CACHE_MS,
+  apiHeaders,
+  authorized,
+  badOrigin,
+  failureResponse,
+  json,
+  keyRequired,
+  logFailure,
+  notAllowed,
+  notFound,
+  publicJson,
+  sameOrigin,
+  tooLarge,
+} from './http';
 import { getSessionUser, type GetUser } from './session';
 import { loadStored, replaceStored } from './spotStore';
 import { handleSubmissionApi } from './submissionApi';
@@ -17,13 +30,12 @@ import { handleUserApi } from './userApi';
 
 // 管理画面の保存はスポット全件を送る。スキーマの上限500件で約1MB（2026-12-12、158件で約309KB）なので、
 // 余裕を見て2MBまで受け付ける。Content-Length（バイト）と本文の文字数の両方で確かめる。
-const MAX_BODY = 2_000_000;
+const MAX_ADMIN_SPOTS_BODY = 2_000_000;
 
 /**
  * 公開スポットの応答を同じWorkerインスタンス内で60秒だけ使い回し、D1の読み込み行数を抑える。
  * 管理画面から保存したときは消す（別インスタンスでは最大60秒古い内容が出る）。
  */
-const PUBLIC_CACHE_MS = 60_000;
 let publicSpotsCache: { body: string; expires: number } | null = null;
 
 export function clearPublicSpotsCache(): void {
@@ -37,14 +49,7 @@ async function getSpots(request: Request, env: Env): Promise<Response> {
       const body = JSON.stringify((await loadStored(env.DB)).data);
       publicSpotsCache = { body, expires: now + PUBLIC_CACHE_MS };
     }
-    return new Response(publicSpotsCache.body, {
-      headers: {
-        'Content-Type': 'application/json',
-        // ブラウザ側でも60秒は再取得しない
-        'Cache-Control': 'public, max-age=60',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    });
+    return publicJson(publicSpotsCache.body);
   } catch (error) {
     logFailure(request, error);
     return json({ error: 'スポットを取得できませんでした' }, 503);
@@ -52,8 +57,7 @@ async function getSpots(request: Request, env: Env): Promise<Response> {
 }
 
 async function adminGet(request: Request, env: Env): Promise<Response> {
-  if (!(await authorized(request, env)))
-    return json({ error: '認証が必要です' }, 401);
+  if (!(await authorized(request, env))) return keyRequired();
   try {
     return json(await loadStored(env.DB));
   } catch (error) {
@@ -63,18 +67,18 @@ async function adminGet(request: Request, env: Env): Promise<Response> {
 }
 
 async function adminPut(request: Request, env: Env): Promise<Response> {
-  if (!(await authorized(request, env)))
-    return json({ error: '認証が必要です' }, 401);
+  if (!(await authorized(request, env))) return keyRequired();
   // 書き込みは Bearer トークンに加えて同一オリジンからの送信だけを受け付ける
-  const origin = request.headers.get('origin');
-  if (!origin || origin !== new URL(request.url).origin)
-    return json({ error: '不正な送信元です' }, 403);
-  if ((Number(request.headers.get('content-length')) || 0) > MAX_BODY)
-    return json({ error: 'データが大きすぎます' }, 413);
+  if (!sameOrigin(request)) return badOrigin();
+  // 本文は readJson() を使わずにここで読む。readJson() は大きすぎるときに文字列 'too_large' を返すため、
+  // 本文が JSON の文字列 "too_large" のとき 400 ではなく 413 になってしまう（応答を変えないため残している）。
+  if (
+    (Number(request.headers.get('content-length')) || 0) > MAX_ADMIN_SPOTS_BODY
+  )
+    return tooLarge();
   try {
     const body = await request.text();
-    if (body.length > MAX_BODY)
-      return json({ error: 'データが大きすぎます' }, 413);
+    if (body.length > MAX_ADMIN_SPOTS_BODY) return tooLarge();
     const payload: unknown = JSON.parse(body);
     if (!payload || typeof payload !== 'object')
       throw new SyntaxError('Invalid JSON');
@@ -89,13 +93,12 @@ async function adminPut(request: Request, env: Env): Promise<Response> {
     if (!saved) return json({ error: '更新競合です。再読込してください' }, 409);
     return json(saved);
   } catch (error) {
-    if (error instanceof ZodError || error instanceof SyntaxError)
-      return json(
-        { error: '入力内容が不正です。必須項目や日付を確認してください' },
-        400,
-      );
-    logFailure(request, error);
-    return json({ error: '保存できませんでした' }, 503);
+    return failureResponse(
+      request,
+      error,
+      '入力内容が不正です。必須項目や日付を確認してください',
+      '保存できませんでした',
+    );
   }
 }
 
@@ -108,12 +111,12 @@ export async function handleRequest(
   const method = request.method;
   if (pathname === '/api/spots') {
     if (method === 'GET') return getSpots(request, env);
-    return json({ error: '許可されていない操作です' }, 405);
+    return notAllowed();
   }
   if (pathname === '/api/admin/spots') {
     if (method === 'GET') return adminGet(request, env);
     if (method === 'PUT') return adminPut(request, env);
-    return json({ error: '許可されていない操作です' }, 405);
+    return notAllowed();
   }
   if (pathname === '/api/auth-providers') {
     // 画面に出すログインボタンを決めるため、設定済みのログイン方法だけを返す（秘密の値は返さない）
@@ -143,7 +146,7 @@ export async function handleRequest(
     const response =
       (await handleSubmissionApi(request, env, getUser)) ??
       (await handleUserApi(request, env, getUser));
-    return response ?? json({ error: '見つかりません' }, 404);
+    return response ?? notFound();
   }
   return serveAsset(request, env, pathname);
 }

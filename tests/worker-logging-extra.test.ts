@@ -182,14 +182,9 @@ describe('logFailure with values that are not a plain Error', () => {
         throw new Error('no message');
       },
     });
-    const notText = new Error('x');
-    Object.defineProperty(notText, 'message', { value: 12345 });
 
     expect(() => logFailure(spotsRequest(), hostile)).not.toThrow();
     expect(logged(spy)).toEqual([]);
-    expect(() => logFailure(spotsRequest(), notText)).not.toThrow();
-    // message が文字列でなくても、文字列にして記録する
-    expect(logged(spy)).toEqual([`${PREFIX}Error: 12345`]);
   });
 });
 
@@ -339,5 +334,242 @@ describe('getSessionUser', () => {
 
     expect(user).toBeNull();
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+// 制御文字・書式文字の置き換えと、パス・メソッドの上限の境界（2026-12-12）
+const at = (code: number): string => String.fromCodePoint(code);
+const fakeRequest = (method: unknown, path = '/api/spots') =>
+  ({ method, url: `${ORIGIN}${path}` }) as Request;
+/** `[api] <メソッド> <パス> failed: <名前>: <メッセージ>` の各部分の上限 */
+const METHOD_MAX = 16;
+const PATH_MAX = 200;
+const NAME_MAX = 60;
+const MESSAGE_MAX = 200;
+
+describe('logFailure with control and format characters', () => {
+  it.each([
+    ['NUL', 0x00],
+    ['BEL', 0x07],
+    ['BS', 0x08],
+    ['VT', 0x0b],
+    ['FF', 0x0c],
+    ['ESC', 0x1b],
+    ['US', 0x1f],
+    ['DEL', 0x7f],
+    ['NEL', 0x85],
+    ['CSI', 0x9b],
+    ['APC', 0x9f],
+    ['no-break space', 0xa0],
+    ['soft hyphen', 0xad],
+    ['Arabic letter mark', 0x061c],
+    ['zero width space', 0x200b],
+    ['zero width non-joiner', 0x200c],
+    ['zero width joiner', 0x200d],
+    ['left-to-right mark', 0x200e],
+    ['line separator', 0x2028],
+    ['paragraph separator', 0x2029],
+    ['right-to-left override', 0x202e],
+    ['word joiner', 0x2060],
+    ['right-to-left isolate', 0x2067],
+    ['ideographic space', 0x3000],
+    ['byte order mark', 0xfeff],
+    ['interlinear annotation anchor', 0xfff9],
+    ['language tag (outside the BMP)', 0xe0001],
+  ])(
+    'replaces %s with one space in the message, the name, a thrown string and the method',
+    (_label, code) => {
+      const spy = spyError();
+      const dirty = `a${at(code)}b`;
+      const named = new Error('boom');
+      named.name = dirty;
+
+      expect(() => {
+        logFailure(spotsRequest(), new Error(dirty));
+        logFailure(spotsRequest(), named);
+        logFailure(spotsRequest(), dirty);
+        logFailure(fakeRequest(dirty), 'x');
+      }).not.toThrow();
+
+      expect(logged(spy)).toEqual([
+        `${PREFIX}Error: a b`,
+        `${PREFIX}a b: boom`,
+        `${PREFIX}string: a b`,
+        '[api] a b /api/spots failed: string: x',
+      ]);
+    },
+  );
+
+  it('joins a run of mixed white space, control and format characters into one space', () => {
+    const spy = spyError();
+    const run = `${at(0x1b)}\n${at(0x200b)} ${at(0x00)}\t${at(0xfeff)}${at(0x2028)}${at(0x85)}`;
+
+    logFailure(spotsRequest(), new Error(`a${run}b${run}`));
+
+    expect(logged(spy)).toEqual([`${PREFIX}Error: a b `]);
+  });
+
+  it.each([
+    [
+      'Japanese',
+      '保存に失敗しました。もう一度、お試しください（札幌・大通公園）',
+    ],
+    ['an emoji outside the BMP', 'failed 😀 🪑 end'],
+    ['flags (regional indicators)', '🇯🇵 🇫🇷'],
+    ['a variation selector', `heart ❤${at(0xfe0f)} ok`],
+    ['combining marks', `cafe${at(0x0301)} か${at(0x3099)}`],
+    [
+      'symbols and punctuation',
+      '±§«»—…€¥©™ <>&"\'`\\ {}[]()|~^%$#@!?*+=_-;:,./',
+    ],
+    ['other scripts', 'Ελληνικά кириллица עברית العربية ไทย 한국어 中文'],
+    ['a private use character', `x${at(0xe000)}y`],
+  ])('keeps %s as it is', (_label, text) => {
+    const spy = spyError();
+    const named = new Error('boom');
+    named.name = text;
+
+    logFailure(spotsRequest(), new Error(text));
+    logFailure(spotsRequest(), named);
+    logFailure(spotsRequest(), text);
+
+    expect(logged(spy)).toEqual([
+      `${PREFIX}Error: ${text}`,
+      `${PREFIX}${text}: boom`,
+      `${PREFIX}string: ${text}`,
+    ]);
+  });
+
+  it('replaces the characters before cutting the message and the name', () => {
+    const spy = spyError();
+    const named = new Error('boom');
+    named.name = `${'N'.repeat(NAME_MAX - 1)}${at(0x1b)}${at(0x00)}tail`;
+
+    logFailure(
+      spotsRequest(),
+      new Error(`${`a${at(0x1b)}${at(0x00)}`.repeat(100)}${BODY_MARK}`),
+    );
+    logFailure(spotsRequest(), named);
+
+    expect(logged(spy)).toEqual([
+      `${PREFIX}Error: ${'a '.repeat(MESSAGE_MAX / 2)}`,
+      `${PREFIX}${'N'.repeat(NAME_MAX - 1)} : boom`,
+    ]);
+  });
+
+  it('answers the same 503 and logs a clean line when the DB error carries escape sequences', async () => {
+    const spy = spyError();
+    env = {
+      ...env,
+      DB: throwingDb(
+        new Error(
+          `D1${at(0x1b)}[2J${at(0x00)}down${at(0x2028)}[api] GET /fake failed: Error: forged`,
+        ),
+      ),
+    };
+
+    const spots = await call('/api/spots');
+    const reviews = await call('/api/reviews?spotId=spot-a');
+
+    expect(spots.status).toBe(503);
+    expect(await spots.text()).toBe(
+      '{"error":"スポットを取得できませんでした"}',
+    );
+    expect(reviews.status).toBe(503);
+    expect(await reviews.text()).toBe('{"error":"処理できませんでした"}');
+    expect(logged(spy)).toEqual([
+      '[api] GET /api/spots failed: Error: D1 [2J down [api] GET /fake failed: Error: forged',
+      '[api] GET /api/reviews failed: Error: D1 [2J down [api] GET /fake failed: Error: forged',
+    ]);
+  });
+});
+
+describe('logFailure path and method length', () => {
+  const logPathOf = (spy: ReturnType<typeof spyError>): string =>
+    /^\[api\] GET (.*) failed: string: x$/.exec(logged(spy)[0] ?? '')?.[1] ??
+    'NO MATCH';
+
+  it.each([
+    // 固定の語だけで長さを作る（/api 4文字、/spots 6文字、/line 5文字、/auth 5文字）
+    ['199', `/api${'/spots'.repeat(31)}/line/api`, 199],
+    ['201', `/api${'/spots'.repeat(32)}/auth`, 200],
+  ])('a path of %s characters', (_label, path, kept) => {
+    const spy = spyError();
+
+    logFailure(new Request(`${ORIGIN}${path}?next=${QUERY_MARK}`), 'x');
+
+    expect(logPathOf(spy)).toBe(path.slice(0, PATH_MAX));
+    expect(logPathOf(spy)).toHaveLength(kept);
+  });
+
+  it('counts the 200 characters after the IDs are replaced, not before', () => {
+    const spy = spyError();
+    // 置き換える前は 4 + 41 * 66 文字、置き換えたあとは 4 + 4 * 66 = 268 文字
+    const path = `/api${`/${'0'.repeat(40)}`.repeat(66)}`;
+
+    logFailure(new Request(`${ORIGIN}${path}`), 'x');
+
+    expect(logPathOf(spy)).toBe(`/api${'/:id'.repeat(49)}`);
+    expect(logPathOf(spy)).toHaveLength(PATH_MAX);
+  });
+
+  it.each([
+    ['15 characters', 'M'.repeat(15), 'M'.repeat(15)],
+    ['lower case', 'get', 'get'],
+    ['a number', 123, '123'],
+    ['undefined', undefined, 'undefined'],
+    ['null', null, 'null'],
+    ['an empty string', '', ''],
+    // 置き換えてから切る（'A\n\n' の20回は 'A ' の20回になり、先頭16文字が残る）
+    ['line breaks between letters', 'A\n\n'.repeat(20), 'A '.repeat(8)],
+    ['only line breaks', '\r\n'.repeat(40), ' '],
+  ])('logs a method of %s', (_label, method, expected) => {
+    const spy = spyError();
+
+    expect(() => logFailure(fakeRequest(method), 'x')).not.toThrow();
+
+    expect(logged(spy)).toEqual([
+      `[api] ${expected} /api/spots failed: string: x`,
+    ]);
+  });
+
+  it('does not throw when the method cannot be read', () => {
+    const spy = spyError();
+    const request = {
+      get method(): string {
+        throw new Error('no method');
+      },
+      url: `${ORIGIN}/api/spots`,
+    } as Request;
+
+    expect(() => logFailure(request, 'x')).not.toThrow();
+    expect(logged(spy)).toEqual([]);
+  });
+
+  it('keeps the whole record on one line within the sum of the limits', () => {
+    const spy = spyError();
+    const noisy = `x\n${at(0x1b)}[31m${at(0x200b)}${at(0x2028)}`.repeat(500);
+    const error = new Error(noisy);
+    error.name = noisy;
+    const path = `/api${`/${BODY_MARK}`.repeat(300)}`;
+
+    expect(() => logFailure(fakeRequest(noisy, path), error)).not.toThrow();
+
+    const lines = logged(spy);
+    expect(lines).toHaveLength(1);
+    const line = lines[0] ?? '';
+    // 空白（U+0020）以外の空白類・制御文字・書式文字が無い
+    expect(line).not.toMatch(/[^\S ]|[\p{Cc}\p{Cf}]/u);
+    expect(line.length).toBeLessThanOrEqual(
+      '[api] '.length +
+        METHOD_MAX +
+        ' '.length +
+        PATH_MAX +
+        ' failed: '.length +
+        NAME_MAX +
+        ': '.length +
+        MESSAGE_MAX,
+    );
+    for (const secret of SECRETS) expect(line).not.toContain(secret);
   });
 });
