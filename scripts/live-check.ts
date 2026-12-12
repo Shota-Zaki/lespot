@@ -294,6 +294,19 @@ export async function runLiveChecks(
           ? 'CSP・nosniff・Referrer-Policy・Permissions-Policy あり'
           : `ありません：${missing.join('、')}（public/_headers を確認）`,
       );
+      // HSTS は 2026-12-12 に追加。デプロイ前の点検で FAIL にしないよう、無ければ WARN にとどめる。
+      // max-age は引用符付き（max-age="31536000"。RFC 6797 で許される）も受け入れる
+      const hsts = res.headers.get('strict-transport-security');
+      const hstsOk =
+        !!hsts && /(?:^|;)\s*max-age=("?)[1-9]\d*\1(?:\s*(?:;|$))/i.test(hsts);
+      add(
+        '画面',
+        'HSTS',
+        hstsOk ? 'OK' : 'WARN',
+        hstsOk
+          ? 'Strict-Transport-Security あり'
+          : 'Strict-Transport-Security がありません（public/_headers を確認。未デプロイの可能性）',
+      );
 
       const script = mainScriptPath(html);
       if (!script) {

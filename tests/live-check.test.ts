@@ -37,6 +37,7 @@ const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'permissions-policy': 'geolocation=(self)',
+  'strict-transport-security': 'max-age=31536000',
 };
 
 type Route = () => Response | Promise<Response>;
@@ -224,6 +225,47 @@ describe('runLiveChecks（公開中のサイトの稼働点検）', () => {
     const r = find(results, 'セキュリティヘッダー');
     expect(r?.level).toBe('FAIL');
     expect(r?.detail).toContain('Permissions-Policy');
+  });
+
+  it('HSTS があれば OK、無い・max-age が無いときは WARN にとどめる（FAIL にしない）', async () => {
+    expect(find((await run()).results, 'HSTS')?.level).toBe('OK');
+    const { 'strict-transport-security': _omit, ...noHsts } = SECURITY_HEADERS;
+    void _omit;
+    for (const headers of [
+      noHsts,
+      { ...noHsts, 'strict-transport-security': 'includeSubDomains' },
+      { ...noHsts, 'strict-transport-security': 'max-age=0' },
+    ]) {
+      const { results } = await run({
+        [`${BASE}/`]: () => new Response(html(), { status: 200, headers }),
+      });
+      expect(find(results, 'HSTS')?.level).toBe('WARN');
+      expect(levels(results, 'FAIL')).toEqual([]);
+    }
+  });
+
+  it('HSTS の max-age は引用符付き（RFC 6797）も OK。閉じていない引用符・max-age=0 は WARN', async () => {
+    const hsts = async (value: string) =>
+      find(
+        (
+          await run({
+            [`${BASE}/`]: () =>
+              new Response(html(), {
+                status: 200,
+                headers: {
+                  ...SECURITY_HEADERS,
+                  'strict-transport-security': value,
+                },
+              }),
+          })
+        ).results,
+        'HSTS',
+      )?.level;
+    expect(await hsts('max-age="31536000"')).toBe('OK');
+    expect(await hsts('includeSubDomains; MAX-AGE="31536000"')).toBe('OK');
+    expect(await hsts('max-age=31536000; includeSubDomains')).toBe('OK');
+    expect(await hsts('max-age="31536000')).toBe('WARN');
+    expect(await hsts('max-age="0"')).toBe('WARN');
   });
 
   it('手元の dist と配信中の JS 名が違えば WARN、dist がなければ比べない', async () => {

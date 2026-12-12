@@ -44,6 +44,7 @@ const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'permissions-policy': 'geolocation=(self)',
+  'strict-transport-security': 'max-age=31536000',
 };
 const page = (script: string) =>
   `<!doctype html><html><head><script type="module" crossorigin src="${script}"></script></head><body></body></html>`;

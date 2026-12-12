@@ -24,9 +24,18 @@ export interface AssetsFetcher {
   fetch(request: Request): Promise<Response>;
 }
 
+/** Workers Rate Limiting バインディング（wrangler.jsonc の ratelimits）。使うメソッドだけ */
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface Env {
   DB: D1Database;
   ASSETS: AssetsFetcher;
+  /** 書き込み（/api/* の GET・HEAD 以外。/api/auth/* と /api/admin/* を除く）の送信元 IP ごとの回数制限。無ければ数えない */
+  WRITE_RATE_LIMITER?: RateLimiter;
+  /** 管理 API（/api/admin/*）の送信元 IP ごとの回数制限。無ければ数えない */
+  ADMIN_RATE_LIMITER?: RateLimiter;
   /** 管理APIのBearerトークン（wrangler secret で設定） */
   LESPOT_ADMIN_TOKEN?: string;
   /** ログイン（Better Auth）。秘密の値はすべて wrangler secret / .dev.vars に置く */
