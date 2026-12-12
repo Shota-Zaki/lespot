@@ -15,7 +15,7 @@
   - 計画では新しい確認を `worker/http.ts` に置く予定だったが、`http.ts` → `rateLimit.ts` → `http.ts` の循環 import になるので、新しいファイルに分けた。
 - `worker/limiter.ts`：最初は `exhausted()` を足したが、レビュー後に消した（下の「直した点」）。
 - **短い管理キーの警告**：`LESPOT_ADMIN_TOKEN` が32文字未満なら、管理 API に Bearer の要求が来たときに `console.warn` で固定の文「[admin] LESPOT_ADMIN_TOKEN が32文字未満です。32文字以上のランダムな値に作り直してください（docs/CLOUDFLARE.md）」を、インスタンスごとに1回だけ出す。値・長さ・先頭は出さない。拒否はしない。
-- テスト：`tests/admin-auth-limit.test.ts`（新規、レビュー後 21件）、`tests/admin-auth-failures.test.ts`（新規、7件）。
+- テスト：`tests/admin-auth-limit.test.ts`（新規、再レビュー後 22件）、`tests/admin-auth-failures.test.ts`（新規、再レビュー後 9件）。
 - 文書：`docs/CLOUDFLARE.md`（手順4に「32文字以上のランダムな値（`openssl rand -base64 32` など）」と作り直しの手順、新しい節「管理キーの失敗の制限」）、`docs/OPERATIONS.md`（429 の見分け方、警告が出たときの対応、ログ出力の決まり）、`docs/API.md`（管理 API の説明に1文）。
 
 ### レビューを受けて直した点（2026-12-12）
@@ -25,6 +25,14 @@
 - **SHOULD S2**：`tests/admin-auth-failures.test.ts`（新規、7件）。上限の境目・上限では数えない・期限ちょうどで数え直す・期間が変わった後の戻しは効かない・あふれたときは期限の早い順・期限切れを先に消す・管理の失敗のキーが大量でも利用者の上限は残る。
 - **NIT N1**：`docs/OPERATIONS.md` に「1時間は最初の失敗から」「deploy・secret put で新しい版になると数が戻る」「共有 IP では他人の失敗で締め出されうる」を足した。
 - **NIT N2**：短いキーの警告は、Bearer を付けた要求のときだけ確かめる（テスト 6d）。テスト 6 の2回目も Bearer にした。
+
+### 再レビューを受けて直した点（2026-12-12）
+
+- **S-1（並列のテストが修正前の順でも通った）**：テスト 5e に、管理キーの比較で使う SHA-256 の回数（送信元のキー `lespot-rl-v1:` の分を除く）が `2 × 10` であることの確認を足した（`crypto.subtle.digest` を見張る）。
+- **N-1（期間が「最初の Bearer の要求（成功を含む）」から始まっていた）**：成功で戻した結果0になったら、その送信元の記録を消す（`releaseFailure`）。これで期間はその IP の最初の失敗から始まり、文書（`docs/CLOUDFLARE.md`・`docs/OPERATIONS.md`・`worker/adminAuth.ts` のコメント）の「最初の失敗から数える」のとおりになる。テスト：`tests/admin-auth-failures.test.ts` に2件（0で消える・失敗が残っていれば消さない）、`tests/admin-auth-limit.test.ts` に 4b（10:00 に成功、10:55 から10回失敗 → 11:01 も 429、11:55 に 200）。
+- **壊して確かめた**（スクラッチの `git worktree`。確かめた後 `git worktree remove --force` で消した）：
+  - 修正前の順（上限かを見る → 比較 → 失敗なら数える）に戻すと、5e が失敗（比較の SHA-256 が 100 回、期待 20）。
+  - 0 になっても消さないように戻すと、3件が失敗（4b と単体テスト2件）。
 
 ## 完了条件（計画 E2）
 
@@ -46,6 +54,7 @@
 - `npm run check`：終了コード 0（56ファイル 2744件 成功、build 成功）。テストのログに管理キーの値は出ていない（`test-admin-token`・`MARKER-TOKEN` を grep して0件）。
 - `npx wrangler deploy --dry-run --outdir <一時フォルダ>`：成功（D1、Rate Limit 2つ、ASSETS）。
 - レビュー後：関係する単体テスト（上と同じ＋`tests/admin-auth-failures.test.ts`・`tests/user-content-rules*.test.ts`）15ファイル 567件 成功。最初は既存の `tests/worker-http-extra.test.ts` が、テストの間で管理の失敗の数が残って26件失敗 → `clearLimits()` で管理の失敗の数も消すようにして、既存テストを変えずに成功。`npm run check` 終了コード 0（57ファイル 2754件、build 成功。ログに管理キーの値は0件）。`npx wrangler deploy --dry-run` 成功。
+- 再レビュー後：関係する単体テスト 15ファイル 570件 成功。`npm run check` 終了コード 0（57ファイル 2757件、build 成功。ログに管理キーの値は0件）。
 - `npx playwright test`：NOT_RUN（画面の変更なし。E2E は `vite preview` で Worker を通らない。CI で実行）。
 - 本番の確認（`npm run check:live` を2回）：NOT_RUN（デプロイ前）。
 

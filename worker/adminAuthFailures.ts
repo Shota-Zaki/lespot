@@ -43,11 +43,15 @@ export function reserveFailure(
   return entry.resetAt;
 }
 
-/** reserveFailure で先に数えた1回分を戻す。期間が変わっていたら戻さない */
+/**
+ * reserveFailure で先に数えた1回分を戻す。期間が変わっていたら戻さない。
+ * 戻して0になったら消す（成功の要求で期間が始まったままにせず、期間をその IP の最初の失敗から数えるため）
+ */
 export function releaseFailure(key: string, resetAt: number): void {
   const entry = failures.get(key);
-  if (entry && entry.resetAt === resetAt)
-    entry.count = Math.max(0, entry.count - 1);
+  if (!entry || entry.resetAt !== resetAt) return;
+  entry.count = Math.max(0, entry.count - 1);
+  if (entry.count === 0) failures.delete(key);
 }
 
 /** テスト用 */

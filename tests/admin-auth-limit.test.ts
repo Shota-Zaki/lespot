@@ -128,6 +128,21 @@ describe('E2 窓と数え方', () => {
     expect((await send('/api/admin/spots', right)).status).toBe(200);
   });
 
+  it('4b. 1時間は最初の失敗から数える（先に成功した要求では始まらない）', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const start = new Date('2026-12-12T10:00:00Z').getTime();
+    vi.setSystemTime(start);
+    expect((await send('/api/admin/spots', right)).status).toBe(200);
+    vi.setSystemTime(start + 55 * 60 * 1000);
+    for (let i = 0; i < ADMIN_AUTH_FAILURE_LIMIT; i++)
+      expect((await send('/api/admin/spots', wrong(i))).status).toBe(401);
+    // 成功から1時間を過ぎても（11:01）、最初の失敗（10:55）から1時間たつまでは 429
+    vi.setSystemTime(start + 61 * 60 * 1000);
+    expect((await send('/api/admin/spots', right)).status).toBe(429);
+    vi.setSystemTime(start + 115 * 60 * 1000);
+    expect((await send('/api/admin/spots', right)).status).toBe(200);
+  });
+
   it('5. 3つの管理 API の失敗は同じ IP の数としてまとめて数える', async () => {
     for (let i = 0; i < ADMIN_AUTH_FAILURE_LIMIT; i++)
       await send(ADMIN_PATHS[i % ADMIN_PATHS.length]!, wrong(i));
@@ -156,11 +171,21 @@ describe('E2 窓と数え方', () => {
   });
 
   it('5e. 同じ IP から違う Bearer を並列に50件送っても、比較まで進む（401）のは10件で、残りは 429', async () => {
+    // 管理キーの比較（authorized）は、管理キーと送られた値の2つを SHA-256 にする。
+    // 送信元のキー（rateLimitKey。'lespot-rl-v1:' で始まる）の SHA-256 は除いて数える
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    let comparisonDigests = 0;
+    vi.spyOn(crypto.subtle, 'digest').mockImplementation((algorithm, data) => {
+      const text = new TextDecoder().decode(data as Uint8Array);
+      if (!text.startsWith('lespot-rl-v1:')) comparisonDigests += 1;
+      return digest(algorithm, data);
+    });
     const statuses = await Promise.all(
       Array.from({ length: 50 }, (_, i) =>
         send('/api/admin/spots', wrong(i)).then((res) => res.status),
       ),
     );
+    expect(comparisonDigests).toBe(2 * ADMIN_AUTH_FAILURE_LIMIT);
     expect(statuses.filter((s) => s === 401)).toHaveLength(
       ADMIN_AUTH_FAILURE_LIMIT,
     );

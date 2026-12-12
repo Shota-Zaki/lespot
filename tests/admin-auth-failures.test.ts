@@ -47,11 +47,35 @@ describe('reserveFailure・releaseFailure', () => {
   it('知らないキーの releaseFailure は何もしない。数は 0 より下がらない', () => {
     releaseFailure('none', T0);
     expect(adminAuthFailureKeyCount()).toBe(0);
-    const resetAt = reserveFailure('k', 1, HOUR, T0)!;
+    const resetAt = reserveFailure('k', 2, HOUR, T0)!;
+    reserveFailure('k', 2, HOUR, T0);
+    releaseFailure('k', resetAt);
+    expect(adminAuthFailureKeyCount()).toBe(1);
     releaseFailure('k', resetAt);
     releaseFailure('k', resetAt);
-    expect(reserveFailure('k', 1, HOUR, T0 + 1)).toBe(resetAt);
-    expect(reserveFailure('k', 1, HOUR, T0 + 2)).toBeNull();
+    expect(adminAuthFailureKeyCount()).toBe(0);
+  });
+
+  it('戻して0になったら消し、期間は次の失敗から始まる（成功の要求で期間を始めない）', () => {
+    const first = reserveFailure('k', 2, HOUR, T0)!;
+    releaseFailure('k', first);
+    expect(adminAuthFailureKeyCount()).toBe(0);
+    // 55分後から失敗。期間はここから1時間
+    const later = T0 + 55 * 60 * 1000;
+    expect(reserveFailure('k', 2, HOUR, later)).toBe(later + HOUR);
+    expect(reserveFailure('k', 2, HOUR, later + 1)).toBe(later + HOUR);
+    expect(reserveFailure('k', 2, HOUR, later + 2)).toBeNull();
+    // 最初の成功から1時間たっても、締め出しは続く
+    expect(reserveFailure('k', 2, HOUR, T0 + HOUR + 1)).toBeNull();
+    expect(reserveFailure('k', 2, HOUR, later + HOUR)).toBe(later + 2 * HOUR);
+  });
+
+  it('失敗が残っているときの戻しでは消さない（期間は最初の失敗のまま）', () => {
+    reserveFailure('k', 3, HOUR, T0);
+    const resetAt = reserveFailure('k', 3, HOUR, T0 + 1000)!;
+    releaseFailure('k', resetAt);
+    expect(adminAuthFailureKeyCount()).toBe(1);
+    expect(reserveFailure('k', 3, HOUR, T0 + 2000)).toBe(T0 + HOUR);
   });
 });
 
