@@ -11,6 +11,7 @@ import {
   type SubmissionStatus,
   type SubmissionVote,
 } from '../src/lib/submissionRules';
+import { storedAuthorName } from '../src/lib/userContentRules';
 import type { D1Database, D1PreparedStatement } from './d1';
 import type { SessionUser } from './session';
 
@@ -217,7 +218,7 @@ export async function createSubmission(
   if ((pending?.n ?? 0) >= MAX_PENDING_PER_USER) return null;
   const createdAt = now.toISOString();
   // 口コミと同じ整え方（前後の空白を除き、40文字まで）
-  const authorName = user.name.trim().slice(0, 40) || '利用者';
+  const authorName = storedAuthorName(user.name);
   await db
     .prepare(
       `INSERT INTO submissions (id, user_id, author_name, name, category, lat, lon, cost, note, created_at)
