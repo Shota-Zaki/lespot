@@ -10,8 +10,10 @@ export const anyNumber = z.custom<number>((value) => typeof value === 'number');
 
 /**
  * T と同じ型。From（Worker が返す型）が T に代入できないと型エラーになる。
- * 画面の受け取る形と Worker の返す形が食い違ったことを、型検査で見つけるために使う。
+ * 画面の受け取る形と Worker の返す形が食い違ったこと（項目の型が変わった、必須の項目が無くなった）を、
+ * 型検査で見つけるために使う。Worker の型に項目を足しただけでは、エラーにならない。
  */
+// 検査は制約 From extends T が行う。後ろの条件式は常に T になるが、From を使わないと noUnusedParameters に当たるので残す。
 export type Accepts<T, From extends T> = [From] extends [T] ? T : never;
 
 /**
