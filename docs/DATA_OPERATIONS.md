@@ -1,4 +1,6 @@
-# データ運用
+# 旧サイトのデータ運用（記録）
+
+> 2026-12-12 注記：この文書は旧サイト（Vercel ＋ Upstash Redis）の時期の記録で、旧サイトが止まるまで残しています。今の手順ではありません。現行の正本は、スポットの追加・DBへの登録が [ADDING_SPOTS.md](ADDING_SPOTS.md)、稼働点検・バックアップ・復旧が [OPERATIONS.md](OPERATIONS.md)、構成と公開の手順が [CLOUDFLARE.md](CLOUDFLARE.md) です。
 
 > 2026-12-07 注記：下の「Upstash Redisを正本」は旧サイトの話です。現行の正本は Cloudflare D1 で、スポットの追加は [ADDING_SPOTS.md](ADDING_SPOTS.md)、バックアップ・復旧は [OPERATIONS.md](OPERATIONS.md) です。
 
