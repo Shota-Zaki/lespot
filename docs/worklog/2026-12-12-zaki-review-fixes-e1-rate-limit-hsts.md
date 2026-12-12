@@ -52,6 +52,9 @@
 
 ## 残り作業
 
-- PR の作成、CI、マージ、本番への反映（`npm run build && npx wrangler deploy`）。デプロイが Rate Limiting のバインディングの作成で失敗したら止める（計画 E1 の手順7）。
-- 本番の確認（完了条件 E1-8・9）。
+- ~~PR の作成・マージ・本番への反映~~：PR #71 として 2026-12-12 に main へマージ。main（c43d453）を `npx wrangler deploy`（Version ID 218047ee-e9fd-44bf-9f3e-df356a852114）。バインディング `WRITE_RATE_LIMITER (60 requests/60s)`・`ADMIN_RATE_LIMITER (30 requests/60s)` は作成され、プラン・課金の表示は無かった。
+- 本番の確認（完了条件 E1-8・9）：
+  - `npm run check:live`：OK 19件・WARN 0件・FAIL 0件（「HSTS」OK）。`/`・`/api/spots`・ログインなしの `/api/favorites`・`/api/admin/spots` の応答に `Strict-Transport-Security: max-age=31536000`。`http://lespot.zakkolab.com/api/spots?x=1` は 301 で `https://…/api/spots?x=1` へ。
+  - **回数制限は本番で効かなかった（FAIL）**：同じ回線から Origin なしの `POST /api/reviews` を 65回・150回・並列120回、ヘッダーなしの `GET /api/admin/spots` を並列45回・80回×2（10分ほどの間に合計約500回）送ったが、429 は0回（すべて 403 / 401）。`wrangler tail` にもエラーの記録は無く、`limit()` が `success: true` を返し続けたと見られる。公式文書は「おおよそで、拠点ごと・結果整合。上限を超えて通ることがある」とだけ書き、どれだけ超えるかの上限は書いていない。
+  - 扱い：害は無いのでバインディングは残す。管理 API は E2（Worker のメモリで失敗を数える）で守る。書き込みの API を確実に止めるには、ダッシュボードの WAF レート制限ルール（無料で1つ。オーナーの作業）か、Durable Objects で数える（コードの変更が大きい）を別途検討する。
 - オーナー：「Always Use HTTPS」をオンにするか（上の「気づいた点」）。
