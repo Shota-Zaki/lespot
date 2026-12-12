@@ -1,6 +1,9 @@
+import { ZodError } from 'zod';
 import type { Env } from './d1';
+import type { GetUser, SessionUser } from './session';
 
-// API 共通の応答と確認（管理キー、送信元、本文の大きさ）。
+// API 共通の応答と確認（管理キー、送信元、ログイン、本文の大きさ）、共通の定数、失敗の記録。
+// index.ts・userApi.ts・submissionApi.ts が使う。
 
 export const apiHeaders = {
   'Cache-Control': 'no-store',
@@ -9,6 +12,53 @@ export const apiHeaders = {
 
 export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: apiHeaders });
+}
+
+export const HOUR_MS = 60 * 60 * 1000;
+
+/** 利用者の API（口コミ・お気に入り・投稿と、その管理用）が受け付ける本文の上限。Content-Length（バイト）と本文の文字数の両方で確かめる */
+export const MAX_USER_BODY = 20_000;
+
+/** 口コミ・投稿の ID（crypto.randomUUID() の形）。パスの ID をこれで確かめてから DB を引く */
+export const UUID_PATTERN = /^[0-9a-f-]{36}$/;
+
+/**
+ * 公開の応答（スポット・口コミ・公開済みの投稿）を同じ Worker インスタンス内で使い回す時間。
+ * publicJson() がブラウザに伝える時間（60秒）と同じにする。
+ */
+export const PUBLIC_CACHE_MS = 60_000;
+
+/** ログイン不要の公開の応答。本文は JSON の文字列。ブラウザ側でも60秒は再取得しない */
+export function publicJson(body: string): Response {
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, max-age=60',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+const BAD_INPUT_MESSAGE = '入力内容が不正です';
+const FAILED_MESSAGE = '処理できませんでした';
+
+export const keyRequired = () => json({ error: '認証が必要です' }, 401);
+export const loginRequired = () => json({ error: 'ログインが必要です' }, 401);
+export const badOrigin = () => json({ error: '不正な送信元です' }, 403);
+export const badInput = () => json({ error: BAD_INPUT_MESSAGE }, 400);
+export const notFound = () => json({ error: '見つかりません' }, 404);
+export const notAllowed = () =>
+  json({ error: '許可されていない操作です' }, 405);
+export const tooLarge = () => json({ error: 'データが大きすぎます' }, 413);
+export const tooMany = (error: string) => json({ error }, 429);
+
+/** pathname が base そのものなら ''、base の下なら残り（'/' から）、それ以外は null */
+export function under(pathname: string, base: string): string | null {
+  return pathname === base
+    ? ''
+    : pathname.startsWith(`${base}/`)
+      ? pathname.slice(base.length)
+      : null;
 }
 
 const LOG_MESSAGE_MAX = 200;
@@ -110,6 +160,16 @@ export function sameOrigin(request: Request): boolean {
   return Boolean(origin) && origin === new URL(request.url).origin;
 }
 
+/** 書き込みの共通確認。送信元とログイン（D1 で確かめる）を見て、利用者か拒否の応答を返す */
+export async function writer(
+  request: Request,
+  env: Env,
+  getUser: GetUser,
+): Promise<SessionUser | Response> {
+  if (!sameOrigin(request)) return badOrigin();
+  return (await getUser(request, env, { fresh: true })) ?? loginRequired();
+}
+
 /** 本文を上限つきで読み、JSON として返す。大きすぎれば 'too_large'、壊れていれば SyntaxError */
 export async function readJson(
   request: Request,
@@ -120,4 +180,20 @@ export async function readJson(
   const body = await request.text();
   if (body.length > maxBytes) return 'too_large';
   return JSON.parse(body) as unknown;
+}
+
+/**
+ * ハンドラーの最後の catch。入力の誤り（スキーマに合わない、JSON が壊れている）は 400、
+ * それ以外の想定外の失敗は記録して 503 を返す。
+ */
+export function failureResponse(
+  request: Request,
+  error: unknown,
+  invalid = BAD_INPUT_MESSAGE,
+  failed = FAILED_MESSAGE,
+): Response {
+  if (error instanceof ZodError || error instanceof SyntaxError)
+    return json({ error: invalid }, 400);
+  logFailure(request, error);
+  return json({ error: failed }, 503);
 }

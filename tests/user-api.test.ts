@@ -4,7 +4,8 @@ import { handleRequest } from '../worker/index';
 import type { Env } from '../worker/d1';
 import type { GetUser } from '../worker/session';
 import { clearLimits } from '../worker/limiter';
-import { HOUR_MS, clearReviewsCache } from '../worker/userApi';
+import { HOUR_MS } from '../worker/http';
+import { clearReviewsCache } from '../worker/userApi';
 import {
   MAX_FAVORITE_CHANGES_PER_HOUR,
   MAX_REVIEW_POSTS_PER_HOUR,
