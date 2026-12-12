@@ -133,3 +133,9 @@ E2E は `E2E_CHROMIUM_PATH` に Chromium headless shell 1243 を指定して流�
 - 帯の部品を `.sheetGrip`・`h2`・ヘッダーのボタンで探している（`data-` 属性にそろえるのは今後。NEXT_WORK 候補4 の (f)）。
 - オーナー確認待ち：A（帯の下でシートの中身に重ねてよいか）・B（地図の中心に重ねてよいか）・C（守るのは帯だけでよいか）。
 - PR・本番への反映はまだ。
+
+## 本番への反映（2026-12-12）
+
+- PR #57 をマージ（CI 緑。Linux の E2E を含む）。作業中の変更が入らないよう、`origin/main` の一時的な worktree で `npm run build && npx wrangler deploy`。Version ID `7f28aa02-24f0-4c79-80a6-a996008eb219`。配信中の `main-DtKpw8AK.js` がその build と一致。
+- `npm run check:live`：OK 17・WARN 1・FAIL 0。WARN は手元の `dist` が作業中の build だったためで、配信は上のとおり main の build と一致。
+- 公開URLを 390×600 で開き、一覧を peek（上端 430）にしてつまみの中心がつまみを返すことを確かめた。この確認では知らせ（位置情報）は出ていなかったため、知らせが出ている状態の確認は CI の E2E に頼る（本番では NOT_RUN）。
