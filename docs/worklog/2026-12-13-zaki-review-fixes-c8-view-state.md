@@ -92,6 +92,18 @@
   - G7：新しいソースファイルは 228・6 行。
 - できなかったもの：`origin/main` での E2E の skip の数は測っていない（G2 の skip の比較は NOT_RUN）。
 
+## レビューの指摘への対応（2つ目の commit）
+
+- SHOULD（テストが `toEqual` だけで参照を見ていない）：`tests/viewState.test.ts` に次を足した（158件 → 234件、+76件）。
+  - 対応表の25通り × 3つの開始 state のそれぞれで、元の setter の組が触らないキーは、reducer の結果でも `toBe(start[key])`（同じ値・同じ参照）であること（75件）。
+  - `chooseArea` の `origin` が渡した `areas` の要素そのもの（`toBe`）であること（既存のケースに追加）。`searchHere` の `origin` が `viewport.center`、`mapBounds` が `viewport` そのものであること（1件）。
+  - 「値が変わらなければ同じ state を返す」確認を、`openResults`（half・results・expanded=false で開いている state から）、`setExpanded(false)`（閉じている state から）、`shrinkSheet`（half→half、peek→peek）に広げた（既存のケースに追加）。
+  - 実装の側は、足したテストがすべてそのまま通ったので変えていない（参照の扱いは元の setter と同じだった）。
+- NIT：`src/app/viewState.ts` の `chooseArea` に「元の chooseArea と同じく、expanded・originSpotId は変えない」のコメントを足した。
+- (a) C8-4 の行数：App.tsx は 1,120 行で、1,080 行以下は未達。減らさなかった理由は、残りの行の多くが App 側に残した判断（`anchoredOpenRef`・`areaRef`・`matchMedia`・`activePanel`・`panel === 'place'`・シートの大きさの分岐）と、それを action に渡す dispatch の呼び出しだから。計画は「判断は App に残し、reducer は描画時の値で判断し直さない」としており（同じ描画で積まれた更新があると結果が変わりうるため）、行数のために判断を reducer へ移すことはしなかった。分割代入（14行）と、子へ渡す関数を描画ごとに変わらないものにする `useCallback`（12行）も、挙動を変えないために要る。
+- (b) 同じ値のときの描画：`useState` の setter は、同じ値なら描画そのものを省くことがある（eager bail-out）。`useReducer` は reducer を描画の中で呼ぶので、同じ state が返っても App の描画関数をいったん走らせ、その結果を捨てる（子の描画・DOM の反映・effect は起きない）。描画関数が1回余分に呼ばれることはあるが、見た目と effect の発火は変わらない（DOM の比べ方47個と E2E 全件で確かめた）。
+- `npm run check`：終了コード 0（64ファイル・3,099件 通過）。
+
 ## 残り
 
 - 次の PR（C9：`useAuth()`。挙動が変わる）。

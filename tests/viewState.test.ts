@@ -303,6 +303,19 @@ describe('viewReducer', () => {
       },
     );
 
+    it.each(cases)(
+      '%s keeps the same values (same references) for the keys the old setters did not touch',
+      (_label, action, setters) => {
+        const touched = new Set(
+          setters.flatMap((setter) => Object.keys(setter(start))),
+        );
+        const next = viewReducer(start, action);
+        for (const key of Object.keys(start) as (keyof ViewState)[]) {
+          if (!touched.has(key)) expect(next[key]).toBe(start[key]);
+        }
+      },
+    );
+
     it.each(cases)('%s does not change the given state', (_label, action) => {
       const before = structuredClone(start);
       const frozen = Object.freeze({ ...start });
@@ -353,6 +366,15 @@ describe('viewReducer', () => {
       peek: true,
     });
     expect(peek.sheetExtent).toBe('peek');
+    // 元の setOrigin(next) と同じく、地域の要素そのものを起点にする
+    expect(kept.origin).toBe(areas[2]);
+    expect(peek.origin).toBe(areas[2]);
+  });
+
+  it('uses the given viewport and its center as they are when searching here', () => {
+    const next = viewReducer(busy, { type: 'searchHere', viewport });
+    expect(next.origin).toBe(viewport.center);
+    expect(next.mapBounds).toBe(viewport);
   });
 
   it('moves the camera to the current location, but only follows it on updates', () => {
@@ -401,6 +423,21 @@ describe('viewReducer', () => {
       initialViewState,
     );
     expect(viewReducer(busy, { type: 'viewportChanged', viewport })).toBe(busy);
+    const openList: ViewState = {
+      ...busy,
+      sheetExtent: 'half',
+      panel: 'results',
+      expanded: false,
+    };
+    expect(viewReducer(openList, { type: 'openResults' })).toBe(openList);
+    const collapsed: ViewState = { ...busy, expanded: false };
+    expect(
+      viewReducer(collapsed, { type: 'setExpanded', expanded: false }),
+    ).toBe(collapsed);
+    for (const extent of ['half', 'peek'] as const) {
+      const sized: ViewState = { ...busy, sheetExtent: extent };
+      expect(viewReducer(sized, { type: 'shrinkSheet', extent })).toBe(sized);
+    }
   });
 
   it('adds one to the camera key for each move, like the old updater function', () => {

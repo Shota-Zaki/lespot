@@ -133,6 +133,7 @@ export function viewReducer(state: ViewState, action: ViewAction): ViewState {
         anchoredId: action.spot.id,
       });
     case 'chooseArea':
+      // 元の chooseArea と同じく、expanded・originSpotId は変えない
       return patch(state, {
         area: action.id,
         origin: action.origin,
