@@ -51,11 +51,7 @@ import { fetchPublishedSubmissions } from '../lib/submissionApi';
 import type { PublicSubmission } from '../lib/submissionRules';
 import { useFavorites } from '../hooks/useFavorites';
 import { isPlainEscape } from '../hooks/useModalSheet';
-import {
-  hasSignInHint,
-  loadAuthState,
-  type AuthState,
-} from '../lib/authClient';
+import { useAuth } from '../hooks/useAuth';
 import { InfoPanel } from './InfoPanel';
 import { PlacePanel } from './PlacePanel';
 import { ResultsPanel } from './ResultsPanel';
@@ -126,7 +122,8 @@ export default function App() {
   const notice = noticeState.notice;
   // ログイン状態。null は「まだ確かめていない」。
   // ログインしたことがある端末だけ起動時に確かめ、それ以外はアカウント画面を開いたときに確かめる。
-  const [auth, setAuth] = useState<AuthState | null>(null);
+  // 最後に出した確認の応答だけを使う（中身は useAuth.ts）。
+  const { auth, checkAuth } = useAuth();
   const [accountOpen, setAccountOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const signedIn = auth?.status === 'signedIn';
@@ -255,30 +252,15 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!hasSignInHint()) return;
-    let cancelled = false;
-    void loadAuthState().then((state) => {
-      if (!cancelled) setAuth(state);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   function openAccount(): void {
     setAccountOpen(true);
     // ログイン中は表示を変えずに確かめ直す。いったん「確認中」に戻すと、
     // お気に入りが端末内の分に戻り、アカウントの一覧をもう一度読みに行ってしまう。
-    setAuth((current) =>
-      current?.status === 'signedIn' ? current : { status: 'loading' },
-    );
-    void loadAuthState().then(setAuth);
+    checkAuth('keepSignedIn');
   }
 
   function reloadAccount(): void {
-    setAuth({ status: 'loading' });
-    void loadAuthState().then(setAuth);
+    checkAuth('loading');
   }
 
   const geo = useGeolocation(handleLocated, (text) => {
@@ -711,10 +693,7 @@ export default function App() {
     setSubmitCenter(onPreviewed ? null : mapCenter);
     setSubmitOpen(true);
     // 投稿にはログインが必要なので、まだ確かめていなければここで確かめる
-    if (auth === null) {
-      setAuth({ status: 'loading' });
-      void loadAuthState().then(setAuth);
-    }
+    if (auth === null) checkAuth('loading');
   }
   function closeSubmit(): void {
     setSubmitOpen(false);
