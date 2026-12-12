@@ -767,9 +767,25 @@
     min-height: 170px;
   }
 
+  /* full の上端は、検索欄とワンタップの列（.searchDock、上端 max(12px, 安全域)、下端は既定の文字で 114px）の
+     下端＋8px（122px。安全域のある端末はその分下げる）より上に出さない。右上のボタン列（.utilityDock）より
+     上に重ね、つまみ・見出し・× が隠れないようにする（投稿の詳細・背の低い画面の「詳細を見る」と同じ決まり。
+     検索欄 .searchDock と知らせはさらに上）。シートに覆われる一覧ボタンと「このエリアを検索」は
+     .coveredByFullSheet で隠す。
+     背の低い横向き（740×360 など）では、この上限が half の高さ（min(68dvh, 620px)、上限 100dvh - 118px）を
+     下回るので、full は half より低くならないよう half の高さを下限にする（上端は 118px。検索欄の下端より下） */
   .resultsPanel.sheetFull {
     height: min(88dvh, 820px);
-    max-height: calc(100dvh - 80px);
+    max-height: max(
+      calc(100dvh - max(122px, calc(env(safe-area-inset-top) + 110px))),
+      min(68dvh, 620px, calc(100dvh - 118px))
+    );
+    z-index: 1110;
+  }
+
+  /* 一覧が full の間、シートの下に入る部品を描かず、フォーカスもさせない（× ／ Escape ／ つまみで閉じる・小さくする） */
+  .coveredByFullSheet {
+    visibility: hidden;
   }
 }
 

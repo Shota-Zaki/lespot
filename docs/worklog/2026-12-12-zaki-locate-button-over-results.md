@@ -39,3 +39,8 @@
 ## レビュー・テストの結果
 
 - レビュー：APPROVE（MUST なし）。テスト：PASS（完了条件1〜15）。E2E 全体 548 passed・373 skipped・0 failed。テスト役が `tests/e2e/locate-button-over-results-extra.spec.ts`（回転・行き来・詳細への切り替え）を足した。
+
+## 本番への反映（2026-12-12）
+
+- PR #52 をマージ（CI 緑）。`npm run build && npx wrangler deploy`、Version ID `7f0eccd3-b9e7-40d1-80e5-62a17c949b5e`。`npm run check:live`：OK 18・WARN 0・FAIL 0。
+- 公開URLを 390×844 で開き、一覧ボタンで half を開くと、現在地ボタンの下端（258px）がシートの上端（270px）の12px上にあり、ボタンの中心を押せることを確かめた。
