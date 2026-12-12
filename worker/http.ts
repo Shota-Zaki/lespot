@@ -11,6 +11,31 @@ export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: apiHeaders });
 }
 
+const LOG_MESSAGE_MAX = 200;
+
+/**
+ * 想定外の失敗を Workers のログに残す。出すのはメソッド・パス・エラーの名前とメッセージ（先頭だけ）。
+ * 本文・ヘッダー・Cookie・利用者ID・トークン・URL のクエリ・error そのもの（スタックや付随の値）は出さない。
+ * この関数は例外を投げない（記録の失敗で応答を壊さない）。
+ */
+export function logFailure(request: Request, error: unknown): void {
+  try {
+    const { pathname } = new URL(request.url);
+    const name = error instanceof Error ? error.name : typeof error;
+    const message =
+      error instanceof Error
+        ? error.message
+        : typeof error === 'string'
+          ? error
+          : '';
+    console.error(
+      `[api] ${request.method} ${pathname} failed: ${name}: ${message.slice(0, LOG_MESSAGE_MAX)}`,
+    );
+  } catch {
+    // 記録できなくても、呼び出し元の応答はそのまま返す
+  }
+}
+
 async function sha256(text: string): Promise<Uint8Array> {
   return new Uint8Array(
     await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)),

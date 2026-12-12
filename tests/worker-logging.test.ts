@@ -1,0 +1,310 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { handleRequest, clearPublicSpotsCache } from '../worker/index';
+import type { D1Database, Env } from '../worker/d1';
+import { logFailure } from '../worker/http';
+import { clearLimits } from '../worker/limiter';
+import { getSessionUser, type GetUser } from '../worker/session';
+import { clearSubmissionsCache } from '../worker/submissions';
+import { clearReviewsCache } from '../worker/userApi';
+import { createMigratedD1 } from './helpers/migratedD1';
+
+// Worker の失敗の記録（console.error）。出してよいのはメソッド・パス・エラーの名前とメッセージだけ。
+
+const ORIGIN = 'https://lespot.example';
+const TOKEN = 'admin-key-MARKER-TOKEN';
+const USER = 'user-MARKER-ID';
+const BODY_MARK = 'MARKER-BODY';
+const QUERY_MARK = 'MARKER-QUERY';
+const COOKIE_MARK = 'MARKER-COOKIE';
+const DB_MESSAGE = 'D1_ERROR: db is down';
+const SECRETS = [TOKEN, USER, BODY_MARK, QUERY_MARK, COOKIE_MARK];
+
+let env: Env;
+
+/** テストでは x-test-user ヘッダーの利用者としてログイン中とみなす */
+const getUser: GetUser = async (request) => {
+  const id = request.headers.get('x-test-user');
+  return id ? { id, name: `${id}さん` } : null;
+};
+
+/** どの読み書きも例外になる DB */
+const brokenDb = (message = DB_MESSAGE): D1Database => {
+  const fail = (): never => {
+    throw new Error(message);
+  };
+  return { prepare: fail, batch: fail, exec: fail };
+};
+
+function call(
+  path: string,
+  options: {
+    method?: string;
+    user?: string;
+    body?: unknown;
+    rawBody?: string;
+    admin?: boolean;
+  } = {},
+) {
+  const headers = new Headers({
+    'content-type': 'application/json',
+    origin: ORIGIN,
+    cookie: `session=${COOKIE_MARK}`,
+  });
+  if (options.user) headers.set('x-test-user', options.user);
+  if (options.admin) headers.set('authorization', `Bearer ${TOKEN}`);
+  const body =
+    options.rawBody ??
+    (options.body !== undefined ? JSON.stringify(options.body) : undefined);
+  return handleRequest(
+    new Request(`${ORIGIN}${path}`, {
+      method: options.method ?? 'GET',
+      headers,
+      ...(body !== undefined ? { body } : {}),
+    }),
+    env,
+    getUser,
+  );
+}
+
+function spyError() {
+  return vi.spyOn(console, 'error').mockImplementation(() => {});
+}
+
+/** console.error に渡った引数を、呼び出しごとに1つの文字列にする */
+function logged(spy: ReturnType<typeof spyError>): string[] {
+  return spy.mock.calls.map((args) => args.map(String).join(' '));
+}
+
+beforeEach(() => {
+  clearPublicSpotsCache();
+  clearReviewsCache();
+  clearSubmissionsCache();
+  clearLimits();
+  env = {
+    DB: createMigratedD1(),
+    ASSETS: { fetch: async () => new Response('asset') },
+    LESPOT_ADMIN_TOKEN: TOKEN,
+  };
+});
+
+describe('unexpected failures (503)', () => {
+  const cases: {
+    title: string;
+    path: string;
+    logPath: string;
+    method: string;
+    options: Parameters<typeof call>[1];
+    error: string;
+  }[] = [
+    {
+      title: 'PUT /api/favorites',
+      path: `/api/favorites?next=${QUERY_MARK}`,
+      logPath: '/api/favorites',
+      method: 'PUT',
+      options: { user: USER, body: { add: [BODY_MARK.toLowerCase()] } },
+      error: '処理できませんでした',
+    },
+    {
+      title: 'POST /api/submissions',
+      path: `/api/submissions?next=${QUERY_MARK}`,
+      logPath: '/api/submissions',
+      method: 'POST',
+      options: {
+        user: USER,
+        body: {
+          name: BODY_MARK,
+          category: 'rest',
+          lat: 35.1731,
+          lon: 136.9086,
+          note: BODY_MARK,
+        },
+      },
+      error: '処理できませんでした',
+    },
+    {
+      title: 'GET /api/spots',
+      path: `/api/spots?next=${QUERY_MARK}`,
+      logPath: '/api/spots',
+      method: 'GET',
+      options: {},
+      error: 'スポットを取得できませんでした',
+    },
+    {
+      title: 'GET /api/admin/spots',
+      path: `/api/admin/spots?next=${QUERY_MARK}`,
+      logPath: '/api/admin/spots',
+      method: 'GET',
+      options: { admin: true },
+      error: 'DB読み込みに失敗しました',
+    },
+    {
+      title: 'PUT /api/admin/spots',
+      path: `/api/admin/spots?next=${QUERY_MARK}`,
+      logPath: '/api/admin/spots',
+      method: 'PUT',
+      options: {
+        admin: true,
+        body: { revision: 1, data: { note: BODY_MARK } },
+      },
+      error: '保存できませんでした',
+    },
+  ];
+
+  it.each(cases)(
+    '$title logs the path and the error once, without request data',
+    async ({ path, logPath, method, options, error }) => {
+      env = { ...env, DB: brokenDb() };
+      const spy = spyError();
+
+      const res = await call(path, { ...options, method });
+
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error });
+      const lines = logged(spy);
+      expect(lines).toHaveLength(1);
+      const line = lines[0]!;
+      expect(line).toContain(`${method} ${logPath} `);
+      expect(line).toContain('Error');
+      expect(line).toContain(DB_MESSAGE);
+      for (const secret of SECRETS) {
+        expect(line).not.toContain(secret);
+        expect(line.toLowerCase()).not.toContain(secret.toLowerCase());
+      }
+      expect(line).not.toContain('?');
+    },
+  );
+
+  it('cuts a long error message at 200 characters', async () => {
+    env = { ...env, DB: brokenDb(`${'x'.repeat(200)}${BODY_MARK}`) };
+    const spy = spyError();
+
+    const res = await call('/api/spots');
+
+    expect(res.status).toBe(503);
+    const line = logged(spy)[0]!;
+    expect(line).toContain('x'.repeat(200));
+    expect(line).not.toContain('x'.repeat(201));
+    expect(line).not.toContain(BODY_MARK);
+  });
+});
+
+describe('expected responses', () => {
+  it('does not log broken JSON or input that does not match the schema (400)', async () => {
+    const spy = spyError();
+    // 版が合わないと検証の前に 409 になるため、今の版を使う
+    const { revision } = (await (
+      await call('/api/admin/spots', { admin: true })
+    ).json()) as { revision: number };
+
+    const responses = await Promise.all([
+      call('/api/favorites', { method: 'PUT', user: USER, rawBody: '{' }),
+      call('/api/favorites', {
+        method: 'PUT',
+        user: USER,
+        body: { add: ['Bad Id'] },
+      }),
+      call('/api/submissions', { method: 'POST', user: USER, rawBody: '{' }),
+      call('/api/submissions', {
+        method: 'POST',
+        user: USER,
+        body: { name: '' },
+      }),
+      call('/api/admin/spots', { method: 'PUT', admin: true, rawBody: '{' }),
+      call('/api/admin/spots', {
+        method: 'PUT',
+        admin: true,
+        body: { revision, data: { spots: 'no' } },
+      }),
+    ]);
+
+    expect(responses.map((res) => res.status)).toEqual([
+      400, 400, 400, 400, 400, 400,
+    ]);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('does not log successful requests (200)', async () => {
+    const spy = spyError();
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      'INSERT INTO "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") VALUES (?, ?, ?, 1, ?, ?)',
+    )
+      .bind(USER, 'テスト', 'user@example.invalid', now, now)
+      .run();
+
+    const responses = await Promise.all([
+      call('/api/spots'),
+      call('/api/admin/spots', { admin: true }),
+      call('/api/favorites', {
+        method: 'PUT',
+        user: USER,
+        body: { add: ['spot-a'] },
+      }),
+      call('/api/submissions'),
+    ]);
+
+    expect(responses.map((res) => res.status)).toEqual([200, 200, 200, 200]);
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('getSessionUser', () => {
+  const authEnv = (): Env => ({
+    DB: brokenDb(),
+    ASSETS: { fetch: async () => new Response('asset') },
+    BETTER_AUTH_SECRET: 'test-secret-0123456789abcdef0123456789',
+    BETTER_AUTH_URL: ORIGIN,
+    GOOGLE_CLIENT_ID: 'google-client',
+    GOOGLE_CLIENT_SECRET: 'google-secret',
+    LINE_CHANNEL_ID: 'line-channel',
+    LINE_CHANNEL_SECRET: 'line-secret',
+  });
+
+  it('returns null and logs once when reading the session throws', async () => {
+    const spy = spyError();
+    const request = new Request(`${ORIGIN}/api/favorites?next=${QUERY_MARK}`, {
+      headers: {
+        cookie: `__Secure-better-auth.session_token=${COOKIE_MARK}.signature`,
+      },
+    });
+
+    const user = await getSessionUser(request, authEnv(), { fresh: true });
+
+    expect(user).toBeNull();
+    const lines = logged(spy);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('GET /api/favorites ');
+    for (const secret of SECRETS) expect(lines[0]).not.toContain(secret);
+    expect(lines[0]).not.toContain('?');
+  });
+
+  it('does not log when there is no session cookie', async () => {
+    const spy = spyError();
+
+    const user = await getSessionUser(
+      new Request(`${ORIGIN}/api/favorites`),
+      { ...authEnv(), DB: createMigratedD1() },
+      { fresh: true },
+    );
+
+    expect(user).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('logFailure', () => {
+  it('never throws, even when the request cannot be read', () => {
+    const spy = spyError();
+
+    expect(() =>
+      logFailure({ method: 'GET', url: 'not a url' } as Request, 'plain text'),
+    ).not.toThrow();
+    expect(() =>
+      logFailure(new Request(`${ORIGIN}/api/spots`), { secret: BODY_MARK }),
+    ).not.toThrow();
+
+    const lines = logged(spy);
+    expect(lines).toEqual(['[api] GET /api/spots failed: object: ']);
+  });
+});

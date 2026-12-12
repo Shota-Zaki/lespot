@@ -1,5 +1,6 @@
 import { authConfigured, createAuth } from './auth';
 import type { Env } from './d1';
+import { logFailure } from './http';
 
 // ログイン中の利用者をリクエストから取り出す。
 // 読み取りは Cookie 内の5分キャッシュを使い、D1 を読まない。
@@ -25,7 +26,8 @@ export const getSessionUser: GetUser = async (request, env, options) => {
     });
     if (!session?.user?.id) return null;
     return { id: session.user.id, name: session.user.name ?? '' };
-  } catch {
+  } catch (error) {
+    logFailure(request, error);
     return null;
   }
 };

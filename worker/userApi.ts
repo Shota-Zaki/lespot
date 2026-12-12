@@ -1,6 +1,6 @@
 import { ZodError, z } from 'zod';
 import type { Env } from './d1';
-import { authorized, json, readJson, sameOrigin } from './http';
+import { authorized, json, logFailure, readJson, sameOrigin } from './http';
 import { spend } from './limiter';
 import {
   expiredSessionCookies,
@@ -266,6 +266,7 @@ export async function handleUserApi(
   } catch (error) {
     if (error instanceof ZodError || error instanceof SyntaxError)
       return badInput();
+    logFailure(request, error);
     return json({ error: '処理できませんでした' }, 503);
   }
 }
