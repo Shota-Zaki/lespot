@@ -794,3 +794,15 @@
   flex-wrap: wrap;
   gap: 6px 14px;
 }
+
+/* 画面の下の安全域の高さだけを持つ見えない要素。知らせの既定の位置（下から max(12px, 安全域)＋134px）を
+   App が求めるときに高さを読む。押せず、描かず、場所も取らない */
+.safeAreaProbe {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: env(safe-area-inset-bottom, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}

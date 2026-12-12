@@ -62,3 +62,8 @@
 - 2つの spec を何度も並べて流すと（`--repeat-each=5` などで負荷が高いとき）、extra の spec でまれに失敗した（それぞれ約120件に1件）。テストは緩めていない。
   - 「dragging the map again and again…」：ピンはボタンの下にあるのに、ボタンが見えたまま。一時的な計測では、そのドラッグの後に地図の `moveend` が1回も来ていなかった（測り直しは最後の `moveend` の後に正しく「重なりなし」）。マウスで動かしたドラッグが地図の中で終わっていないと見ている。計画のリスク5（移動の終わりでだけ測る）の範囲。
   - 「results half on a 390×844 screen…」：`pickPin` で動かせるピンが見つからない（`動かすピン` が null）。ピンの位置を読むのが、地図の合わせ込みより先になったと見ている。この変更とは関係しない前提の部分で落ちている。
+
+## 本番への反映（2026-12-12）
+
+- PR #56 をマージ（CI 緑。E2E を含む）。`npm run build && npx wrangler deploy`、Version ID `4fba42ff-3b93-4bb3-8406-4c189401945b`。`npm run check:live`：OK 18・WARN 0・FAIL 0。
+- 公開URLを 390×664 で `/?spot=osm-bench-6344772940` を開き、持ち上げた現在地ボタン（276,298,58,68）の下にある `shirakawa-science-museum-bench` のピンの中心の `elementFromPoint` がそのピンを返し、ボタンは `visibility: hidden` であることを確かめた。
