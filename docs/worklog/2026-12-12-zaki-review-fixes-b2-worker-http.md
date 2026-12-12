@@ -1,6 +1,6 @@
 # Worker の共通処理を worker/http.ts に集める（B の PR2：B3・UUID の形・ログの追加）
 
-日付：2026-12-12　担当：ざき（Claude）　ブランチ：suzaki　PR：未作成
+日付：2026-12-12　担当：ざき（Claude）　ブランチ：suzaki　PR：#68
 
 ## やったこと
 

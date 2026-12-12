@@ -46,3 +46,9 @@
 - PR #66 が main に入ったら、`git merge origin/main` をしてから push し、PR を作る。
 - 次は PR2（Worker の共通処理、UUID の形、ログの追加）、その次に PR3（応答の検証を zod にそろえる）。
 - 今回は直していない気づき：`src/admin/Admin.tsx` の `pattern` 属性は、文字クラスの末尾の `-` のためブラウザに無視されている可能性がある（計画の「気づいた点」）。`POST /api/reviews` は存在しないスポットの ID でも形が合えば保存する。
+
+## 本番反映（2026-12-12）
+
+- PR #67 は CI 3件（`npm run check`・削除と巻き戻しの確認・E2E）が成功してからマージした。
+- `main`（031f467）だけを別の作業フォルダに取り出し、`npm ci` → `npm run build` → `npx wrangler deploy` で反映した。D1 のマイグレーションは無い。Version ID：045e0e3b-98e6-46c9-8a30-79a4319d1776。
+- 反映後の確認：`npm run check:live` は OK 18件・WARN 0件・FAIL 0件。`GET /api/reviews?spotId=-a` は 400（`{"error":"入力内容が不正です"}`）、`?spotId=noritake-garden` は 200、`/api/spots` は 200、ログインなしの `/api/favorites` は 401。
