@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { z } from 'zod';
 import type { AdminReview as WorkerAdminReview } from '../../worker/userContent';
 import { anyNumber, validItemsIn, type Accepts } from '../lib/responseSchemas';
+import { MIN_ACCOUNT_AGE_HOURS } from '../lib/userContentRules';
 import { adminRequest } from './adminApi';
 import styles from './Admin.module.css';
 
@@ -90,7 +91,9 @@ export function ReviewModeration({
         <div>
           <h2 id="admin-reviews-title">口コミの確認</h2>
           <p className={styles.help}>
-            通報された口コミと、非公開にした口コミを表示します。3人から通報された口コミは自動で非公開になります。
+            通報された口コミと、非公開にした口コミを表示します。3人から通報された口コミは自動で非公開になります。通報ができるのは、作成から
+            {MIN_ACCOUNT_AGE_HOURS}
+            時間以上たったアカウントだけです。
           </p>
         </div>
         <button type="button" disabled={busy} onClick={() => void load()}>

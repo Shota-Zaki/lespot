@@ -19,7 +19,10 @@ import {
   type SubmissionCost,
 } from '../../lib/submissionRules';
 import { ApiError } from '../../lib/userApi';
-import { trimAuthorName } from '../../lib/userContentRules';
+import {
+  MIN_ACCOUNT_AGE_HOURS,
+  trimAuthorName,
+} from '../../lib/userContentRules';
 import type { Coordinates, SpotCategory } from '../../lib/validation';
 import styles from './SubmitSheet.module.css';
 
@@ -627,6 +630,7 @@ export function SubmitSheet({
                 <p className={styles.small}>
                   実際に行って確かめた場所だけ、「この場所は正しい」を押してください。
                   {CONFIRMS_TO_PUBLISH}人の確認がそろうと公開されます。
+                  {`確認・報告は、アカウントを作ってから${MIN_ACCOUNT_AGE_HOURS}時間たつとできます。`}
                 </p>
                 {pending.status === 'loading' && (
                   <p className={styles.text} role="status">

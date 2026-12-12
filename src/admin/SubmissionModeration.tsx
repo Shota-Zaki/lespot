@@ -5,6 +5,7 @@ import { categories, submissionCostLabels } from '../lib/config';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { focusOnMount } from '../lib/focusOnMount';
 import { anyNumber, validItemsIn, type Accepts } from '../lib/responseSchemas';
+import { MIN_ACCOUNT_AGE_HOURS } from '../lib/userContentRules';
 import { adminRequest } from './adminApi';
 import styles from './Admin.module.css';
 
@@ -105,7 +106,9 @@ export function SubmissionModeration({ token }: { token: string }) {
           <h2 id="admin-submissions-title">利用者の投稿</h2>
           <p className={styles.help}>
             判断が要る順（非公開 → 確認待ち →
-            公開中）に表示します。利用者が投稿したスポットです。投稿者を除く3人の確認で自動で公開され、「公開する」を押すと確認を待たずに公開できます。3人から「間違っている」と報告された投稿は自動で非公開になります。出典・確認日は持たないため、画面では「利用者の投稿」と表示します。
+            公開中）に表示します。利用者が投稿したスポットです。投稿者を除く3人の確認で自動で公開され、「公開する」を押すと確認を待たずに公開できます。3人から「間違っている」と報告された投稿は自動で非公開になります。確認・報告ができるのは、作成から
+            {MIN_ACCOUNT_AGE_HOURS}
+            時間以上たったアカウントだけです。出典・確認日は持たないため、画面では「利用者の投稿」と表示します。
           </p>
         </div>
         <button type="button" disabled={busy} onClick={() => void load()}>

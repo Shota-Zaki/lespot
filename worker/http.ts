@@ -1,4 +1,8 @@
 import { ZodError } from 'zod';
+import {
+  NEW_ACCOUNT_MESSAGE,
+  accountOldEnough,
+} from '../src/lib/userContentRules';
 import type { Env } from './d1';
 import type { GetUser, SessionUser } from './session';
 
@@ -180,6 +184,20 @@ export async function writer(
 ): Promise<SessionUser | Response> {
   if (!sameOrigin(request)) return badOrigin();
   return (await getUser(request, env, { fresh: true })) ?? loginRequired();
+}
+
+/**
+ * 投稿の確認・報告と口コミの通報の共通確認（要件書6章、2026-12-12）。
+ * 作成から MIN_ACCOUNT_AGE_HOURS 未満・作成日時が分からないアカウントなら 403 の応答、よければ null。
+ * 回数制限と DB より前に呼ぶ（断った要求は枠を使わず、票も増えない）
+ */
+export function tooNewAccount(
+  user: SessionUser,
+  nowMs = Date.now(),
+): Response | null {
+  return accountOldEnough(user.createdAt, nowMs)
+    ? null
+    : json({ error: NEW_ACCOUNT_MESSAGE }, 403);
 }
 
 /** 本文を上限つきで読み、JSON として返す。大きすぎれば 'too_large'、壊れていれば SyntaxError */
