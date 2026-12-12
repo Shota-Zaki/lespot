@@ -1,9 +1,11 @@
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type KeyboardEvent,
@@ -22,6 +24,7 @@ import {
 import { mapLinks } from '../lib/mapLinks';
 import type { Coordinates, Spot } from '../lib/validation';
 import { isSpotInViewport, type MapViewport } from '../lib/mapViewport';
+import type { Panel } from '../lib/panel';
 import {
   buildShareUrl,
   readSpotParam,
@@ -57,6 +60,7 @@ import { InfoPanel } from './InfoPanel';
 import { PlacePanel } from './PlacePanel';
 import { ResultsPanel } from './ResultsPanel';
 import { SubmissionPanel } from './SubmissionPanel';
+import { initialViewState, viewReducer } from './viewState';
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
@@ -75,32 +79,39 @@ type NoticeKind = 'unfiltered' | 'geo' | 'other';
 interface AppNotice extends Notice {
   kind: NoticeKind;
 }
-type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
 
 export default function App() {
   const data = useSpots();
-  /** 起点の種類：地域のID（sakae など）／'current'（現在地）／'map'（表示範囲）／'spot'（スポット） */
-  const [area, setArea] = useState('sakae');
-  /** 起点の種類が 'spot' のときの、起点にしたスポットのID（見出しに名前を出す）。メモリだけに持つ */
-  const [originSpotId, setOriginSpotId] = useState<string | null>(null);
-  const [origin, setOrigin] = useState<Coordinates>(areas[0]);
+  // 起点・カメラ・選択・パネルの状態（中身と操作は viewState.ts）
+  const [view, dispatch] = useReducer(viewReducer, initialViewState);
+  const {
+    area,
+    originSpotId,
+    origin,
+    selected,
+    panel,
+    expanded,
+    sheetExtent,
+    mapBounds,
+    pendingViewport,
+    cameraKey,
+    cameraFit,
+    anchoredId,
+  } = view;
+  // 部品と地図へ渡す関数。前の state の setter と同じく、描画ごとに変わらないものにする
+  const setExpanded = useCallback(
+    (next: boolean) => dispatch({ type: 'setExpanded', expanded: next }),
+    [],
+  );
+  const handleViewportChange = useCallback(
+    (viewport: MapViewport) => dispatch({ type: 'viewportChanged', viewport }),
+    [],
+  );
+  const clearSelection = useCallback(
+    () => dispatch({ type: 'clearSelection' }),
+    [],
+  );
   const [filters, setFilters] = useState<Filters>(defaultFilters);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [panel, setPanel] = useState<Panel>('closed');
-  const [expanded, setExpanded] = useState(false);
-  const [sheetExtent, setSheetExtent] = useState<'peek' | 'half' | 'full'>(
-    'half',
-  );
-  const [mapBounds, setMapBounds] = useState<MapViewport | null>(null);
-  const [pendingViewport, setPendingViewport] = useState<MapViewport | null>(
-    null,
-  );
-  const [cameraKey, setCameraKey] = useState(0);
-  /**
-   * cameraKey で動かすとき、起点を中心に近いピンが入るズームにするか（現在地・地域は true）。
-   * スポットへ動かすとき（共有URL・検索候補・保存済み）は false でズーム16
-   */
-  const [cameraFit, setCameraFit] = useState(true);
   const [userLocation, setUserLocation] = useState<LocatedPoint | null>(null);
 
   const [activeDockTab, setActiveDockTab] = useState<DockTab | null>(null);
@@ -149,15 +160,10 @@ export default function App() {
   const [pendingLink, setPendingLink] = useState<SpotLink | null>(() =>
     readSpotParam(window.location.search),
   );
-  /**
-   * 起点として開いたスポット（共有URL・検索候補・保存済み）。
-   * その詳細を出している間は、現在地の取得で起点・カメラ・選択を変えない
-   */
-  const [anchoredId, setAnchoredId] = useState<string | null>(null);
   const anchoredOpen =
     anchoredId !== null && selected === anchoredId && panel === 'place';
   // ほかのスポットを開く・閉じるなどで、起点として開いた詳細でなくなったら、ふつうの動きへ戻す
-  if (anchoredId !== null && !anchoredOpen) setAnchoredId(null);
+  if (anchoredId !== null && !anchoredOpen) dispatch({ type: 'clearAnchor' });
   /**
    * 現在地のコールバックが読む、いまの anchoredOpen と起点の種類。画面の更新と同時に書く（useLayoutEffect）。
    * コールバックに閉じ込めた値だと、詳細を開いた直後に届いた現在地が古い値を見て詳細を閉じてしまう。
@@ -209,17 +215,7 @@ export default function App() {
       showNotice('共有されたスポットが見つかりませんでした');
       return;
     }
-    setOrigin({ lat: spot.lat, lon: spot.lon });
-    setArea('spot');
-    setOriginSpotId(spot.id);
-    setMapBounds(null);
-    setPendingViewport(null);
-    setCameraKey((n) => n + 1);
-    setCameraFit(false);
-    setSelected(spot.id);
-    setExpanded(false);
-    setPanel('place');
-    setAnchoredId(spot.id);
+    dispatch({ type: 'openSpotAsOrigin', spot });
   }
   function findLinkedSpot(link: SpotLink, spots: Spot[]): Spot | undefined {
     return link.kind === 'spot'
@@ -317,15 +313,10 @@ export default function App() {
     // 継続更新は、起点の種類が「現在地」のときだけ起点を動かす
     // （利用者が選んだ地域・表示範囲・スポットの起点を、勝手に現在地へ変えない）
     if (!meta.shouldFocusCamera && areaRef.current !== 'current') return;
-    setOrigin({ lat: point.lat, lon: point.lon });
-    setArea('current');
-    if (meta.shouldFocusCamera) {
-      setCameraKey((n) => n + 1);
-      setCameraFit(true);
-      setMapBounds(null);
-      setPendingViewport(null);
-      setSelected(null);
-    }
+    dispatch({
+      type: meta.shouldFocusCamera ? 'focusLocation' : 'followLocation',
+      point,
+    });
   }
   const { locate: requestInitialLocation } = geo;
   useEffect(() => {
@@ -546,50 +537,33 @@ export default function App() {
     // 現在地の知らせが出ていれば消す（地域を選んだので、古い情報になる）
     clearNotice('geo');
     setUserLocation(null);
-    setArea(id);
-    setOrigin(next);
-    setMapBounds(null);
-    setPendingViewport(null);
-    setCameraKey((n) => n + 1);
-    setCameraFit(true);
-    setSelected(null);
-    // スマホ幅で一覧を新しく開くときは小さい表示（peek）にし、地図の合わせ込みで近いピンが見えるようにする
-    // （2026-12-11。一覧が開いていたら大きさを変えない。読み込みの失敗で出ている一覧も含む）
-    if (
-      activePanel !== 'results' &&
-      window.matchMedia?.('(max-width: 799px)').matches
-    )
-      setSheetExtent('peek');
-    setPanel('results');
+    dispatch({
+      type: 'chooseArea',
+      id,
+      origin: next,
+      // スマホ幅で一覧を新しく開くときは小さい表示（peek）にし、地図の合わせ込みで近いピンが見えるようにする
+      // （2026-12-11。一覧が開いていたら大きさを変えない。読み込みの失敗で出ている一覧も含む）
+      peek: Boolean(
+        activePanel !== 'results' &&
+        window.matchMedia?.('(max-width: 799px)').matches,
+      ),
+    });
   }
   function updateFilters(next: Filters): void {
     // 絞り込みが変わったら、「外しました」の知らせは古い情報になる
     clearNotice('unfiltered');
     setFilters(next);
-    setMapBounds(null);
-    setPendingViewport(null);
-    if (panel === 'place') {
-      setSelected(null);
-      setPanel('closed');
-    }
+    dispatch({ type: 'filtersChanged', closePlace: panel === 'place' });
   }
   function selectSpot(id: string): void {
-    setPendingViewport(null);
-    setSelected(id);
-    setExpanded(false);
-    setPanel('place');
+    dispatch({ type: 'selectSpot', id });
   }
   function selectSubmission(id: string): void {
-    setPendingViewport(null);
-    setSelected(null);
-    setExpanded(false);
+    dispatch({ type: 'selectSubmission' });
     setSubmissionId(id);
-    setPanel('submission');
   }
   function openResults(): void {
-    setSheetExtent('half');
-    setPanel('results');
-    setExpanded(false);
+    dispatch({ type: 'openResults' });
   }
   /**
    * 名前で選んだスポット（検索候補・Enter・検索履歴・保存済み）を、起点にして必ず開く。
@@ -617,33 +591,20 @@ export default function App() {
         autoDismiss: true,
       });
     }
-    setOrigin({ lat: spot.lat, lon: spot.lon });
-    setArea('spot');
-    setOriginSpotId(spot.id);
-    setMapBounds(null);
-    setPendingViewport(null);
-    setCameraKey((n) => n + 1);
-    setCameraFit(false);
-    setSelected(spot.id);
-    setExpanded(false);
-    setPanel('place');
-    setAnchoredId(spot.id);
+    dispatch({ type: 'openSpotAsOrigin', spot });
   }
   function searchHere(): void {
     if (!pendingViewport) return;
-    setOrigin(pendingViewport.center);
-    setArea('map');
-    setMapBounds(pendingViewport);
-    setPendingViewport(null);
-    setSelected(null);
-    openResults();
+    dispatch({ type: 'searchHere', viewport: pendingViewport });
   }
   function extendResults(): void {
-    setSheetExtent((level) => (level === 'peek' ? 'half' : 'full'));
+    dispatch({ type: 'extendSheet' });
   }
   function reduceResults(): void {
-    if (sheetExtent === 'full') setSheetExtent('half');
-    else if (sheetExtent === 'half') setSheetExtent('peek');
+    if (sheetExtent === 'full')
+      dispatch({ type: 'shrinkSheet', extent: 'half' });
+    else if (sheetExtent === 'half')
+      dispatch({ type: 'shrinkSheet', extent: 'peek' });
     else closePanel();
   }
   function reducePlace(): void {
@@ -651,13 +612,11 @@ export default function App() {
     else closePanel();
   }
   function retrySpots(): void {
-    setPanel('results');
+    dispatch({ type: 'retrySpots' });
     data.retry();
   }
   function closePanel(): void {
-    setPanel('closed');
-    setSelected(null);
-    setExpanded(false);
+    dispatch({ type: 'closePanel' });
   }
   /**
    * × や Escape で利用者がパネルを閉じる。開いた元がまだあれば、そこへフォーカスを戻す。
@@ -827,15 +786,7 @@ export default function App() {
   function handleLocateReturn(): void {
     // 右下の現在地ボタンと検索条件の「現在地から探す」は、利用者が現在地へ戻る操作なので、
     // 起点として開いたスポットの詳細を出していても現在地を優先する
-    setAnchoredId(null);
-    if (userLocation) {
-      setOrigin({ lat: userLocation.lat, lon: userLocation.lon });
-      setCameraKey((n) => n + 1);
-      setCameraFit(true);
-      setArea('current');
-      setMapBounds(null);
-      setPendingViewport(null);
-    }
+    dispatch({ type: 'returnToLocation', point: userLocation });
     geo.locate();
   }
 
@@ -860,7 +811,7 @@ export default function App() {
               userLocation={userLocation}
               selected={selectedId}
               onSelect={selectSpot}
-              onViewportChange={setPendingViewport}
+              onViewportChange={handleViewportChange}
               cameraKey={cameraKey}
               cameraFit={cameraFit}
               fitAvoidPanel={activePanel === 'results'}
@@ -954,7 +905,9 @@ export default function App() {
           aria-label="使い方・情報"
           title="使い方・情報"
           aria-pressed={activePanel === 'info'}
-          onClick={() => setPanel(activePanel === 'info' ? 'closed' : 'info')}
+          onClick={() =>
+            dispatch({ type: 'setInfoOpen', open: activePanel !== 'info' })
+          }
         >
           i
         </button>
@@ -1048,7 +1001,7 @@ export default function App() {
           filtered={filtered}
           onClearNotice={clearNotice}
           onFiltersChange={setFilters}
-          onSelectedChange={setSelected}
+          onClearSelection={clearSelection}
           onRetry={retrySpots}
           selectedId={selectedId}
           onSelectSpot={selectSpot}

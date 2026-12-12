@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { boxesOverlap } from '../lib/boxOverlap';
+import type { Panel } from '../lib/panel';
 import type { SearchResult } from '../lib/search';
 import type { PublicSubmission } from '../lib/submissionRules';
 import type { Coordinates } from '../lib/validation';
@@ -15,7 +16,7 @@ interface LocateLiftInput {
   /** 右上の列のスポット一覧のボタン */
   listButtonRef: RefObject<HTMLButtonElement | null>;
   /** 実際に描いているパネル（'results'・'place'・'submission'・'info'）。描いていなければ null */
-  renderedPanel: string | null;
+  renderedPanel: Exclude<Panel, 'closed'> | null;
   /** スポットの詳細を「詳細を見る」で開いている */
   expanded: boolean;
   /** 地図の中心（測り直しの合図にだけ使う） */

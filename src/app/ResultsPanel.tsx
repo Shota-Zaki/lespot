@@ -21,7 +21,7 @@ export function ResultsPanel({
   filtered,
   onClearNotice: clearNotice,
   onFiltersChange: setFilters,
-  onSelectedChange: setSelected,
+  onClearSelection: clearSelection,
   onRetry: retrySpots,
   selectedId,
   onSelectSpot: selectSpot,
@@ -43,7 +43,8 @@ export function ResultsPanel({
   /** 「絞り込みを外しました」の知らせを消す */
   onClearNotice: (kind: 'unfiltered') => void;
   onFiltersChange: (next: Filters) => void;
-  onSelectedChange: (id: string | null) => void;
+  /** 選択を外す（「絞り込みをリセット」） */
+  onClearSelection: () => void;
   onRetry: () => void;
   selectedId: string | null;
   onSelectSpot: (id: string) => void;
@@ -84,7 +85,7 @@ export function ResultsPanel({
             onClick={() => {
               clearNotice('unfiltered');
               setFilters({ ...defaultFilters });
-              setSelected(null);
+              clearSelection();
             }}
           >
             絞り込みをリセット

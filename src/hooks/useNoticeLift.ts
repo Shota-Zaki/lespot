@@ -3,6 +3,7 @@ import {
   chooseClearOfSheetTop,
   liftClearOfSheetTop,
 } from '../lib/sheetTopPlacement';
+import type { Panel } from '../lib/panel';
 
 /** スマホ幅でパネルの上に置く知らせの下端と、パネルの上端のあいだ（px） */
 const NOTICE_PANEL_GAP = 12;
@@ -28,7 +29,7 @@ interface NoticeLiftInput {
   /** 出している知らせの番号。出していなければ null */
   noticeId: number | null;
   /** 実際に描いているパネル（'results'・'place'・'submission'・'info'）。描いていなければ null */
-  renderedPanel: string | null;
+  renderedPanel: Exclude<Panel, 'closed'> | null;
   /** 持ち上げた現在地ボタンの高さ（useLocateLift の appliedLocateLift） */
   appliedLocateLift: number | null;
   /** 「このエリアを検索」を出している */
