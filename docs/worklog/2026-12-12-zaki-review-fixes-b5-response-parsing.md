@@ -78,6 +78,7 @@
 
 ## 残り作業
 
-- push と PR の作成（#68 が main に入ってから）。
+- ~~push と PR の作成~~：PR #69 として 2026-12-12 に main へマージ（E2E は1回目に無関係の `notices-extra.spec.ts:133` が1件落ち、手元で15回成功を確かめて再実行で成功）。
+- ~~本番反映~~：2026-12-12、main（fb5f3e7）を `npx wrangler deploy`（Version ID 6b251d9d-a55e-49c6-84f9-69b42c22e475、マイグレーションの追加なし）。`npm run check:live` は OK 18件・WARN 0件・FAIL 0件。`/api/spots`・`/api/submissions`・`/api/reviews?spotId=noritake-garden` は 200、ログインなしの `/api/favorites`・`/api/admin/spots` は 401。
 - 判断待ち：上の「同じ確認のまま残した所」の3つ（`toString` などの `category`、配列の `status`、有限でない数値）を、普通のスキーマ（`categorySchema`・`z.enum`・`z.number()`）にして断るようにするか。断るほうが安全だが、受け入れ方が変わるので今回は変えていない。
 - 管理画面のページの増加（gzip で約24KB）を減らすか。減らすなら、管理画面の2ファイルを手書きに戻して型だけ `import type` にする（計画の「要確認 3」の代わりの案）。
