@@ -9,13 +9,14 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { areas, categories, defaultFilters } from '../lib/config';
+import { areas, defaultFilters } from '../lib/config';
 import {
   searchSpots,
   distanceMeters,
   formatWalkingDistance,
   getExtraAmenityTags,
   getKeyBadges,
+  isDefaultFilters,
   type Filters,
 } from '../lib/search';
 import { mapLinks } from '../lib/mapLinks';
@@ -33,14 +34,9 @@ import { useSheetCover } from '../hooks/useSheetCover';
 import { useLocateLift } from '../hooks/useLocateLift';
 import { useNoticeLift } from '../hooks/useNoticeLift';
 import { SearchControls } from '../components/search/SearchControls';
-import { KeyBadges } from '../components/spots/KeyBadges';
-import { SpotList } from '../components/spots/SpotList';
-import { SpotCard } from '../components/spots/SpotCard';
 import { StatusPanel } from '../components/ui/StatusPanel';
 import { MapBoundary } from '../components/ui/MapBoundary';
-import { SheetGrip } from '../components/ui/SheetGrip';
 import { NoticeBar, type Notice } from '../components/ui/NoticeBar';
-import { PinLegend } from '../components/map/PinLegend';
 import {
   WhooBottomDock,
   type DockTab,
@@ -48,7 +44,6 @@ import {
 import { AccountSheet } from '../components/sheets/AccountSheet';
 import { SavedSheet } from '../components/sheets/SavedSheet';
 import { hasSubmitDraft, SubmitSheet } from '../components/sheets/SubmitSheet';
-import { SubmissionDetail } from '../components/spots/SubmissionDetail';
 import { fetchPublishedSubmissions } from '../lib/submissionApi';
 import type { PublicSubmission } from '../lib/submissionRules';
 import { useFavorites } from '../hooks/useFavorites';
@@ -58,6 +53,10 @@ import {
   loadAuthState,
   type AuthState,
 } from '../lib/authClient';
+import { InfoPanel } from './InfoPanel';
+import { PlacePanel } from './PlacePanel';
+import { ResultsPanel } from './ResultsPanel';
+import { SubmissionPanel } from './SubmissionPanel';
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
@@ -377,29 +376,7 @@ export default function App() {
           ? (data.spots.find((item) => item.id === originSpotId)?.name ??
             '選んだスポット')
           : (areas.find((item) => item.id === area)?.name ?? '栄');
-  const filtered =
-    filters.query !== defaultFilters.query ||
-    filters.category !== defaultFilters.category ||
-    filters.radius !== defaultFilters.radius ||
-    Boolean(filters.freeOnly) ||
-    Boolean(filters.smokingSpace) ||
-    filters.indoor !== defaultFilters.indoor ||
-    filters.toilet !== defaultFilters.toilet ||
-    filters.power !== defaultFilters.power ||
-    filters.desk !== defaultFilters.desk ||
-    filters.seatingType !== defaultFilters.seatingType ||
-    filters.vendingMachine !== defaultFilters.vendingMachine ||
-    (filters.seatingTypes?.length ?? 0) > 0 ||
-    (filters.deskLevels?.length ?? 0) > 0 ||
-    (filters.roofLevels?.length ?? 0) > 0 ||
-    (filters.smokingLevels?.length ?? 0) > 0 ||
-    (filters.costTiers?.length ?? 0) > 0 ||
-    (filters.acLevels?.length ?? 0) > 0 ||
-    (filters.wifiLevels?.length ?? 0) > 0 ||
-    (filters.powerLevels?.length ?? 0) > 0 ||
-    (filters.seatCapacities?.length ?? 0) > 0 ||
-    (filters.smokingAreas?.length ?? 0) > 0 ||
-    (filters.stayDurations?.length ?? 0) > 0;
+  const filtered = !isDefaultFilters(filters);
   const walking = selectedResult
     ? mapLinks(selectedResult.spot).find((link) =>
         link.label.includes('徒歩ルート'),
@@ -1058,350 +1035,73 @@ export default function App() {
       />
 
       {activePanel === 'results' && (
-        <section
-          id="results"
-          ref={panelRef}
-          className={`${styles.overlayPanel} ${styles.resultsPanel} ${sheetExtent === 'peek' ? styles.sheetPeek : sheetExtent === 'full' ? styles.sheetFull : ''}`}
-          aria-labelledby="results-title"
+        <ResultsPanel
+          panelRef={panelRef}
+          sheetExtent={sheetExtent}
           onKeyDown={handlePanelKeyDown}
-        >
-          <SheetGrip onUp={extendResults} onDown={reduceResults} />
-          <header className={styles.panelHeader}>
-            <div>
-              <h2 id="results-title" tabIndex={-1}>
-                休憩スポット{' '}
-                <span aria-live="polite">
-                  {data.status === 'ready' ? `${results.length}件` : ''}
-                </span>
-              </h2>
-              <p>{areaName}から近い順 · 直線距離</p>
-            </div>
-            <button
-              className={styles.closeButton}
-              onClick={dismissPanel}
-              aria-label="結果一覧を閉じる"
-            >
-              ×
-            </button>
-          </header>
-          {filtered && (
-            <div className={styles.resetBar}>
-              <button
-                onClick={() => {
-                  clearNotice('unfiltered');
-                  setFilters({ ...defaultFilters });
-                  setSelected(null);
-                }}
-              >
-                絞り込みをリセット
-              </button>
-            </div>
-          )}
-          <div className={styles.scrollBody}>
-            {data.status === 'loading' && (
-              <StatusPanel title="スポットを読み込んでいます…" />
-            )}
-            {data.status === 'error' && (
-              <StatusPanel error title="スポットを読み込めませんでした">
-                <p>通信環境を確認し、再試行してください。</p>
-                <button onClick={retrySpots}>再試行</button>
-              </StatusPanel>
-            )}
-            {data.status === 'ready' &&
-              (results.length ? (
-                <SpotList
-                  results={results}
-                  selected={selectedId}
-                  onSelect={selectSpot}
-                  onShowMap={selectSpot}
-                  today={today}
-                  hasUserLocation={hasUserLocation}
-                  sortedFromUser={originIsUser}
-                />
-              ) : (
-                <StatusPanel
-                  title={
-                    data.spots.length === 0
-                      ? '掲載スポットを確認中です'
-                      : '条件に合うスポットが見つかりません'
-                  }
-                >
-                  <p>地域や検索条件を変更してみてください。</p>
-                  {filtered && (
-                    <button
-                      onClick={() => {
-                        clearNotice('unfiltered');
-                        setFilters({ ...defaultFilters });
-                      }}
-                    >
-                      条件をクリア
-                    </button>
-                  )}
-                </StatusPanel>
-              ))}
-          </div>
-        </section>
+          onGripUp={extendResults}
+          onGripDown={reduceResults}
+          data={data}
+          results={results}
+          areaName={areaName}
+          onClose={dismissPanel}
+          filtered={filtered}
+          onClearNotice={clearNotice}
+          onFiltersChange={setFilters}
+          onSelectedChange={setSelected}
+          onRetry={retrySpots}
+          selectedId={selectedId}
+          onSelectSpot={selectSpot}
+          today={today}
+          hasUserLocation={hasUserLocation}
+          originIsUser={originIsUser}
+        />
       )}
 
       {activePanel === 'place' && selectedResult && (
-        <section
-          ref={panelRef}
-          className={`${styles.overlayPanel} ${styles.placePanel} ${expanded ? styles.placeExpanded : ''}`}
-          aria-labelledby="selected-place-title"
+        <PlacePanel
+          panelRef={panelRef}
+          expanded={expanded}
+          onExpandedChange={setExpanded}
           onKeyDown={handlePanelKeyDown}
-        >
-          <SheetGrip onUp={() => setExpanded(true)} onDown={reducePlace} />
-          <header className={styles.placeHeader}>
-            <div className={styles.placeHeaderBody}>
-              <h2 id="selected-place-title" tabIndex={-1}>
-                {selectedResult.spot.name}
-              </h2>
-              <div className={styles.placeMetaRow}>
-                <span>{categories[selectedResult.spot.category]}</span>
-                {selectedWalkingLabel && (
-                  <span className={styles.peekWalkingBadge}>
-                    {selectedWalkingLabel}
-                  </span>
-                )}
-              </div>
-              <KeyBadges badges={selectedKeyBadges} />
-              {selectedAmenityTags.length > 0 && (
-                <ul className={styles.peekTagList} aria-label="対応設備">
-                  {selectedAmenityTags.map((tag) => (
-                    <li key={tag} className={styles.peekTag}>
-                      {tag}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className={styles.peekAccess}>
-                {selectedResult.spot.accessNote
-                  ? `📍 行き方：${selectedResult.spot.accessNote}`
-                  : `📍 ${selectedResult.spot.address}`}
-              </p>
-            </div>
-            <button
-              className={styles.closeButton}
-              onClick={dismissPanel}
-              aria-label="スポット詳細を閉じる"
-            >
-              ×
-            </button>
-          </header>
-          <div className={styles.placeActions}>
-            {walking && (
-              <a
-                className={styles.directions}
-                href={walking.href}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Googleマップで徒歩ルート
-                <span className="srOnly">（新しいタブ）</span>
-              </a>
-            )}
-            <button
-              type="button"
-              onClick={() => setExpanded(!expanded)}
-              aria-expanded={expanded}
-            >
-              {expanded ? '詳細を閉じる' : '詳細を見る'}
-            </button>
-            <button
-              type="button"
-              aria-pressed={favorites.has(selectedResult.spot.id)}
-              onClick={() => toggleFavorite(selectedResult.spot.id)}
-            >
-              {favorites.has(selectedResult.spot.id) ? '保存済み' : '保存'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void shareSpot(selectedResult.spot)}
-            >
-              共有
-            </button>
-            <button type="button" onClick={openSelectedInList}>
-              一覧で詳細を見る
-            </button>
-          </div>
-          {expanded && (
-            <div className={styles.expandedDetails}>
-              <SpotCard
-                result={selectedResult}
-                index={results.indexOf(selectedResult)}
-                selected
-                mode="detail"
-                hasUserLocation={hasUserLocation}
-                onSelect={() => setExpanded(false)}
-                onShowMap={() => setExpanded(false)}
-                today={today}
-                signedIn={signedIn}
-                {...(auth?.status === 'signedIn'
-                  ? { userName: auth.user.name }
-                  : {})}
-                onRequestLogin={openAccount}
-              />
-            </div>
-          )}
-        </section>
+          onGripDown={reducePlace}
+          selectedResult={selectedResult}
+          selectedWalkingLabel={selectedWalkingLabel}
+          selectedKeyBadges={selectedKeyBadges}
+          selectedAmenityTags={selectedAmenityTags}
+          onClose={dismissPanel}
+          walking={walking}
+          favorites={favorites}
+          onToggleFavorite={toggleFavorite}
+          onShare={shareSpot}
+          onOpenInList={openSelectedInList}
+          results={results}
+          hasUserLocation={hasUserLocation}
+          today={today}
+          signedIn={signedIn}
+          auth={auth}
+          onRequestLogin={openAccount}
+        />
       )}
 
       {selectedSubmission && (
-        <section
-          ref={panelRef}
-          className={`${styles.overlayPanel} ${styles.placePanel} ${styles.submissionPanel}`}
-          aria-labelledby="selected-submission-title"
+        <SubmissionPanel
+          panelRef={panelRef}
           onKeyDown={handlePanelKeyDown}
-        >
-          <header className={styles.placeHeader}>
-            <div className={styles.placeHeaderBody}>
-              <h2 id="selected-submission-title" tabIndex={-1}>
-                {selectedSubmission.name}
-              </h2>
-              <div className={styles.placeMetaRow}>
-                <span>{categories[selectedSubmission.category]}</span>
-                <span>利用者の投稿</span>
-              </div>
-            </div>
-            <button
-              className={styles.closeButton}
-              onClick={dismissPanel}
-              aria-label="投稿の詳細を閉じる"
-            >
-              ×
-            </button>
-          </header>
-          <SubmissionDetail
-            key={selectedSubmission.id}
-            submission={selectedSubmission}
-            signedIn={signedIn}
-            onHidden={(id) => {
-              setSubmissions((list) => list.filter((item) => item.id !== id));
-              closePanel();
-            }}
-          />
-        </section>
+          onClose={dismissPanel}
+          selectedSubmission={selectedSubmission}
+          signedIn={signedIn}
+          onSubmissionsChange={setSubmissions}
+          onHiddenClose={closePanel}
+        />
       )}
 
       {activePanel === 'info' && (
-        <aside
-          ref={panelRef}
-          className={`${styles.overlayPanel} ${styles.infoPanel}`}
-          aria-labelledby="info-title"
+        <InfoPanel
+          panelRef={panelRef}
           onKeyDown={handlePanelKeyDown}
-        >
-          <header className={styles.panelHeader}>
-            <div>
-              <h2 id="info-title" tabIndex={-1}>
-                使い方・情報
-              </h2>
-              <p>名古屋の休憩できる場所を、地図と一覧で探せます</p>
-            </div>
-            <button
-              className={styles.closeButton}
-              onClick={dismissPanel}
-              aria-label="情報を閉じる"
-            >
-              ×
-            </button>
-          </header>
-
-          <div className={styles.infoScroll}>
-            {/* 1. 3ステップの使い方ガイド */}
-            <section
-              className={styles.infoCard}
-              aria-labelledby="guide-steps-title"
-            >
-              <h3 id="guide-steps-title" className={styles.infoSectionTitle}>
-                使い方（3ステップ）
-              </h3>
-              <ol className={styles.stepList}>
-                <li>
-                  <span className={styles.stepNum}>1</span>
-                  <div>
-                    <strong>条件で絞る</strong>
-                    <p>
-                      検索欄の近くのボタン（無料・屋内・トイレ・充電など）や、検索条件（カテゴリ、屋根、電源、座れる人数など）で絞り込めます。
-                    </p>
-                  </div>
-                </li>
-                <li>
-                  <span className={styles.stepNum}>2</span>
-                  <div>
-                    <strong>ピンを押して詳細を見る</strong>
-                    <p>
-                      屋根、座れる人数の目安（1〜2人／3〜5人／6〜10人／10人以上）、電源、料金を確認できます。この4つは、分かっていないとき「？」と表示します。
-                    </p>
-                  </div>
-                </li>
-                <li>
-                  <span className={styles.stepNum}>3</span>
-                  <div>
-                    <strong>Googleマップで道順を見る</strong>
-                    <p>
-                      「Googleマップで徒歩ルート」を押すと、Googleマップが開き、そのスポットまでの徒歩の道順を調べられます。LeSpotからGoogleマップへ現在地は送りません。
-                    </p>
-                  </div>
-                </li>
-              </ol>
-            </section>
-
-            {/* 地図のピンの見方（地図にスポット名を出さないため、記号と色の意味を伝える） */}
-            <section
-              className={styles.infoCard}
-              aria-labelledby="pin-legend-title"
-            >
-              <h3 id="pin-legend-title" className={styles.infoSectionTitle}>
-                地図のピンの見方
-              </h3>
-              <PinLegend />
-            </section>
-
-            {/* 2. ホーム画面に追加する手順ガイド（補助導線） */}
-            <section
-              className={styles.infoCard}
-              aria-labelledby="homescreen-title"
-            >
-              <h3 id="homescreen-title" className={styles.infoSectionTitle}>
-                スマホのホーム画面に追加する手順
-              </h3>
-              <div className={styles.homeGuideGrid}>
-                <div className={styles.homeGuideItem}>
-                  <strong>iPhone（Safari）</strong>
-                  <p>
-                    画面下の共有ボタン「□↑」をタップ →「ホーム画面に追加」を選択
-                  </p>
-                </div>
-                <div className={styles.homeGuideItem}>
-                  <strong>Android（Chrome）</strong>
-                  <p>右上のメニュー「⋮」をタップ →「ホーム画面に追加」を選択</p>
-                </div>
-              </div>
-            </section>
-
-            {/* 3. このアプリについて・運営者向けリンク */}
-            <section
-              className={styles.infoFooterSection}
-              aria-labelledby="about-app-title"
-            >
-              <h3 id="about-app-title" className={styles.infoSectionTitle}>
-                このアプリについて
-              </h3>
-              <p>
-                距離は直線距離です。ピンは施設の代表位置、または個別のベンチの記録上の位置です。利用者の投稿のピンは、投稿した人が選んだ位置です。入口・休憩席・空席・営業状況を保証しません。出典・確認日は各スポットの詳細で確認できます。
-              </p>
-              <p>
-                現在地は許可した場合だけ取得し、保存しません。現在地の座標を自動で送信することはありません。地図を表示すると、表示している範囲（現在地を表示しているときは、その周辺）とIPアドレスがOpenFreeMapに伝わります。スポットを投稿するときは、地図の中心の位置が送られます。現在地を地図の中心に表示したまま投稿すると、その位置が投稿の場所として保存され、公開されます。
-              </p>
-
-              <div className={styles.operatorLinks}>
-                <a href="/terms.html">利用規約</a>
-                <a href="/privacy.html">プライバシーポリシー</a>
-                <a href="/admin.html">運営者向け管理</a>
-              </div>
-            </section>
-          </div>
-        </aside>
+          onClose={dismissPanel}
+        />
       )}
 
       {accountOpen && auth && (

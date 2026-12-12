@@ -1,4 +1,4 @@
-import { seatCapacityLabels } from './config';
+import { defaultFilters, seatCapacityLabels } from './config';
 import type {
   AcLevel,
   Coordinates,
@@ -86,6 +86,38 @@ export {
   matchesWifiLevel,
   toggleMultiFilterOption,
 };
+
+/**
+ * 絞り込みが既定のままか（一覧の「絞り込みをリセット」「条件をクリア」を出すかの判断に使う）。
+ * 検索語は前後の空白を含めて既定と比べる（trim しない）。
+ * freeOnly・smokingSpace と配列の条件は、undefined を既定（false・空）として扱う。
+ */
+export function isDefaultFilters(filters: Filters): boolean {
+  return !(
+    filters.query !== defaultFilters.query ||
+    filters.category !== defaultFilters.category ||
+    filters.radius !== defaultFilters.radius ||
+    Boolean(filters.freeOnly) ||
+    Boolean(filters.smokingSpace) ||
+    filters.indoor !== defaultFilters.indoor ||
+    filters.toilet !== defaultFilters.toilet ||
+    filters.power !== defaultFilters.power ||
+    filters.desk !== defaultFilters.desk ||
+    filters.seatingType !== defaultFilters.seatingType ||
+    filters.vendingMachine !== defaultFilters.vendingMachine ||
+    (filters.seatingTypes?.length ?? 0) > 0 ||
+    (filters.deskLevels?.length ?? 0) > 0 ||
+    (filters.roofLevels?.length ?? 0) > 0 ||
+    (filters.smokingLevels?.length ?? 0) > 0 ||
+    (filters.costTiers?.length ?? 0) > 0 ||
+    (filters.acLevels?.length ?? 0) > 0 ||
+    (filters.wifiLevels?.length ?? 0) > 0 ||
+    (filters.powerLevels?.length ?? 0) > 0 ||
+    (filters.seatCapacities?.length ?? 0) > 0 ||
+    (filters.smokingAreas?.length ?? 0) > 0 ||
+    (filters.stayDurations?.length ?? 0) > 0
+  );
+}
 
 export function distanceMeters(a: Coordinates, b: Coordinates): number {
   const rad = Math.PI / 180;
