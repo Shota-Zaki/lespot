@@ -5,17 +5,9 @@ import {
   hasSeatingType,
   matchesPowerLevel,
   matchesRoofLevel,
-  searchSpots,
-  type Filters,
 } from '../src/lib/search';
-import { defaultFilters } from '../src/lib/config';
-import type {
-  PowerLevel,
-  RoofLevel,
-  SeatingType,
-  Spot,
-} from '../src/lib/validation';
-import { spot } from './fixtures';
+import type { PowerLevel, RoofLevel, SeatingType } from '../src/lib/validation';
+import { found, make } from './helpers/searchSpot';
 
 // テスト役の追加（2026-12-08）：計画の表に無い書き方で、椅子の種類のゆるく読む行の打ち消し・注記・条件が
 // 「あり」に漏れないこと、拾い直した書き方の組み合わせ、屋根・電源が変わらないことを確かめる
@@ -49,22 +41,11 @@ const POWER_LEVELS = [
   'none',
 ] as const satisfies readonly PowerLevel[];
 
-const make = (facilities: string[]) =>
-  ({
-    ...spot,
-    category: 'rest',
-    conditions: '',
-    facilities,
-  }) as Spot;
-
-const found = (s: Spot, filters: Partial<Filters>) =>
-  searchSpots([s], s, { ...defaultFilters, ...filters }, today).length === 1;
-
 function seatingOf(line: string): string {
   const s = make([line]);
   const tags = getSpotAmenityTags(s);
   return SEATING_TYPES.filter((type) => {
-    const hit = found(s, { seatingTypes: [type] });
+    const hit = found(s, { seatingTypes: [type] }, today);
     expect(hasSeatingType(s, type)).toBe(hit);
     const tag = SEAT_TAGS[type];
     if (tag) expect(tags.includes(tag)).toBe(hit);
@@ -226,12 +207,12 @@ describe('extra D：数の書き方を変えても、トイレ・机・自販機
   ])('%s', (line, expected) => {
     const s = make([line]);
     expect({
-      toilet: found(s, { toilet: true }),
-      desk: found(s, { desk: true }),
-      vending: found(s, { vendingMachine: true }),
+      toilet: found(s, { toilet: true }, today),
+      desk: found(s, { desk: true }, today),
+      vending: found(s, { vendingMachine: true }, today),
     }).toEqual(expected);
     expect(POWER_LEVELS.filter((lv) => matchesPowerLevel(s, lv))).toEqual([]);
-    expect(found(s, { power: true })).toBe(false);
+    expect(found(s, { power: true }, today)).toBe(false);
   });
 });
 

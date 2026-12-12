@@ -4,12 +4,9 @@ import {
   getSpotAmenityTags,
   hasSeatingType,
   matchesRoofLevel,
-  searchSpots,
-  type Filters,
 } from '../src/lib/search';
-import { defaultFilters } from '../src/lib/config';
 import type { RoofLevel, SeatingType, Spot } from '../src/lib/validation';
-import { spot } from './fixtures';
+import { found, make } from './helpers/searchSpot';
 
 // 2026-12-08：椅子の種類をゆるく読む行の、条件付きの書き方（未確認）と素直な書き方の拾い直し
 const today = '2026-10-21';
@@ -35,28 +32,13 @@ const ROOF_LEVELS = [
   'outdoor',
 ] as const satisfies readonly RoofLevel[];
 
-const make = (
-  facilities: string[],
-  extra: Partial<Spot> & { amenities?: Record<string, unknown> } = {},
-) =>
-  ({
-    ...spot,
-    category: 'rest',
-    conditions: '',
-    facilities,
-    ...extra,
-  }) as Spot;
-
-const found = (s: Spot, filters: Partial<Filters>) =>
-  searchSpots([s], s, { ...defaultFilters, ...filters }, today).length === 1;
-
 /** 席のタイプ（検索条件「席のタイプ」・旧 seatingType・設備タグが同じ判定であることも確かめる） */
 function seating(s: Spot): string {
   const tags = getSpotAmenityTags(s);
   return SEATING_TYPES.filter((type) => {
-    const hit = found(s, { seatingTypes: [type] });
+    const hit = found(s, { seatingTypes: [type] }, today);
     expect(hasSeatingType(s, type)).toBe(hit);
-    expect(found(s, { seatingType: type })).toBe(hit);
+    expect(found(s, { seatingType: type }, today)).toBe(hit);
     const tag = SEAT_TAGS[type];
     if (tag) expect(tags.includes(tag)).toBe(hit);
     return hit;

@@ -7,12 +7,9 @@ import {
   matchesAcLevel,
   matchesSmokingLevel,
   matchesWifiLevel,
-  searchSpots,
-  type Filters,
 } from '../src/lib/search';
-import { defaultFilters } from '../src/lib/config';
 import type { SeatingType, Spot } from '../src/lib/validation';
-import { spot } from './fixtures';
+import { found, make } from './helpers/searchSpot';
 
 // 2026-12-08（テスト役）：喫煙・Wi-Fi・空調・椅子の種類の境界のケース（全角半角・空白・注記・複数行・指定値）。
 // ワンタップ・検索条件・設備タグ・バッジが同じ判定で、不明・打ち消し・利用できない注記を「あり」にしないこと
@@ -37,26 +34,14 @@ const SEAT_TAGS: Partial<Record<SeatingType, string>> = {
   counter: 'カウンター',
 };
 
-const make = (facilities: string[], amenities?: Record<string, unknown>) =>
-  ({
-    ...spot,
-    category: 'rest',
-    conditions: '',
-    facilities,
-    ...(amenities ? { amenities } : {}),
-  }) as Spot;
-
-const found = (s: Spot, filters: Partial<Filters>) =>
-  searchSpots([s], s, { ...defaultFilters, ...filters }, today).length === 1;
-
 /** 外から見た結果（ワンタップ・検索条件・タグ・バッジ）。互いに食い違えば失敗する */
 function observe(s: Spot) {
   const tags = getSpotAmenityTags(s);
-  const quick = found(s, { smokingSpace: true });
+  const quick = found(s, { smokingSpace: true }, today);
   expect(hasSmokingSpace(s)).toBe(quick);
   expect(tags.includes('喫煙スペース')).toBe(quick);
   const smoking = SMOKING.filter((lv) => {
-    const hit = found(s, { smokingLevels: [lv] });
+    const hit = found(s, { smokingLevels: [lv] }, today);
     expect(matchesSmokingLevel(s, lv)).toBe(hit);
     return hit;
   });
@@ -65,20 +50,20 @@ function observe(s: Spot) {
     quick || smoking.includes('no_smoking_nearby'),
   );
   const wifi = WIFI.filter((lv) => {
-    const hit = found(s, { wifiLevels: [lv] });
+    const hit = found(s, { wifiLevels: [lv] }, today);
     expect(matchesWifiLevel(s, lv)).toBe(hit);
     return hit;
   });
   expect(tags.includes('Wi-Fi')).toBe(wifi.includes('yes'));
   const ac = AC.filter((lv) => {
-    const hit = found(s, { acLevels: [lv] });
+    const hit = found(s, { acLevels: [lv] }, today);
     expect(matchesAcLevel(s, lv)).toBe(hit);
     return hit;
   });
   const seat = SEATS.filter((type) => {
-    const hit = found(s, { seatingTypes: [type] });
+    const hit = found(s, { seatingTypes: [type] }, today);
     expect(hasSeatingType(s, type)).toBe(hit);
-    expect(found(s, { seatingType: type })).toBe(hit);
+    expect(found(s, { seatingType: type }, today)).toBe(hit);
     const tag = SEAT_TAGS[type];
     if (tag) expect(tags.includes(tag)).toBe(hit);
     return hit;
@@ -123,10 +108,12 @@ describe('喫煙の境界', () => {
 
   it('指定値：no_smoking_nearby と「禁煙」は食い違わない。allowed と「喫煙所なし」は不明', () => {
     expect(
-      observe(make(['禁煙'], { smokingLevel: 'no_smoking_nearby' })),
+      observe(
+        make(['禁煙'], { amenities: { smokingLevel: 'no_smoking_nearby' } }),
+      ),
     ).toMatchObject({ quick: true, smoking: 'no_smoking_nearby' });
     expect(
-      observe(make(['喫煙所なし'], { smokingLevel: 'allowed' })),
+      observe(make(['喫煙所なし'], { amenities: { smokingLevel: 'allowed' } })),
     ).toMatchObject({ quick: false, smoking: '' });
   });
 });
@@ -154,9 +141,10 @@ describe('Wi-Fi の境界', () => {
   });
 
   it('wifiLevel: yes でも「Wi-Fi（有料）」の行があれば不明', () => {
-    expect(observe(make(['Wi-Fi（有料）'], { wifiLevel: 'yes' })).wifi).toBe(
-      '',
-    );
+    expect(
+      observe(make(['Wi-Fi（有料）'], { amenities: { wifiLevel: 'yes' } }))
+        .wifi,
+    ).toBe('');
   });
 });
 
@@ -179,7 +167,9 @@ describe('空調の境界', () => {
   });
 
   it('acLevel: strong と「空調弱め」は食い違うので不明', () => {
-    expect(observe(make(['空調弱め'], { acLevel: 'strong' })).ac).toBe('');
+    expect(
+      observe(make(['空調弱め'], { amenities: { acLevel: 'strong' } })).ac,
+    ).toBe('');
   });
 });
 
@@ -240,7 +230,9 @@ describe('椅子の種類の境界（指揮役の決定：打ち消し・利用�
 
   it('指定値 bench でも「ベンチ（故障中）」なら一致しない', () => {
     expect(
-      observe(make(['ベンチ（故障中）'], { seatingTypes: ['bench'] })),
+      observe(
+        make(['ベンチ（故障中）'], { amenities: { seatingTypes: ['bench'] } }),
+      ),
     ).toMatchObject({ seat: '' });
   });
 
@@ -315,10 +307,12 @@ describe('修正1周目の指揮役の決定（許可の形・車イス・空調
     const facilities = ['Wi-Fiなし', 'ソファなし', '空調弱め'];
     const plain = make(facilities);
     const marked = make(facilities, {
-      wifiLevel: 'yes',
-      seatingTypes: ['sofa', 'bench'],
-      acLevel: 'strong',
-      smokingLevel: 'allowed',
+      amenities: {
+        wifiLevel: 'yes',
+        seatingTypes: ['sofa', 'bench'],
+        acLevel: 'strong',
+        smokingLevel: 'allowed',
+      },
     });
     const before = observe(plain);
     expect(before).toMatchObject({ wifi: 'no', seat: '', ac: 'weak' });
@@ -335,7 +329,7 @@ describe('修正1周目の指揮役の決定（許可の形・車イス・空調
 
   it('同じスポットを何度読んでも結果が変わらない（控えの値を書き換えない）', () => {
     const s = make(['背もたれ付きベンチ', 'Wi-Fi', '禁煙', '喫煙所あり'], {
-      seatingTypes: ['bench_backless'],
+      amenities: { seatingTypes: ['bench_backless'] },
     });
     const first = observe(s);
     for (let i = 0; i < 3; i += 1) expect(observe(s)).toEqual(first);
@@ -406,7 +400,7 @@ describe('修正2周目の指揮役の決定（前置きの許可リスト・数
 
   it('数の0はトイレ・屋根・電源でも「あり」の根拠にしない', () => {
     const toilet = (facilities: string[]) =>
-      found(make(facilities), { toilet: true });
+      found(make(facilities), { toilet: true }, today);
     expect(toilet(['トイレ0か所'])).toBe(false);
     expect(toilet(['トイレ1か所'])).toBe(true);
     const roof = (facilities: string[]) =>
