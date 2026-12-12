@@ -28,6 +28,7 @@ Settings → Rules → Rulesets → New ruleset → New branch ruleset
   - Require status checks to pass
     - Require branches to be up to date before merging：オン
     - 追加するチェック：`削除・巻き戻し・ブランチの確認`、`npm run check`（PRで一度CIが動いた後に候補へ出ます）
+    - E2E は4つのシャードに分かれ、チェックの名前は `E2E（Playwright） 1/4`〜`E2E（Playwright） 4/4` です。E2E も必須にするときは4つとも追加します（シャードの数を変えたら名前も変わります）
 
 ## 3. 作業ブランチを保護する
 

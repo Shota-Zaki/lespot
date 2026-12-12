@@ -52,9 +52,15 @@ jobs:
   e2e:
     # 画面の動き（PC・390px・320px）を、ビルド済みの dist を配信して Playwright で確かめる。
     # 公開リポジトリなので Actions の分数は無料。地図のタイルはテストの中で差し替えている。
-    name: E2E（Playwright）
+    # 全件を4つのシャードに分けて同時に流す（1つだと25分の上限に近かったため）。
+    # 1つが落ちても残りのシャードは最後まで流す。
+    name: E2E（Playwright） ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,11 +72,12 @@ jobs:
         run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: E2E
-        run: npx playwright test --reporter=line
+        run: npx playwright test --reporter=line --shard=${{ matrix.shard }}/4
       - name: 失敗したときの記録を残す
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-test-results
+          # 同じ名前は1回しか上げられないので、シャードの番号を付ける
+          name: playwright-test-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
