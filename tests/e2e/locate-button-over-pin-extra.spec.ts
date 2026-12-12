@@ -170,6 +170,12 @@ async function stopFlipWatch(page: Page): Promise<string[]> {
 }
 
 async function emptyMapPoint(page: Page, by: Point): Promise<Point> {
+  // タイルを止めているので、地図の上に警告（「地図を再読み込み」）が出る。
+  // 負荷が高いと警告がドラッグの途中で出て、離した点が警告の上になり、MapLibre に離したことが届かない
+  // （ドラッグが終わらず、moveend が来ない）。警告が出て地図の上の部品が決まってから点を選ぶ
+  await expect(
+    page.getByRole('status').filter({ hasText: '地図を読み込めません' }),
+  ).toBeVisible();
   const point = await page.evaluate((move) => {
     const sheet =
       document.querySelector('#results') ??
@@ -432,6 +438,10 @@ test('results half on a 390×844 screen: a pin dragged under the lifted button h
   await page.goto('/');
   await expect(listButton(page)).toHaveAttribute('aria-label', /（\d+件）/);
   test.skip(!(await canDrawMap(page)), '地図を作れない環境ではピンが無い');
+  // 地図（遅れて読み込む部品）ができて、起動時の合わせ込み（近いピンが入るズーム）が済むまで待つ。
+  // 合わせ込みはピンを置くのと同じ時に、ピンより先に動く。負荷が高いと地図が一覧を開いた後にでき、
+  // 合わせ込みが half の一覧の分も避けて高いズームになり、一覧の上の狭い所にピンが残らない
+  await expect(page.locator('#spot-map [data-spot-id]').first()).toBeAttached();
   await listButton(page).click();
   await expect(results(page)).toBeVisible();
   await expect.poll(async () => (await snapshot(page)).lifted).toBe(true);
