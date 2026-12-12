@@ -90,3 +90,8 @@ E1 で「覆われているのに描いている部品」（判定の規則の�
 - 地図のピンはシートの下でもフォーカスできる（対象外。別の作業）。
 - 文字を大きくした端末、安全域のある実機（iOS Safari・Android Chrome）は未確認。
 - PR・本番への反映はまだ。
+
+## 本番への反映（2026-12-12）
+
+- PR #60 をマージ（CI 緑。E2E を含む）。`npm run build && npx wrangler deploy`、Version ID `83054a59-ee1a-4aeb-90c1-84fe5584c74a`。`npm run check:live`：OK 18・WARN 0・FAIL 0。
+- 公開URLを 740×360 で `/?spot=noritake-garden` を開いて「詳細を見る」にすると、「スポット一覧を開く」「投稿」「保存済みの場所」「現在地から探す」に `data-sheet-covered` が付き、詳細を閉じると0件に戻り、一覧ボタンが `visible` に戻ることを確かめた。
