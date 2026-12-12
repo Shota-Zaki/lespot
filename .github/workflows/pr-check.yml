@@ -49,3 +49,28 @@ jobs:
       - name: スポットファイルの検査
         run: npm run spots:check
       - run: npm run check
+  e2e:
+    # 画面の動き（PC・390px・320px）を、ビルド済みの dist を配信して Playwright で確かめる。
+    # 公開リポジトリなので Actions の分数は無料。地図のタイルはテストの中で差し替えている。
+    name: E2E（Playwright）
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Playwright の Chromium を入れる
+        run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: E2E
+        run: npx playwright test --reporter=line
+      - name: 失敗したときの記録を残す
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
