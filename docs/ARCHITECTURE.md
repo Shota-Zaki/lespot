@@ -41,7 +41,7 @@ flowchart TD
 2つの経路があり、どちらも `dataset_meta.revision` の比較（楽観ロック）で、変わったスポットの行だけを書きます。
 
 1. 管理画面：`/admin.html` → `src/admin/Admin.tsx` → `PUT /api/admin/spots`（Bearer の管理キー・同一オリジン・本文2MBまで・Zod 検証）→ `replaceStored`。revision が合わなければ 409。詳しくは [API.md](API.md)。
-2. ファイルから：`data/spots/` の1件1ファイル → オーナーの PC で `npm run data:register:d1`（`scripts/register-spots-d1.ts`。`wrangler` のログインを使い、管理キーは使わない）。`--apply` を付けたときだけ、`backups/` へ控えを取ってから1回の `wrangler d1 execute --file` で書く。DB にあってファイルに無いスポットは消さない（管理画面の保存とは違う）（2026-12-12。手順は [ADDING_SPOTS.md](ADDING_SPOTS.md) の「DBへの登録」）。管理キーで管理 API を呼ぶ `npm run data:register` もある。
+2. ファイルから：`data/spots/` の1件1ファイル → オーナーの PC で `npm run data:register:d1`（`scripts/register-spots-d1.ts`。`wrangler` のログインを使い、管理キーは使わない）。`--apply` を付けたときだけ、`backups/` へ控えを取ってから1回の `wrangler d1 execute --file` で書く。DB にあってファイルに無いスポットは消さない（管理画面の保存とは違う）（2026-12-12。手順は [ADDING_SPOTS.md](ADDING_SPOTS.md) の「DBへの登録」）。
 
 ### 利用者の機能（ログインが要るもの）
 
