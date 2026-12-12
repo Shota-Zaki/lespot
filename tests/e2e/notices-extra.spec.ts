@@ -52,6 +52,29 @@ async function hasWebGl(page: Page) {
     return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
   });
 }
+/**
+ * 起動時の知らせが動き終わるまで待つ。地図は遅れて読み込み、地図が出た後（0〜150ms）に知らせが
+ * 詳細のシートの上へ動く（390×664 で y 463 → 235）。負荷が高いと ready の後に動くことがあり、
+ * 押す位置が地図の canvas になる（2026-12-13 の測定、D1）。地図を作れる環境では地図の部品を待ち、
+ * そのあと 250ms あけて2回続けて同じ箱になるのを待つ
+ */
+async function noticeSettled(page: Page) {
+  await expect(closeNotice(page)).toBeVisible();
+  if (await hasWebGl(page))
+    await expect(page.getByTestId('slide-zoom-control')).toBeVisible();
+  let previous: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const box = JSON.stringify(await bar(page).boundingBox());
+        const same = box === previous;
+        previous = box;
+        return same;
+      },
+      { intervals: [250] },
+    )
+    .toBe(true);
+}
 /** 共有シートが無く、クリップボードへ書けるブラウザにする（「共有」で、自動で消える知らせが出る） */
 async function withClipboard(page: Page) {
   await page.addInitScript(() => {
@@ -87,6 +110,7 @@ test('the pointer on the notice keeps it, also across a replacement, and the sam
   await expect(heading(page, /ノリタケの森/)).toBeVisible();
   await ready(page);
   // 起動時の位置情報の知らせを閉じておく
+  await noticeSettled(page);
   await closeNotice(page).click();
   await expect(bar(page)).toHaveCount(0);
 
@@ -138,6 +162,7 @@ test.describe('a touch screen', () => {
     await page.goto('/?spot=noritake-garden');
     await expect(heading(page, /ノリタケの森/)).toBeVisible();
     await ready(page);
+    await noticeSettled(page);
     await closeNotice(page).tap();
     await expect(bar(page)).toHaveCount(0);
     await share(page).tap();
