@@ -753,6 +753,7 @@ export default function MapView({
             <button
               ref={reloadButton}
               type="button"
+              data-sheet-coverable=""
               className={styles.warningButton}
               onClick={reloadMap}
             >

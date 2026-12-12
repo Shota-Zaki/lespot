@@ -338,10 +338,10 @@ test.describe('on phone widths', () => {
     await dismissToast(page);
     await openPeek(page);
     await expectLifted(page);
-    const saved = page.locator('[data-dock-tab="saved"]');
-
-    await saved.focus();
-    await page.keyboard.press('Tab');
+    // 出発点はシートのつまみ（シートで最初にフォーカスできる部品）。DOM で現在地ボタンのすぐ後にあるので、
+    // Shift+Tab でボタンへ戻る（下のバーの「保存済みの場所」はシートに覆われて隠れるので出発点にしない。2026-12-12）
+    await grip(page).focus();
+    await page.keyboard.press('Shift+Tab');
     await expect(locateButton(page)).toBeFocused();
     // フォーカスの枠（2px 外側の線）がシートに隠れない
     const button = await boxOf(page);
@@ -361,8 +361,8 @@ test.describe('on phone widths', () => {
     await extend(page);
     await extend(page);
     await expectCovered(page);
-    await saved.focus();
-    await page.keyboard.press('Tab');
+    await grip(page).focus();
+    await page.keyboard.press('Shift+Tab');
     await expect(locateButton(page)).not.toBeFocused();
   });
 });
@@ -407,8 +407,9 @@ test.describe('on phone widths with a current location far from Sakae', () => {
     await expect(page.getByRole('img', { name: '現在地' })).toBeAttached();
     await openPeek(page);
     await expectLifted(page);
-    await page.locator('[data-dock-tab="saved"]').focus();
-    await page.keyboard.press('Tab');
+    // シートのつまみから Shift+Tab でボタンへ（「保存済みの場所」はシートに覆われて隠れる）
+    await grip(page).focus();
+    await page.keyboard.press('Shift+Tab');
     await expect(locateButton(page)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(sortLine(page)).toHaveText('現在地から近い順 · 直線距離');

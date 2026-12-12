@@ -451,7 +451,11 @@ test.describe('a draft post is waiting (390×600)', () => {
       .getByRole('textbox', { name: '名前' })
       .fill('架空テスト用の書きかけ');
     await sheet.getByRole('button', { name: 'スポットの投稿を閉じる' }).click();
-    const resume = page.getByRole('button', { name: '投稿の続きを書く' });
+    // シートに完全に覆われると「投稿の続きを書く」は隠れる（2026-12-12）。隠れた間も箱を測れるよう探す
+    const resume = page.getByRole('button', {
+      name: '投稿の続きを書く',
+      includeHidden: true,
+    });
     await expect(resume).toBeVisible();
     await expect(bar(page)).toContainText(DENIED);
 
