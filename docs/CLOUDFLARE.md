@@ -4,13 +4,13 @@
 
 ## 構成
 
-| ファイル                    | 役割                                                                                              |
-| --------------------------- | ------------------------------------------------------------------------------------------------- |
-| `wrangler.jsonc`            | Worker・静的ファイル（`dist/`）・D1 の設定。`/api/*` だけ Worker を通す                           |
-| `worker/index.ts`           | API の入口。`GET /api/spots`、`GET/PUT /api/admin/spots`（Vercel 版と同じ入出力）                 |
-| `worker/spotStore.ts`       | D1 の読み書き。空のDBにだけ `data/bootstrap-spots.json` を1回入れる。更新は revision で楽観ロック |
-| `migrations/0001_spots.sql` | D1 のテーブル（`dataset_meta`、`spots`）                                                          |
-| `public/_headers`           | 静的ファイルのセキュリティヘッダー（`vercel.json` と同じ）                                        |
+| ファイル                    | 役割                                                                                                                                                                                               |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wrangler.jsonc`            | Worker・静的ファイル（`dist/`）・D1 の設定。`/api/*` だけ Worker を通す                                                                                                                            |
+| `worker/index.ts`           | API の入口。`GET /api/spots`、`GET/PUT /api/admin/spots`（Vercel 版と同じ入出力。PUT の本文は2MBまで、2026-12-12）。ほかの `/api/*` はログイン・口コミ・投稿の各ファイルへ渡す（[API.md](API.md)） |
+| `worker/spotStore.ts`       | D1 の読み書き。空のDBにだけ `data/bootstrap-spots.json` を1回入れる。更新は revision で楽観ロック                                                                                                  |
+| `migrations/0001_spots.sql` | D1 のテーブル（`dataset_meta`、`spots`）                                                                                                                                                           |
+| `public/_headers`           | 静的ファイルのセキュリティヘッダー（`vercel.json` と同じ）                                                                                                                                         |
 
 画面側（`src/`）は変更なしで、そのまま `/api/spots` を読みます。
 

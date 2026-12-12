@@ -52,14 +52,14 @@ Feature parity with all of Google Maps (global POI index, turn-by-turn navigatio
 
 ## Technology and privacy
 
-- Keep React + Vite and Upstash Redis through validated server-only Vercel Functions. Use MapLibre GL JS with OpenFreeMap's public no-key vector tiles; do not add a Google Maps JS API or photo API.
-- DB is the only live facility source via GET /api/spots. Admin writes use authenticated server endpoints; public browsing never receives DB credentials.
-- GPS coordinates are volatile state only. Do not transmit them to Redis, analytics or external directions URL as the start location.
+- Keep React + Vite. Since 2026-12-05 the screens and the API run on Cloudflare Workers with Cloudflare D1 (`worker/`, `wrangler.jsonc`; see `docs/ARCHITECTURE.md`). Until then this line read "Upstash Redis through validated server-only Vercel Functions"; that code stays only for the old site. Use MapLibre GL JS with OpenFreeMap's public no-key vector tiles; do not add a Google Maps JS API or photo API.
+- DB (D1) is the only live facility source via GET /api/spots. Admin writes use authenticated server endpoints; public browsing never receives DB credentials.
+- GPS coordinates are volatile state only. Do not transmit them to the DB (D1, or Redis on the old site), analytics or external directions URL as the start location.
 - In the information panel, explain OpenFreeMap requests, data accuracy limits, privacy and administrative access.
 
 ## Verification
 
-- Run TypeScript, ESLint, Prettier, Vitest, Vite build and published API smoke test.
+- Run TypeScript, ESLint, Prettier, Vitest, Vite build and published API smoke test (`npm run check:live`). Every PR to main also runs `npm run check` and the Playwright E2E in CI (`.github/workflows/pr-check.yml`, see `docs/TEST_PLAN.md`).
 - Run Playwright at desktop and mobile sizes before claiming screenshot/interaction validation. Test initial map-only state; search/filter panel toggles; marker -> peek -> expanded details; closing and returning to results; denied GPS; keyboard; missing map tiles; no horizontal overflow; and axe.
 - Do not confuse mock-based tests with full production browser verification. Real iOS Safari and Android Chrome remain separate QA tasks.
 
@@ -67,7 +67,7 @@ Feature parity with all of Google Maps (global POI index, turn-by-turn navigatio
 
 ### Viewport search
 
-The map is the user's spatial workspace. A manual drag, scroll-wheel zoom or map zoom-control action raises a small floating **「このエリアを検索」** action, without issuing a new DB request during each gesture. Clicking it applies the visible map bounds and sorts the existing, validated Redis-derived spots from that map center. The search radius dropdown is used for manual area search; when searching the visible map, bounds take precedence. Selecting a fixed area or changing a manual filter clears the prior viewport constraint.
+The map is the user's spatial workspace. A manual drag, scroll-wheel zoom or map zoom-control action raises a small floating **「このエリアを検索」** action, without issuing a new DB request during each gesture. Clicking it applies the visible map bounds and sorts the existing, validated DB-derived spots (D1 since 2026-12-05; Redis before) from that map center. The search radius dropdown is used for manual area search; when searching the visible map, bounds take precedence. Selecting a fixed area or changing a manual filter clears the prior viewport constraint.
 
 **Do not forcibly fitBounds after each filter change**. Camera recenter happens only when the user deliberately chooses a new search area/current location/POI suggestion. Result and marker updates must preserve the user's camera. Marker selection pans deliberately. The only other camera move is the start-up fit (once, when the spots have loaded, skipped if the user has already moved the map); for areas and the current location the zoom follows the same rule as the start-up fit, keeping the origin at the centre (see "Initial viewport", 2026-12-11). These fits do not raise 「このエリアを検索」.
 
@@ -83,7 +83,7 @@ On phone widths (799px or less) the expanded (full) result list never rises abov
 
 ### Limitations
 
-This is a functional approximation of familiar map interaction patterns, not Google Maps itself. No Google imagery, proprietary listings, transit, traffic, routing engine, offline downloads or reviews. MapLibre GL JS + OpenFreeMap public tiles keep the self-hosted style keyless; Spot CRUD remains on the existing Upstash Redis API.
+This is a functional approximation of familiar map interaction patterns, not Google Maps itself. No Google imagery, proprietary listings, transit, traffic, routing engine, offline downloads or reviews. MapLibre GL JS + OpenFreeMap public tiles keep the self-hosted style keyless; Spot CRUD remains on the existing spot API (`/api/spots` and `/api/admin/spots`; Cloudflare Worker + D1 since 2026-12-05, Upstash Redis before).
 
 ## 2026-12-06 self-hosted bright map (replaces the 2026-10-27 road-only map)
 

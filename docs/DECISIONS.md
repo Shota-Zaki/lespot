@@ -28,6 +28,18 @@ main直接Commitは既存AGENTSの方針を維持。Repository公開化・ライ
 - CARTOは公開タイルAPIキー要件が変化しており不採用。Stadiaは登録ドメイン認証が必要なため、不用意な新規サービス接続を避けて不採用。
 - 参照：OpenFreeMap https://openfreemap.org/quick_start/ 、MapLibre https://maplibre.org/maplibre-gl-js/docs/ 、OpenFreeMap利用条件 https://openfreemap.org/ 。
 
+## 2026-12-05 公開先を Cloudflare Workers ＋ D1 へ移す（オーナー決定、要件書v3 10章）
+
+2026-12-12 に追記しました（決定は 2026-12-05。根拠は [REQUIREMENTS.md](REQUIREMENTS.md) の10章、[AGENTS.md](../AGENTS.md)、[CLOUDFLARE.md](CLOUDFLARE.md)、`docs/worklog/2026-12-05-zaki-cloudflare-d1.md`・`docs/worklog/2026-12-05-zaki-cloudflare-launch.md`）。
+
+- 決定：画面の配信と API を Cloudflare Workers、データベースを Cloudflare D1、ログインを Better Auth（Google / LINE）にする。2026-10-24 の D-32（Vercel Hobby）と、Upstash Redis を正本にする運用（[DATA_MODEL.md](DATA_MODEL.md) の 2026-10-24 の節）を置き換える。
+- 理由：広告を載せるため。Vercel Hobby は個人・非商用向けで、広告を載せると商用利用にあたる可能性が高いため（[REQUIREMENTS.md](REQUIREMENTS.md) の10章の【注意】）。要件書v3 10章で、無料の範囲で商用利用ができ、Google と LINE のログインに対応できるものとして選んだ。
+- 公開URL：`https://lespot.zakkolab.com/`（`zakkolab.com` のサブドメイン。新しいドメインは買わない）。2026-12-05 に公開した。`workers.dev` とプレビュー用の URL は出さない（`wrangler.jsonc`）。
+- 無料の範囲：Workers Free・D1 の無料枠だけを使う。有料プランへの変更は別に承認を取る。Workers Builds（GitHub 連携の自動ビルド）は使わず、公開はオーナーが手元で `npm run build && npx wrangler deploy` を行う。D1 の読み書きの行数を減らす決まりは [CLOUDFLARE.md](CLOUDFLARE.md) の「無料枠を節約するための決まり」。
+- データ：Upstash Redis からの移し替えはせず、再確認済みの25件（`data/bootstrap-spots.json`）を空の D1 へ初期投入した。旧サイトの公開 API が返していた2件は、この25件に含まれる。
+- 旧サイト：Vercel の `lespot-lac.vercel.app` と Google AI Studio の `lespot.ai.studio` は残っている。止める時期はオーナーの判断待ち。旧構成のコード（`api/`・`server/`・`server.ts`・`vercel.json`）と文書（[VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md)・[DB_OPERATIONS.md](DB_OPERATIONS.md)）は、停止が決まるまで消さない。
+- 構成の説明は [ARCHITECTURE.md](ARCHITECTURE.md)、運用は [OPERATIONS.md](OPERATIONS.md)。
+
 ## 2026-12-06 地図の見た目とスタイルの置き方（オーナー決定、I-18）
 
 - 地図の見た目は公開版（OpenFreeMap bright ベース。地名・施設・建物・公園・水・陰影あり、駐車場なし）を正とする。2026-10-27 の「背景と道路線のみ残す」と、要件書・design.md・AGENTS.md の「道路だけ」はこれで置き換える。
