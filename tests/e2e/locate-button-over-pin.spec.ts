@@ -158,6 +158,12 @@ async function expectHidden(page: Page) {
  * 終点（始点 + by）も画面の中に収める（画面の外で離すと、離したことが地図に届かない）
  */
 async function emptyMapPoint(page: Page, by: Point): Promise<Point> {
+  // タイルを止めているので、地図の上に警告（「地図を再読み込み」）が出る。
+  // 負荷が高いと警告がドラッグの途中で出て、離した点が警告の上になり、MapLibre に離したことが届かない
+  // （ドラッグが終わらず、moveend が来ない）。警告が出て地図の上の部品が決まってから点を選ぶ
+  await expect(
+    page.getByRole('status').filter({ hasText: '地図を読み込めません' }),
+  ).toBeVisible();
   const point = await page.evaluate((move) => {
     const sheet =
       document.querySelector('#results') ??

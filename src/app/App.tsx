@@ -1174,7 +1174,9 @@ export default function App() {
         aria-label="休憩スポットの地図"
       >
         <MapBoundary>
-          <Suspense fallback={<StatusPanel title="地図を準備しています…" />}>
+          <Suspense
+            fallback={<StatusPanel level={2} title="地図を準備しています…" />}
+          >
             <MapView
               results={results}
               origin={origin}
