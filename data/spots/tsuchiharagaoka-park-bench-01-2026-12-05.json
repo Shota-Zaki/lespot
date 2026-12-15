@@ -1,0 +1,27 @@
+{
+  "id": "tsuchiharagaoka-park-bench-01-2026-12-05",
+  "name": "土原ヶ丘公園のベンチ（01）",
+  "category": "rest",
+  "lat": 35.115439,
+  "lon": 136.9814682,
+  "address": "名古屋市天白区土原一丁目（土原ヶ丘公園内）",
+  "cost": "free",
+  "conditions": "名古屋市公園一覧（令和8年4月1日現在、天白区 No.136）掲載の都市公園「土原が丘公園」（所在地：天白区土原一丁目、面積：0.20ha、令和元年（2019年）開園）内にOpenStreetMapで記録されたベンチ群の代表地点です。公園の一般入園は無料です。園内には計3基のベンチ記録があります。現物の設置状況・空席は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "ベンチ（OpenStreetMap上の記録・園内に計3基のベンチ記録あり・現物未確認）",
+    "公式都市公園データ：土原が丘公園（名古屋市公園一覧 令和8年4月1日現在 天白区 No.136／面積 0.20ha／令和元年（2019年）開園）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html",
+  "sourceLabel": "名古屋市都市公園一覧（天白区 No.136）・OpenStreetMap：土原ヶ丘公園のベンチ（01）",
+  "rights": "公園名称・所在地・面積・開園年度は名古屋市「名古屋市公園一覧（令和8年4月1日現在）」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html、天白区 No.136）を参照。ベンチ座標はOpenStreetMap（node 11198906008、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "天白公園西側・天白区土原一丁目の都市公園（面積0.20ha・令和元年開園）",
+  "seatCapacity": "3-5",
+  "seatDetail": "ベンチ／園内に計3基記録",
+  "amenities": {
+    "seatingTypes": ["bench"]
+  }
+}

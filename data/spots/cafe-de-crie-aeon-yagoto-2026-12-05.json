@@ -1,0 +1,28 @@
+{
+  "id": "cafe-de-crie-aeon-yagoto-2026-12-05",
+  "name": "カフェ・ド・クリエ イオン八事店",
+  "category": "cafe",
+  "lat": 35.136861,
+  "lon": 136.962722,
+  "address": "名古屋市昭和区広路町字石坂2-1 イオン八事 4階",
+  "cost": "paid",
+  "conditions": "C-United公式店舗検索およびイオン八事ショッピングセンター公式ショップガイド（2026年12月13日確認）に基づくカフェです。営業時間は9:00〜21:00（L.O.20:30）。飲食注文等による有料利用が前提です。公式店舗検索にてFree-WiFi・お客様専用コンセント・電子決済・全席禁煙と案内されています。席数・空席・最新営業時間は店頭表示を優先してください。",
+  "facilities": [
+    "屋内カフェ（イオン八事ショッピングセンター 4階・全席禁煙）",
+    "Free-WiFiあり・お客様専用コンセントあり・電子決済対応（C-United公式店舗検索記載）",
+    "営業時間：9:00〜21:00（L.O.20:30）"
+  ],
+  "sourceUrl": "https://www.aeon.jp/sc/yagoto/shop/",
+  "sourceLabel": "イオン八事公式ショップガイド・C-United公式：カフェ・ド・クリエ イオン八事店",
+  "rights": "フロア・営業時間・設備情報はイオン八事公式ショップガイド（https://www.aeon.jp/sc/yagoto/shop/）およびC-United公式店舗検索（https://c-united.co.jp/search/cc/、2026-12-13確認）の事実を独自に要約（写真・本文転載なし）。建物代表座標はWikipedia「イオン八事ショッピングセンター」（CC BY-SA 4.0）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "地下鉄八事駅エリア・イオン八事4階（名城大学八事キャンパス南西側）",
+  "seatDetail": "屋内カフェ席・全席禁煙・お客様専用コンセントあり（席数未確認）",
+  "amenities": {
+    "roofLevel": "indoor",
+    "wifiLevel": "yes"
+  }
+}

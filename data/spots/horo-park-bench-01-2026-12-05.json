@@ -1,0 +1,28 @@
+{
+  "id": "horo-park-bench-01-2026-12-05",
+  "name": "保呂公園のベンチ（01）",
+  "category": "rest",
+  "lat": 35.118731,
+  "lon": 136.9679461,
+  "address": "名古屋市天白区保呂町（保呂公園内）",
+  "cost": "free",
+  "conditions": "名古屋市みどりの年報（2022年・面積1.28ha）および名古屋市都市公園一覧掲載の「保呂公園」（天白区保呂町）内にOpenStreetMapで記録されたベンチ群の代表地点です。一般の入園は無料です。園内には計2基のベンチと隣接する水飲み場（OSM node 12300676005）の記録があります。現物の設置状況・空席は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "ベンチ（OpenStreetMap上の記録・園内に計2基のベンチ記録あり・現物未確認）",
+    "公式都市公園データ：保呂公園（名古屋市みどりの年報掲載・天白区保呂町・面積 1.28ha）",
+    "水飲み場あり（約8m圏内・OSM node 12300676005・現物未確認）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html",
+  "sourceLabel": "名古屋市都市公園一覧・みどりの年報・OpenStreetMap：保呂公園のベンチ（01）",
+  "rights": "公園面積・公園区分は名古屋市「名古屋市公園一覧」および「みどりの年報」（https://www.city.nagoya.jp/kurashi/douro/1014853/1014871.html）を参照。ベンチ・水飲み場座標はOpenStreetMap（node 12300676006、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学天白キャンパス南西側・天白区保呂町（面積1.28ha・水飲み場隣接）",
+  "seatCapacity": "1-2",
+  "seatDetail": "ベンチ／園内に計2基記録・水飲み場隣接",
+  "amenities": {
+    "seatingTypes": ["bench"]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "id": "furari-cafe-shiogamaguchi-2026-12-05",
+  "name": "ふらりCAFE 塩釜口店",
+  "category": "cafe",
+  "lat": 35.132472,
+  "lon": 136.977694,
+  "address": "名古屋市天白区塩釜口2-1104 NTビル塩釜 1階",
+  "cost": "paid",
+  "conditions": "ふらりCAFE公式店舗案内（2026年12月13日確認）に基づく作業・休憩向けカフェです。営業時間は6:00〜24:00（定休日なし）。自動販売機でのドリンク1人1杯以上の購入が必須で、キャッシュレス決済のみ（現金不可）です。席時間は無制限で、仕事・勉強・作業や会話も可能と公式案内されています。駐車場はありません。座標は最寄りの塩釜口駅代表座標（徒歩1分圏）を参照しているため、正確な店舗入口は現地表示を優先してください。",
+  "facilities": [
+    "屋内カフェ・作業スペース（全80席・時間無制限・テーブル席・カウンター席あり）",
+    "Wi-Fi完備・電源完備（ふらりCAFE公式案内記載）",
+    "決済方法：キャッシュレス決済のみ（現金不可）・ドリンク1人1杯以上購入必須",
+    "営業時間：6:00〜24:00・定休日なし・駐車場なし"
+  ],
+  "sourceUrl": "https://furaricafe.com/location/shiogamaguchi/",
+  "sourceLabel": "ふらりCAFE公式：塩釜口店（ご利用方法含む）",
+  "rights": "店舗住所・営業時間・席数・Wi-Fi・電源・利用条件はふらりCAFE公式案内（https://furaricafe.com/location/shiogamaguchi/ および https://furaricafe.com/how_to_use/、2026-12-13確認）の事実を独自に要約（写真・本文転載なし）。代表座標はWikipedia「塩釜口駅」（CC BY-SA 4.0、徒歩1分圏の駅座標）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "地下鉄鶴舞線 塩釜口駅2番出口から徒歩1分（NTビル塩釜1階・名城大学天白キャンパス最寄りエリア）",
+  "seatCapacity": "10+",
+  "seatDetail": "屋内80席／テーブル・カウンター席／電源・Wi-Fi完備",
+  "amenities": {
+    "roofLevel": "indoor",
+    "deskLevel": "yes",
+    "wifiLevel": "yes"
+  }
+}

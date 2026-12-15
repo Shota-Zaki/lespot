@@ -1,0 +1,26 @@
+{
+  "id": "nagoya-tenpaku-sports-center-2026-12-05",
+  "name": "名古屋市天白スポーツセンター",
+  "category": "rest",
+  "lat": 35.127697,
+  "lon": 136.989644,
+  "address": "名古屋市天白区植田三丁目1502番地",
+  "cost": "unknown",
+  "conditions": "名古屋市公式ウェブサイト（2026年12月13日確認）に基づく公共スポーツ施設です。休館日は毎週月曜（祝休日は開館）および年末年始。1階エントランスホールにAEDが設置されています。競技場・プール等の施設利用は有料です。ロビー・休憩スペース・トイレの無料利用可否や開館時間は現地表示および公式サイトをご確認ください。",
+  "facilities": [
+    "屋内公共スポーツ施設（1階エントランスホールにAED設置・名古屋市公式記載）",
+    "休館日：毎週月曜（祝休日は開館）および年末年始（競技・プール利用は有料）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/tempaku/shisetsu/1025789/1036933.html",
+  "sourceLabel": "名古屋市公式ウェブサイト：天白スポーツセンター案内",
+  "rights": "所在地・休館日・AED設置情報は名古屋市公式ウェブサイト（https://www.city.nagoya.jp/tempaku/shisetsu/1025789/1036933.html および https://www.city.nagoya.jp/kankou/sports/1017437/1017440/1017441.html、2026-12-13確認）の事実を独自に要約（写真・本文転載なし）。代表座標はWikimedia Commons（Tenpaku Sports Center、CC BY-SA 4.0）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "地下鉄鶴舞線 植田駅から徒歩約4分・天白区植田三丁目",
+  "seatDetail": "屋内公共施設（ロビー席の有無・利用条件は現地確認）",
+  "amenities": {
+    "roofLevel": "indoor"
+  }
+}

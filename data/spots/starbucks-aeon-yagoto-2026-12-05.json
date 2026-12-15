@@ -1,0 +1,28 @@
+{
+  "id": "starbucks-aeon-yagoto-2026-12-05",
+  "name": "スターバックス コーヒー イオン八事店",
+  "category": "cafe",
+  "lat": 35.1367609,
+  "lon": 136.9630632,
+  "address": "名古屋市昭和区広路町石坂2-1 イオン八事 B2階",
+  "cost": "paid",
+  "conditions": "スターバックス コーヒー ジャパン公式店舗検索（2026年12月13日確認）に基づく店舗です。営業時間は09:00〜21:00。飲食注文等による有料利用が前提です。公衆無線LAN（STARBUCKS / docomo / Softbank / Wi2 300）に対応しています。電源の有無・席数・最新の営業時間変更や空席状況は店頭および公式サイトをご確認ください。",
+  "facilities": [
+    "屋内カフェ（イオン八事ショッピングセンター B2階）",
+    "Wi-Fi対応（STARBUCKS / docomo / Softbank / Wi2 300・公式店舗ページ記載）",
+    "営業時間：09:00〜21:00（飲食注文による有料利用）"
+  ],
+  "sourceUrl": "https://store.starbucks.co.jp/detail-1880/",
+  "sourceLabel": "スターバックス公式店舗検索：イオン八事店",
+  "rights": "所在地・フロア・営業時間・Wi-Fi情報はスターバックス コーヒー ジャパン公式店舗ページ（https://store.starbucks.co.jp/detail-1880/、2026-12-13確認）の事実を独自に要約（写真・本文転載なし）。敷地代表座標はOpenStreetMap（node 2045677735、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "地下鉄八事駅直結エリア・イオン八事B2階（名城大学八事キャンパス南西側）",
+  "seatDetail": "屋内カフェ席（席数・電源・空席は未確認）",
+  "amenities": {
+    "roofLevel": "indoor",
+    "wifiLevel": "yes"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "subway-hara-station-toilet-2026-12-05",
+  "name": "地下鉄 原駅の公衆トイレ（バリアフリートイレ）",
+  "category": "toilet",
+  "lat": 35.126,
+  "lon": 136.997139,
+  "address": "名古屋市天白区原一丁目513（地下鉄鶴舞線 原駅構内）",
+  "cost": "unknown",
+  "conditions": "名古屋市交通局公式アクセスガイドおよび駅施設整備状況公表資料（2026年8月31日公表・2026年12月13日確認）に基づく地下鉄駅トイレです。改札口西側エリアに一般トイレおよびバリアフリートイレが整備されています。改札外利用の可否や利用時間帯は駅構内表示を優先してください。",
+  "facilities": [
+    "屋内公衆トイレ・バリアフリートイレあり（名古屋市交通局公式アクセスガイド・2026年8月公表一覧記載）"
+  ],
+  "sourceUrl": "https://www.kotsu.city.nagoya.jp/rp/reader/trp0001150.htm",
+  "sourceLabel": "名古屋市交通局公式：原駅トイレ・駅施設整備状況",
+  "rights": "トイレ配置・バリアフリー設備情報は名古屋市交通局公式（https://www.kotsu.city.nagoya.jp/rp/reader/trp0001150.htm および 2026年8月31日公表整備状況資料、2026-12-13確認）の事実を独自に要約（写真・本文転載なし）。駅座標はWikipedia「原駅 (愛知県)」（CC BY-SA 4.0）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "地下鉄鶴舞線 原駅 改札口西側エリア（原ターミナルビル・天白文化小劇場隣接）",
+  "amenities": {
+    "roofLevel": "indoor"
+  }
+}

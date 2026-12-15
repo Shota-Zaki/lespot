@@ -1,0 +1,28 @@
+{
+  "id": "komeda-coffee-ueda-2026-12-05",
+  "name": "コメダ珈琲店 植田店",
+  "category": "cafe",
+  "lat": 35.13405,
+  "lon": 136.993117,
+  "address": "名古屋市天白区植田本町2-1010",
+  "cost": "paid",
+  "conditions": "コメダ珈琲店公式店舗ページ（2026年12月13日確認）に基づく喫茶店です。飲食注文等による有料利用が前提です。通常営業時間は6:30〜23:00（当面の間は店舗都合により6:30〜22:30）。公式情報ではKomeda_Wi-Fiあり・電源なし・駐車場あり・全席禁煙（喫煙ブースあり）と案内されています。座標は植田本町地区の代表座標のため、正確な店舗位置は現地表示をご確認ください。",
+  "facilities": [
+    "屋内カフェ・喫茶店（全席禁煙・喫煙ブースあり・駐車場あり）",
+    "Free Wi-Fiあり（Komeda_Wi-Fi・FREE_Wi-Fi_PASSPORT_J）・電源なし（公式店舗ページ記載）",
+    "営業時間：6:30〜23:00（当面の間6:30〜22:30）・テイクアウト・電子マネー・コード決済対応"
+  ],
+  "sourceUrl": "https://www.komeda.co.jp/shop/detail.html?id=86",
+  "sourceLabel": "コメダ珈琲店公式：植田店",
+  "rights": "住所・営業時間・Wi-Fi・電源・喫煙ブース有無はコメダ珈琲店公式店舗ページ（https://www.komeda.co.jp/shop/detail.html?id=86、2026-12-13確認）の事実を独自に要約（写真・本文転載なし）。地区代表座標はWikipedia「植田本町」（CC BY-SA 4.0）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学天白キャンパス東側・天白区植田本町2丁目エリア（駐車場・喫煙ブースあり）",
+  "seatDetail": "屋内喫茶席・全席禁煙（喫煙ブース併設・電源なし）",
+  "amenities": {
+    "roofLevel": "indoor",
+    "wifiLevel": "yes"
+  }
+}
