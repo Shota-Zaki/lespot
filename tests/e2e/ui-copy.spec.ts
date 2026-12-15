@@ -432,3 +432,19 @@ test('location denial: the notice does not mention Sakae, no axe violations, no 
   await expect(notice).not.toContainText('栄');
   await expectHealthy(page);
 });
+
+test('while the map is still loading: no axe violations (the heading order does not skip a level)', async ({
+  page,
+}) => {
+  // 地図は遅れて読み込む部品。負荷が高いと読み込み中の表示のまま axe が動く（2026-12-12 にまれに落ちた）。
+  // ここではわざと遅らせて、読み込み中の表示を確かめる
+  await page.route('**/assets/MapView-*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.continue();
+  });
+  await openApp(page);
+  await expect(
+    page.getByRole('heading', { name: '地図を準備しています…' }),
+  ).toBeVisible();
+  await expectHealthy(page);
+});

@@ -1,3 +1,5 @@
+import type { SubmissionCost } from './submissionRules';
+
 export const categories = {
   rest: 'ベンチ・休憩スペース',
   smoking: '喫煙所',
@@ -11,6 +13,16 @@ export const costs = {
   paid: '有料',
   unknown: '料金未確認',
 } as const;
+
+/**
+ * 利用者の投稿の料金。「料金」の見出しや「料金：」の後ろに出すので、costs と違い「料金」を付けない。
+ * キーの順が、投稿フォームの選択肢の順になる。
+ */
+export const submissionCostLabels: Record<SubmissionCost, string> = {
+  unknown: '未確認',
+  free: '無料',
+  paid: '有料',
+};
 
 export const seatCapacityLabels = {
   '1-2': '1〜2人',

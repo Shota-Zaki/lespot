@@ -1,32 +1,33 @@
 import { useState } from 'react';
+import { z } from 'zod';
+import type { AdminReview as WorkerAdminReview } from '../../worker/userContent';
+import { anyNumber, validItemsIn, type Accepts } from '../lib/responseSchemas';
+import { MIN_ACCOUNT_AGE_HOURS } from '../lib/userContentRules';
+import { adminRequest } from './adminApi';
 import styles from './Admin.module.css';
 
 // 運営者向け：通報された口コミ・非公開の口コミの確認。
 // D1 の読み込みを増やさないよう、「読み込む」を押したときにだけ取得する。
 
-interface AdminReview {
-  id: string;
-  spotId: string;
-  authorName: string;
-  body: string;
-  status: 'visible' | 'hidden';
-  createdAt: string;
-  reports: number;
-}
+/** status は確かめない（'hidden' 以外は公開中として表示する） */
+const adminReviewSchema = z.object({
+  id: z.string(),
+  spotId: z.string(),
+  authorName: z.string(),
+  body: z.string(),
+  status: z.unknown().optional(),
+  createdAt: z.string(),
+  reports: anyNumber,
+});
+
+/** Worker が返す口コミ（worker/userContent.ts）が代入できなくなると、ここで型エラーになる */
+type AdminReview = Accepts<
+  z.infer<typeof adminReviewSchema>,
+  WorkerAdminReview
+>;
 
 function parseReviews(payload: unknown): AdminReview[] {
-  const list = (payload as { reviews?: unknown } | null)?.reviews;
-  if (!Array.isArray(list)) return [];
-  return list.filter(
-    (item): item is AdminReview =>
-      Boolean(item) &&
-      typeof (item as AdminReview).id === 'string' &&
-      typeof (item as AdminReview).spotId === 'string' &&
-      typeof (item as AdminReview).authorName === 'string' &&
-      typeof (item as AdminReview).body === 'string' &&
-      typeof (item as AdminReview).createdAt === 'string' &&
-      typeof (item as AdminReview).reports === 'number',
-  );
+  return validItemsIn(payload, 'reviews', adminReviewSchema) ?? [];
 }
 
 export function ReviewModeration({
@@ -45,25 +46,13 @@ export function ReviewModeration({
     method: 'GET' | 'PUT' | 'DELETE',
     body?: unknown,
   ): Promise<unknown> {
-    const response = await fetch(`/api/admin/reviews${path}`, {
+    return adminRequest(token, `/api/admin/reviews${path}`, {
       method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      cache: 'no-store',
+      body,
+      ...(path === ''
+        ? { notFoundMessage: '口コミの機能はまだこの環境で使えません' }
+        : {}),
     });
-    const payload: unknown = await response.json().catch(() => null);
-    if (!response.ok)
-      throw new Error(
-        response.status === 404 && path === ''
-          ? '口コミの機能はまだこの環境で使えません'
-          : payload && typeof payload === 'object' && 'error' in payload
-            ? String(payload.error)
-            : '操作に失敗しました',
-      );
-    return payload;
   }
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -102,7 +91,9 @@ export function ReviewModeration({
         <div>
           <h2 id="admin-reviews-title">口コミの確認</h2>
           <p className={styles.help}>
-            通報された口コミと、非公開にした口コミを表示します。3人から通報された口コミは自動で非公開になります。
+            通報された口コミと、非公開にした口コミを表示します。3人から通報された口コミは自動で非公開になります。通報ができるのは、作成から
+            {MIN_ACCOUNT_AGE_HOURS}
+            時間以上たったアカウントだけです。
           </p>
         </div>
         <button type="button" disabled={busy} onClick={() => void load()}>

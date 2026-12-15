@@ -1,16 +1,17 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleRequest } from '../worker/index';
 import type { Env } from '../worker/d1';
 import type { GetUser } from '../worker/session';
 import { clearLimits } from '../worker/limiter';
+import { HOUR_MS } from '../worker/http';
 import { clearReviewsCache } from '../worker/userApi';
 import {
-  MAX_FAVORITES,
   MAX_FAVORITE_CHANGES_PER_HOUR,
   MAX_REVIEW_POSTS_PER_HOUR,
   createReview,
 } from '../worker/userContent';
+import { MAX_FAVORITES } from '../src/lib/userContentRules';
 import { createMigratedD1 } from './helpers/migratedD1';
 
 const ORIGIN = 'https://lespot.example';
@@ -20,7 +21,7 @@ let env: Env;
 /** テストでは x-test-user ヘッダーの利用者としてログイン中とみなす */
 const getUser: GetUser = async (request) => {
   const id = request.headers.get('x-test-user');
-  return id ? { id, name: `${id}さん` } : null;
+  return id ? { id, name: `${id}さん`, createdAt: Date.UTC(2026, 0, 1) } : null;
 };
 
 function call(
@@ -171,6 +172,39 @@ describe('favorites limits', () => {
     expect(last).toBe(200);
     expect((await put({ add: many })).status).toBe(429);
     expect((await put({ add: ['spot-c'] }, 'u2')).status).toBe(200);
+  });
+
+  describe('per hour', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('stops at the hourly total and allows saving again one hour after the first save', async () => {
+      // Date だけを差し替える（タイマーまで止めると D1 の非同期処理が進まないおそれがある）
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-12T03:00:00.000Z'));
+      const put = (body: unknown) =>
+        call('/api/favorites', { method: 'PUT', user: 'u1', body });
+      const many = Array.from({ length: 150 }, (_, i) => `bulk-${i}`);
+      for (
+        let used = 0;
+        used + 150 <= MAX_FAVORITE_CHANGES_PER_HOUR;
+        used += 150
+      )
+        expect(
+          (await put(used % 300 < 150 ? { add: many } : { remove: many }))
+            .status,
+        ).toBe(200);
+      expect((await put({ add: ['spot-a'] })).status).toBe(429);
+
+      vi.advanceTimersByTime(HOUR_MS - 1);
+      expect((await put({ add: ['spot-a'] })).status).toBe(429);
+
+      vi.advanceTimersByTime(1);
+      const res = await put({ add: ['spot-a'] });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ spotIds: ['spot-a'] });
+    });
   });
 });
 

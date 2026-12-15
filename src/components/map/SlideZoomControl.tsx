@@ -103,6 +103,7 @@ export function SlideZoomControl({
         aria-valuemax={MAX_ZOOM}
         aria-valuenow={Math.round(getZoom() * 10) / 10}
         data-testid="slide-zoom-control"
+        data-sheet-coverable=""
         className={`${styles.hitArea} ${dragging ? styles.dragging : ''}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { submissionCostLabels } from '../../lib/config';
 import { voteSubmission } from '../../lib/submissionApi';
 import type { PublicSubmission } from '../../lib/submissionRules';
 import { ApiError } from '../../lib/userApi';
@@ -6,12 +7,6 @@ import styles from './SubmissionDetail.module.css';
 
 // 公開済みの利用者の投稿の中身。運営者のスポットとは別のもので、出典・確認日を持たない。
 // そのため「確認済み」とは表示せず、利用者の投稿であることを必ず示す。
-
-const COST_TEXT: Record<PublicSubmission['cost'], string> = {
-  unknown: '未確認',
-  free: '無料',
-  paid: '有料',
-};
 
 export function SubmissionDetail({
   submission,
@@ -63,7 +58,7 @@ export function SubmissionDetail({
       <dl className={styles.facts}>
         <div>
           <dt>料金</dt>
-          <dd>{COST_TEXT[submission.cost]}</dd>
+          <dd>{submissionCostLabels[submission.cost]}</dd>
         </div>
         {submission.note && (
           <div>

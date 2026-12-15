@@ -1,3 +1,4 @@
+/* 右端からの幅は src/lib/initialView.ts の fitPaddingFor（右の余白）と合わせる */
 .railWrap {
   position: absolute;
   right: 6px;

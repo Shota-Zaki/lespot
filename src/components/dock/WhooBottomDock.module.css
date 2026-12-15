@@ -1,3 +1,4 @@
+/* 下のボタンと現在地ボタンの高さは src/lib/initialView.ts の fitPaddingFor（下の余白）と合わせる */
 .centerDock {
   position: absolute;
   left: 50%;
@@ -215,11 +216,17 @@
     bottom: max(12px, env(safe-area-inset-bottom));
   }
 
-  /* 詳細のシート（小さい表示）の上端のすぐ上へ持ち上げる。高さは App が測って渡す。
+  /* シート（一覧、詳細の小さい表示、投稿の詳細）の上端のすぐ上へ持ち上げる。高さは App が測って渡す。
      右端のズームのつまみの押せる帯（右端から 48px）を避けて、左へ寄せる */
   .locateDock.locateLifted {
     right: 56px;
     bottom: var(--locate-lift);
+  }
+
+  /* 一覧のシートの下に隠れて持ち上げる場所も無いとき、持ち上げたボタンの下にピンがあるときは、
+     ボタンを描かず、フォーカスもさせない（位置は変えない） */
+  .locateButton.locateCovered {
+    visibility: hidden;
   }
 
   /* 持ち上げている間、現在地の知らせは画面に描かない（読み上げ用には残す） */

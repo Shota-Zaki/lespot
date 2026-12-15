@@ -1,5 +1,7 @@
+import { accountCreatedAtMs } from '../src/lib/userContentRules';
 import { authConfigured, createAuth } from './auth';
 import type { Env } from './d1';
+import { logFailure } from './http';
 
 // ログイン中の利用者をリクエストから取り出す。
 // 読み取りは Cookie 内の5分キャッシュを使い、D1 を読まない。
@@ -8,6 +10,11 @@ import type { Env } from './d1';
 export interface SessionUser {
   id: string;
   name: string;
+  /**
+   * アカウントの作成日時（ミリ秒）。Better Auth のセッションの user.createdAt から入れる
+   * （要求の本文・ヘッダーからは取らない）。無い・読めないときは null で、確認・報告・通報を受け付けない
+   */
+  createdAt?: number | null;
 }
 
 export type GetUser = (
@@ -24,8 +31,13 @@ export const getSessionUser: GetUser = async (request, env, options) => {
       ...(options?.fresh ? { query: { disableCookieCache: true } } : {}),
     });
     if (!session?.user?.id) return null;
-    return { id: session.user.id, name: session.user.name ?? '' };
-  } catch {
+    return {
+      id: session.user.id,
+      name: session.user.name ?? '',
+      createdAt: accountCreatedAtMs(session.user.createdAt),
+    };
+  } catch (error) {
+    logFailure(request, error);
     return null;
   }
 };

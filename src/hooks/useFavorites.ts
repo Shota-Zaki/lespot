@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { changeFavorites, fetchFavorites } from '../lib/userApi';
+import { MAX_FAVORITES } from '../lib/userContentRules';
+import { SPOT_ID_PATTERN } from '../lib/validation';
 
 // お気に入り（保存済みの場所）。
 // ログインしていない間は端末内（localStorage）に保存する。
 // ログインするとアカウントに保存し、端末内の分はアカウントへ引き継いでから消す。
 
 const STORAGE_KEY = 'lespot.favorites.v1';
-const SPOT_ID = /^[a-z0-9-]{1,64}$/;
-const MAX_LOCAL = 200;
 
 export function loadLocalFavorites(): string[] {
   try {
@@ -16,9 +16,9 @@ export function loadLocalFavorites(): string[] {
     );
     if (!Array.isArray(parsed)) return [];
     const ids = parsed.filter(
-      (id): id is string => typeof id === 'string' && SPOT_ID.test(id),
+      (id): id is string => typeof id === 'string' && SPOT_ID_PATTERN.test(id),
     );
-    return [...new Set(ids)].slice(0, MAX_LOCAL);
+    return [...new Set(ids)].slice(0, MAX_FAVORITES);
   } catch {
     return [];
   }
@@ -61,7 +61,7 @@ export function useFavorites(signedIn: boolean): Favorites {
         // 端末内の分は、アカウントの上限に収まる数だけ引き継ぐ。
         // 収まらない分は消さずに端末内へ残す（ログアウトすると、また見える）。
         const unsaved = local.filter((id) => !server.includes(id));
-        const room = Math.max(0, MAX_LOCAL - server.length);
+        const room = Math.max(0, MAX_FAVORITES - server.length);
         const missing = unsaved.slice(0, room);
         const merged =
           missing.length > 0 ? await changeFavorites({ add: missing }) : server;
@@ -97,7 +97,7 @@ export function useFavorites(signedIn: boolean): Favorites {
     const next = saved
       ? before.filter((id) => id !== spotId)
       : [...before, spotId];
-    if (!saved && next.length > MAX_LOCAL)
+    if (!saved && next.length > MAX_FAVORITES)
       return '保存できる件数の上限に達しています';
     // 続けて押された操作が同じ一覧を元にしないよう、すぐに更新する
     idsRef.current = next;

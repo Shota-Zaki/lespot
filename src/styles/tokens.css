@@ -6,8 +6,6 @@
   --background: #f3f5f5;
   --surface: #fff;
   --border: #e2e7e8;
-  --space: 1rem;
-  --space-lg: 1.5rem;
   --radius: 10px;
   /* 地図のピンの種類の色（内側の丸。白い記号との比はどれも 4.5:1 以上。design.md の Design tokens） */
   --pin-rest: #08796f;

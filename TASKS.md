@@ -42,7 +42,7 @@
 - I-21 稼働点検と無料枠保護：実装済み（2026-12-06、PR #22 で main へ）。対象は Cloudflare Workers・D1。残りはオーナー待ち（下の I-21 の節）。
 - I-18 地図の縮退：DONE（2026-12-06、PR #22 で main へマージし、同日に本番へ反映。`check:live` は FAIL 0件、公開URLで画面を確認。`docs/worklog/2026-12-06-zaki-map-style.md`）。
 - I-19 地図の初回表示：計測の仕組み（`npm run perf:map`）・本番の変更前の計測・改善（`/assets/*` の長期キャッシュ、maplibre の別ファイル化、タイル配信元への事前接続。地図チャンクの先読みは計測で悪化したため入れない）を実装し、DONE（2026-12-06、PR #23 で本番へ反映）。本番の再訪で操作できるまで mobile 391→218ms・desktop 123→79ms、タイルが揃うまで mobile 1202→731ms。初回は回線の太さで決まり変わらない。mobile 再訪で worker 本体（約143kB）を取り直すように見えた件は計測の誤りで解決（取り直していない。本番の再訪の転送量は mobile・desktop とも約7.2kB）。`docs/worklog/2026-12-06-zaki-map-performance.md`。
-- I-22 共有URL：DONE（2026-12-07、PR #25）。I-23 文書整合：1本目を実施（下の I-23 の節）。
+- I-22 共有URL：DONE（2026-12-07、PR #25）。I-23 文書整合：1本目・2本目（2026-12-12）を実施（下の I-23 の節）。
 
 ### タスク一覧
 
@@ -125,7 +125,7 @@
 
 - 現状：2026-12-05の作業記録で9件中6件が失敗（axe違反、`published.spec.ts`のタイムアウト）。新UIとテストのずれ。
 - 受入条件：PC・390px・320pxでE2Eが通る。I-27〜I-32の各機能に最低1本ずつE2Eを足す。
-- 状態：実装済み（2026-12-05〜06、PR #18・#21・#22 で main へ）。PC・390px・320pxで21件が通る。画面側のアクセシビリティ違反5種類を直した。保存・口コミの閲覧・アカウント画面・規約ページのE2Eを追加。I-32 は未ログインの1本（公開済みの投稿の表示、投稿シートがログインを促す）を追加済み。2026-12-06：ログイン後の操作（ログアウト、口コミの投稿・削除、アカウントへの保存と端末内の分の引き継ぎ、スポットの投稿・確認・報告・取り消し、アカウント削除）のE2Eを、APIの応答を差し替える方法で追加（`tests/e2e/signed-in.spec.ts`）。見つかった現在地マーカーの axe 違反（現在地を許可したときだけ出る）も直し、3幅で42件すべて通る。残り：本物のログイン（OAuth）を使ったE2Eは無い、CIではE2Eを実行していない。記録は `docs/worklog/2026-12-05-zaki-e2e.md`、`docs/worklog/2026-12-06-zaki-signed-in-e2e.md`。2026-12-06：シート（保存済み・アカウント・投稿・近日公開）のキーボード操作とフォーカス管理（開くと見出しへ、Tab はシート内で折り返し、Escape で閉じて開いた元へ戻す）と、一覧・詳細パネルの Escape・× での戻り先を直し、E2E（`tests/e2e/keyboard-sheets.spec.ts`）を足して3幅で79件が通る（2件は PC 幅だけの確認のため skip。`docs/worklog/2026-12-06-zaki-sheet-keyboard.md`）。
+- 状態：実装済み（2026-12-05〜06、PR #18・#21・#22 で main へ）。PC・390px・320pxで21件が通る。画面側のアクセシビリティ違反5種類を直した。保存・口コミの閲覧・アカウント画面・規約ページのE2Eを追加。I-32 は未ログインの1本（公開済みの投稿の表示、投稿シートがログインを促す）を追加済み。2026-12-06：ログイン後の操作（ログアウト、口コミの投稿・削除、アカウントへの保存と端末内の分の引き継ぎ、スポットの投稿・確認・報告・取り消し、アカウント削除）のE2Eを、APIの応答を差し替える方法で追加（`tests/e2e/signed-in.spec.ts`）。見つかった現在地マーカーの axe 違反（現在地を許可したときだけ出る）も直し、3幅で42件すべて通る。残り：本物のログイン（OAuth）を使ったE2Eは無い、CIではE2Eを実行していない（→ 2026-12-12 に PR #54 で、main への PR ごとに CI で E2E を流すようにした。`docs/worklog/2026-12-12-zaki-ci-e2e.md`）。記録は `docs/worklog/2026-12-05-zaki-e2e.md`、`docs/worklog/2026-12-06-zaki-signed-in-e2e.md`。2026-12-06：シート（保存済み・アカウント・投稿・近日公開）のキーボード操作とフォーカス管理（開くと見出しへ、Tab はシート内で折り返し、Escape で閉じて開いた元へ戻す）と、一覧・詳細パネルの Escape・× での戻り先を直し、E2E（`tests/e2e/keyboard-sheets.spec.ts`）を足して3幅で79件が通る（2件は PC 幅だけの確認のため skip。`docs/worklog/2026-12-06-zaki-sheet-keyboard.md`）。
 
 #### I-36 [P0] 公開前のスポット再確認（担当：rikNoda2525）
 
@@ -234,6 +234,8 @@
 - 現状：一部文書に初回2件・旧CSV・Leaflet/GSIの表現が残る。過去の検証履歴は消さず、現在の正本と区別する。
 - 受入条件：`README.md`、`docs/DB_OPERATIONS.md`、`docs/OPERATIONS.md`、`docs/DATA_CANDIDATES.md`および必要な索引の現行仕様を照合し、MapLibre/OpenFreeMap・Redis・bootstrap 7件・有効期限/管理手順に合わせて修正。Geminiが誤って過去仕様を採用しないようにする。
 - 状態（2026-12-07、ざき）：1本目を実施（PR #26 で 2026-12-07 に main へ。https://github.com/Shota-Zaki/lespot/pull/26 ）。対象を Cloudflare Workers ＋ D1・公開25件に読み替え、`AGENTS.md`・`GEMINI.md`・`README.md`・`TASKS.md`・`NEXT_WORK.md`・`AI_WORK_STATE.md`・`docs/` の運用の文書を、公開済みの状態に合わせた。設計の文書（`docs/ARCHITECTURE.md`・`docs/API.md`・`docs/DATA_MODEL.md`・`docs/DETAILED_DESIGN.md`・`docs/DATA_OPERATIONS.md`）は先頭に注記だけ入れた。残り（2本目）：これらの本文の書き直し、`design.md`・`docs/TEST_PLAN.md`・`docs/FREE_MVP_STRATEGY.md`・`docs/UI_UX.md`・`docs/RESEARCH_AND_COSTS.md` の旧構成の記述、`docs/DECISIONS.md` への 2026-12-05 の決定の追記。`GEMINI.md` は旧い記述2か所（36・45行。本番データの正本、地図スタイル）だけを直した（2026-12-07 にオーナーが承認。ほかの行は変えていない）。検証（2026-12-07）：整形（`.claude/` を除く）・型・Lint・ユニットテスト 25ファイル 309件・ビルドは成功、本番への `check:live` は FAIL 0件。NOT_RUN：`npm ci`、E2E（画面・コードを変えていないため）、今回の変更を含めた `pr:guard`（commit の後に行う）。記録は `docs/worklog/2026-12-07-zaki-docs-sync.md`。
+- 状態（2026-12-12、ざき）：2本目を実施（文書だけ）。`docs/ARCHITECTURE.md`・`docs/API.md`・`docs/DATA_MODEL.md`・`docs/DETAILED_DESIGN.md`・`docs/TEST_PLAN.md` の本文と `design.md` の「Technology and privacy」ほかを、Cloudflare Workers ＋ D1・CI の E2E（PR #54）・`npm run data:register:d1`・管理APIの本文2MBに合わせた。前の構成の記述は各ファイルの「旧構成」などの節に残した。`docs/DECISIONS.md` に 2026-12-05 の決定を追記。残り：`docs/DATA_OPERATIONS.md`・`docs/FREE_MVP_STRATEGY.md`・`docs/RESEARCH_AND_COSTS.md`・`docs/UI_UX.md`・`docs/VERIFICATION.md` の前の構成の記述、`design.md` のバスターミナルの記述と `docs/DECISIONS.md`（2026-12-06）のずれ。記録は `docs/worklog/2026-12-12-zaki-docs-sync-2.md`。
+- 状態（2026-12-12、ざき、改善案 E6）：前の構成の時期の文書を整理した（文書だけ）。docs の UI_UX・FREE_MVP_STRATEGY は削除（中身は design.md・DECISIONS・要件書10章・AGENTS.md にあり、地図・公開先の記述が今と矛盾するため）。`docs/DATA_OPERATIONS.md` は題を「旧サイトのデータ運用（記録）」にして先頭で現行の正本を案内、`docs/RESEARCH_AND_COSTS.md`・`docs/VERIFICATION.md` は先頭に注記だけ（本文は当時のまま）。残り：`design.md` のバスターミナルの記述と `docs/DECISIONS.md`（2026-12-06）のずれ。記録は `docs/worklog/2026-12-12-zaki-review-fixes-e6-old-docs.md`。
 
 ## 2026-11-14 最新UIブラウザ検証
 

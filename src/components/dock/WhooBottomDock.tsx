@@ -12,6 +12,7 @@ export function WhooBottomDock({
   geoActive,
   geoMessage,
   locateLift,
+  locateCovered,
 }: {
   activeTab: DockTab | null;
   onSelectTab: (tab: DockTab) => void;
@@ -21,10 +22,16 @@ export function WhooBottomDock({
   geoActive: boolean;
   geoMessage: string | null;
   /**
-   * スマホ幅で、詳細のシート（小さい表示）の上へ現在地ボタンを持ち上げる高さ（画面の下端からの px）。
-   * null のときは右下の元の位置。PC の幅では CSS が無視する。
+   * スマホ幅で、シート（一覧、詳細の小さい表示、投稿の詳細）の上へ現在地ボタンを持ち上げる高さ
+   * （画面の下端からの px）。null のときは右下の元の位置。PC の幅では CSS が無視する。
    */
   locateLift: number | null;
+  /**
+   * スマホ幅で、一覧のシートの下に隠れて持ち上げる場所も無いとき、または持ち上げたボタンの下に
+   * 地図のピンがあるとき true。現在地ボタンを描かず、フォーカスもさせない（位置は変えない。
+   * 位置情報の吹き出しは読み上げ用に残す）。PC の幅では CSS が無視する。
+   */
+  locateCovered: boolean;
 }) {
   return (
     <>
@@ -36,6 +43,7 @@ export function WhooBottomDock({
           aria-label="投稿"
           aria-pressed={activeTab === 'post'}
           data-dock-tab="post"
+          data-sheet-coverable=""
           onClick={() => onSelectTab('post')}
         >
           <span className={styles.iconWrap} aria-hidden="true">
@@ -68,6 +76,7 @@ export function WhooBottomDock({
           }
           aria-pressed={activeTab === 'saved'}
           data-dock-tab="saved"
+          data-sheet-coverable=""
           onClick={() => onSelectTab('saved')}
         >
           <span className={styles.iconWrap} aria-hidden="true">
@@ -118,10 +127,11 @@ export function WhooBottomDock({
         )}
         <button
           type="button"
-          className={`${styles.locateButton} ${geoActive ? styles.locateActive : ''} ${geoPending ? styles.locatePending : ''}`}
+          className={`${styles.locateButton} ${geoActive ? styles.locateActive : ''} ${geoPending ? styles.locatePending : ''} ${locateCovered ? styles.locateCovered : ''}`}
           aria-label="現在地から探す"
           title="現在地に戻る"
           data-locate-button=""
+          data-sheet-coverable=""
           aria-busy={geoPending}
           disabled={geoPending}
           onClick={(e) => {

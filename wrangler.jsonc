@@ -30,5 +30,22 @@
       "migrations_dir": "migrations",
     },
   ],
+  // 送信元 IP ごとの短い時間の回数制限（Workers Rate Limiting。worker/rateLimit.ts）。2026-12-12 追加。
+  // 拠点（データセンター）ごとに数える、おおよその上限で、厳密ではない。値は仮置き。
+  // period は 10 か 60（秒）だけ。namespace_id はアカウント内で重ならない正の整数の文字列。
+  "ratelimits": [
+    {
+      // 書き込み（/api/* の GET・HEAD 以外。/api/auth/* と /api/admin/* を除く）：60秒に60回
+      "name": "WRITE_RATE_LIMITER",
+      "namespace_id": "4206001",
+      "simple": { "limit": 60, "period": 60 },
+    },
+    {
+      // 管理 API（/api/admin/* のすべてのメソッド）：60秒に30回
+      "name": "ADMIN_RATE_LIMITER",
+      "namespace_id": "4206002",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   "observability": { "enabled": true },
 }

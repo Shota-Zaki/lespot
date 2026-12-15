@@ -15,6 +15,7 @@
 }
 
 /* マップ上部は現在のレイアウトを維持（PC・タブレット・横画面では検索バー横にクイック検索を並べる） */
+/* 検索欄・右上の列・一覧の位置と大きさは src/lib/initialView.ts の fitPaddingFor・RESULTS_PANEL_FALLBACK と合わせる */
 .searchDock {
   position: absolute;
   top: max(16px, env(safe-area-inset-top));
@@ -118,7 +119,8 @@
   color: #ffffff;
   font-size: 0.66rem;
   font-weight: 800;
-  line-height: 19px;
+  /* box-sizing: border-box なので、高さ19pxから上下の枠2pxずつを引いた15pxを行の高さにする（19pxだと数字が下にずれる） */
+  line-height: 15px;
   text-align: center;
   font-variant-numeric: tabular-nums;
   border: 2px solid #ffffff;
@@ -143,8 +145,7 @@
   color: #161b1f;
 }
 
-.resultsPanel,
-.dockSheet {
+.resultsPanel {
   top: 84px;
   bottom: 24px;
   left: 16px;
@@ -318,27 +319,6 @@
   border: 1px solid #c2d7fa;
   font-size: 0.71rem;
   font-weight: 750;
-}
-
-.peekSeatBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.71rem;
-  font-weight: 750;
-}
-
-.peekSeatConfirmed {
-  background: #e5f3f1;
-  color: #08796f;
-  border: 1px solid #b5dcd6;
-}
-
-.peekSeatPending {
-  background: #f1f5f4;
-  color: #516165;
-  border: 1px solid #d7e0de;
 }
 
 .peekTagList {
@@ -576,8 +556,7 @@
   }
 
   .resultsPanel,
-  .placePanel,
-  .dockSheet {
+  .placePanel {
     top: auto;
     left: 0;
     right: 0;
@@ -587,8 +566,7 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  .resultsPanel,
-  .dockSheet {
+  .resultsPanel {
     height: min(68dvh, 620px);
     max-height: calc(100dvh - 118px);
   }
@@ -760,15 +738,48 @@
   }
 }
 
+/* スマホの作りの横向き：シートの上端が右上のボタン列（.utilityDock、下端 170px）の高さに来るので、
+   一覧・詳細・投稿のシートの見出しの帯の右に、ボタン列の幅の余白（右端 12px ＋ ボタン 46px ＋ 間 8px）を取り、
+   × と見出しをボタン列より左に置く（z-index・シートの高さは変えない。情報パネルは対象外） */
+@media (max-width: 799px) and (orientation: landscape) {
+  .resultsPanel > .panelHeader,
+  .placePanel > .placeHeader {
+    padding-right: 66px;
+  }
+}
+
 @media (max-width: 799px) {
   .resultsPanel.sheetPeek {
     height: 170px;
     min-height: 170px;
   }
 
+  /* full の上端は、検索欄とワンタップの列（.searchDock、上端 max(12px, 安全域)、下端は既定の文字で 114px）の
+     下端＋8px（122px。安全域のある端末はその分下げる）より上に出さない。右上のボタン列（.utilityDock）より
+     上に重ね、つまみ・見出し・× が隠れないようにする（投稿の詳細・背の低い画面の「詳細を見る」と同じ決まり。
+     検索欄 .searchDock と知らせはさらに上）。シートに覆われる一覧ボタンと「このエリアを検索」は
+     .coveredByFullSheet で隠す。
+     背の低い横向き（740×360 など）では、この上限が half の高さ（min(68dvh, 620px)、上限 100dvh - 118px）を
+     下回るので、full は half より低くならないよう half の高さを下限にする（上端は 118px。検索欄の下端より下） */
   .resultsPanel.sheetFull {
     height: min(88dvh, 820px);
-    max-height: calc(100dvh - 80px);
+    max-height: max(
+      calc(100dvh - max(122px, calc(env(safe-area-inset-top) + 110px))),
+      min(68dvh, 620px, calc(100dvh - 118px))
+    );
+    z-index: 1110;
+  }
+
+  /* 一覧が full の間、シートの下に入る部品を描かず、フォーカスもさせない（× ／ Escape ／ つまみで閉じる・小さくする） */
+  .coveredByFullSheet {
+    visibility: hidden;
+  }
+
+  /* 描いているシートに完全に覆われた部品（右上の列、「このエリアを検索」、下のバー、現在地ボタン、
+     ズーム、「地図を再読み込み」、「投稿の続きを書く」）を描かず、フォーカスもさせない。印は useSheetCover が測って付け外しする
+     （箱がシートの内側に収まり、層がシートより後ろのときだけ。部分的に見えている部品には付けない） */
+  [data-sheet-covered] {
+    visibility: hidden;
   }
 }
 
@@ -776,4 +787,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
+}
+
+/* 画面の下の安全域の高さだけを持つ見えない要素。知らせの既定の位置（下から max(12px, 安全域)＋134px）を
+   App が求めるときに高さを読む。押せず、描かず、場所も取らない */
+.safeAreaProbe {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: env(safe-area-inset-bottom, 0px);
+  visibility: hidden;
+  pointer-events: none;
 }

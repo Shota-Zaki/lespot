@@ -1,17 +1,21 @@
 import { z } from 'zod';
+import {
+  MAX_FAVORITES,
+  MAX_REVIEW_LENGTH,
+  storedAuthorName,
+} from '../src/lib/userContentRules';
+import { SPOT_ID_PATTERN } from '../src/lib/validation';
 import type { D1Database, D1PreparedStatement } from './d1';
 import type { SessionUser } from './session';
 import { accountSubmissionDeletes } from './submissions';
 
 // お気に入り・口コミ・アカウント削除の D1 読み書き（I-29〜I-31）。
 // 1リクエストあたりの読み書き行数を小さく保つ（docs/CLOUDFLARE.md の無料枠の決まり）。
+// お気に入りの上限・口コミの文字数・投稿者名の整え方は、画面と共通の src/lib/userContentRules.ts にある。
 
-export const SPOT_ID = z.string().regex(/^[a-z0-9-]{1,64}$/);
+/** スポットの ID。スポットを保存するときと同じ形（src/lib/validation.ts）だけを通す */
+export const SPOT_ID = z.string().regex(SPOT_ID_PATTERN);
 
-/** 1人が保存できるお気に入りの上限 */
-export const MAX_FAVORITES = 200;
-/** 口コミの文字数の上限 */
-export const MAX_REVIEW_LENGTH = 400;
 /** 1時間に投稿できる口コミの件数 */
 export const MAX_REVIEWS_PER_HOUR = 5;
 /** 1スポットで返す口コミの件数 */
@@ -174,7 +178,7 @@ export async function createReview(
   )
     return { ok: false, reason: 'rate_limited' };
   const createdAt = now.toISOString();
-  const authorName = user.name.trim().slice(0, 40) || '利用者';
+  const authorName = storedAuthorName(user.name);
   const saved = await db
     .prepare(
       'INSERT OR IGNORE INTO reviews (id, spot_id, user_id, author_name, body, created_at) VALUES (?, ?, ?, ?, ?, ?)',

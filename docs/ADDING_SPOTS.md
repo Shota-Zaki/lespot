@@ -7,7 +7,7 @@ GeminiやClaudeなどのAIに作業を頼むときは、このファイルを読
 
 1. `data/spots/` に、スポット1件につき1ファイル（`<id>.json`）を追加する。
 2. 自分のブランチ（`noda` / `suzaki`）からmainへのPRを作る。PRでは形式の検査が自動で動く。
-3. PRがmainに入ったあと、オーナーが `npm run data:register` でDBへ登録する。
+3. PRがmainに入ったあと、オーナーが `npm run data:register:d1` でDBへ登録する。
 
 追加する人が行うのは1〜2だけです。DBの管理キーは不要で、本番には触りません。
 
@@ -226,24 +226,32 @@ PRを作ると同じ検査が自動で動き、結果がPRの検査画面（Summ
 ## 手元の画面で確認したいとき（任意）
 
 ```sh
-LESPOT_ADMIN_TOKEN=local-test npm run dev   # 別のターミナルで起動したままにする。http://localhost:3000
-LESPOT_BASE_URL=http://localhost:3000 LESPOT_ADMIN_TOKEN=local-test npm run data:register -- --apply
+npm run cf:dev                                 # 別のターミナルで起動したままにする。http://localhost:8787
+npm run data:register:d1 -- --local --apply    # ローカルのD1（.wrangler/）へ登録する
 ```
 
-手元のメモリ上のデータにだけ登録されます（`npm run dev` を止めると消えます）。本番には影響しません。
+手元のD1（`.wrangler/` の中。Gitに入らない）にだけ登録されます。本番には影響しません。**`--local` を付け忘れると本番のD1に向きます**（wrangler にログイン済みで `--apply` を付けると本番に書き込みます）。登録後に画面を再読み込みすると、追加したスポットが出ます（Workerが一覧を最大60秒使い回すので、出なければ少し待ちます）。
 
 ## DBへの登録（オーナーだけ）
 
-PRがmainに入ったら、最新のmainを取得して実行します。
+PRがmainに入ったら、最新のmainを取得して、`npx wrangler login` 済みのPCで実行します。管理キーは使いません。書き込むのは追加・更新だけで、削除はしません。
 
 ```sh
-LESPOT_ADMIN_TOKEN=... npm run data:register            # 差分を表示するだけ
-LESPOT_ADMIN_TOKEN=... npm run data:register -- --apply # バックアップを取って保存
+npm run data:register:d1                    # 差分を表示するだけ（本番D1を読むだけ）
+npm run data:register:d1 -- --apply         # バックアップを取って保存
+npm run data:register:d1 -- --local --apply # ローカルのD1（.wrangler/）で試す
 ```
 
-- 接続先は `LESPOT_BASE_URL` で指定します（省略時は本番の `https://lespot.zakkolab.com`）。
-- ファイルにあるスポットを追加・更新します。DBにあってファイルに無いスポットは消しません。
-- 管理キーはファイル・チャット・URLに書かず、環境変数だけで渡します。
+- 本番D1（`lespot`）を1回読み、追加・更新の件数とID、保存後の件数を表示します。`--apply` を付けたときだけ書き込み、変更が無ければ何も書きません。
+- 書き込む前に、本番の `spots` と `dataset_meta` を `backups/`（Gitに入らない）へJSONで保存します。
+- 書き込みは1回の `wrangler d1 execute --file` で、管理画面の保存と同じく revision を1つ上げ、変わったスポットの行だけを書きます。途中で別の保存が入っていたら何も書かれず、エラーで知らせます。
+- 保存後に D1 の件数・revision と、公開API `/api/spots`（`LESPOT_BASE_URL`、省略時は本番）を確認します。公開APIは最大60秒古いことがあるので、出ていなければ1回だけ待って見直します。公開APIの確認だけが失敗したときは、DBへの書き込みは済んでいるので再実行は不要です。
+- 本番への書き込み（`--remote --file`）は D1 の import で流れます。その間（数秒）は本番の DB が問い合わせに答えず、画面の API が 503 になることがあります。利用の少ない時間に行います。
+- D1 への問い合わせの回数：ドライランは読み込み1回だけです。`--apply` は読み込み1回・書き込み1回・確認の読み込み1回です。
+- wrangler の出力が読めなくても、書き込みの後は必ず D1 を読み直し、今回の write_token・revision・件数で反映したかどうかを判定します。
+- 空の DB（`dataset_meta` が無い）では、Worker のような初期データ（`data/bootstrap-spots.json`）の投入はせず、`data/spots/` の内容を revision 1 として入れます。
+- 検証用の空のDBに向けるときは `--local --persist-to <フォルダ>` を付けます（先に `npm run cf:migrate:local -- --persist-to <フォルダ>`）。
+- wrangler のログインができないPCでは、管理画面（`/admin.html`）でスポットを追加・保存します（予備の方法）。
 
 ### 無料枠への配慮
 

@@ -1,6 +1,9 @@
 # Cloudflare Workers の静的ファイル配信で付けるヘッダー（セキュリティヘッダーは vercel.json と同じ内容。
 # 下の /assets/* のキャッシュは Cloudflare だけ。vercel.json は旧サイト用で変えない）
+# Strict-Transport-Security（HSTS）は1年。zakkolab.com のほかのサブドメインに影響させないため includeSubDomains・preload は付けない。
+# _headers は Worker の応答には付かないので、Worker の応答には worker/index.ts の withHsts が同じ値（worker/http.ts の HSTS_VALUE）を付ける。
 /*
+  Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: geolocation=(self), camera=(), microphone=()

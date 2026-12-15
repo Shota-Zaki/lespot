@@ -1,7 +1,12 @@
 import { useState } from 'react';
-import { categories } from '../lib/config';
+import { z } from 'zod';
+import type { AdminSubmission as WorkerAdminSubmission } from '../../worker/submissions';
+import { categories, submissionCostLabels } from '../lib/config';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { focusOnMount } from '../lib/focusOnMount';
+import { anyNumber, validItemsIn, type Accepts } from '../lib/responseSchemas';
+import { MIN_ACCOUNT_AGE_HOURS } from '../lib/userContentRules';
+import { adminRequest } from './adminApi';
 import styles from './Admin.module.css';
 
 // 運営者向け：利用者が投稿したスポットの確認（I-32）。
@@ -10,51 +15,42 @@ import styles from './Admin.module.css';
 type Status = 'pending' | 'published' | 'hidden';
 type Action = 'publish' | 'hide' | 'delete';
 
-interface AdminSubmission {
-  id: string;
-  name: string;
-  category: string;
-  lat: number;
-  lon: number;
-  cost: string;
-  note: string;
-  authorName: string;
-  status: Status;
-  publishedBy: 'users' | 'admin' | null;
-  createdAt: string;
-  confirms: number;
-  wrongs: number;
-}
-
 const STATUS_LABELS: Record<Status, string> = {
   pending: '確認待ち',
   published: '公開中',
   hidden: '非公開',
 };
 
-const COST_LABELS: Record<string, string> = {
-  free: '無料',
-  paid: '有料',
-};
+/**
+ * category は知らない値でも通す（そのまま表示する）。cost と publishedBy は確かめない
+ * （読めなくてもその1件を捨てず、料金は「未確認」として表示する）。
+ */
+const adminSubmissionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  category: z.string(),
+  lat: anyNumber,
+  lon: anyNumber,
+  cost: z.unknown().optional(),
+  note: z.string(),
+  authorName: z.string(),
+  // z.enum にすると、手書きの確認（in）が通していた値（文字列にすると合う配列など）を断るようになる。
+  // 受け入れ方を変えないために、同じ確認のままにしてある
+  status: z.custom<Status>((value) => String(value) in STATUS_LABELS),
+  publishedBy: z.unknown().optional(),
+  createdAt: z.string(),
+  confirms: anyNumber,
+  wrongs: anyNumber,
+});
+
+/** Worker が返す投稿（worker/submissions.ts）が代入できなくなると、ここで型エラーになる */
+type AdminSubmission = Accepts<
+  z.infer<typeof adminSubmissionSchema>,
+  WorkerAdminSubmission
+>;
 
 function parseSubmissions(payload: unknown): AdminSubmission[] {
-  const list = (payload as { submissions?: unknown } | null)?.submissions;
-  if (!Array.isArray(list)) return [];
-  return list.filter(
-    (item): item is AdminSubmission =>
-      Boolean(item) &&
-      typeof (item as AdminSubmission).id === 'string' &&
-      typeof (item as AdminSubmission).name === 'string' &&
-      typeof (item as AdminSubmission).category === 'string' &&
-      typeof (item as AdminSubmission).lat === 'number' &&
-      typeof (item as AdminSubmission).lon === 'number' &&
-      typeof (item as AdminSubmission).note === 'string' &&
-      typeof (item as AdminSubmission).authorName === 'string' &&
-      typeof (item as AdminSubmission).createdAt === 'string' &&
-      typeof (item as AdminSubmission).confirms === 'number' &&
-      typeof (item as AdminSubmission).wrongs === 'number' &&
-      (item as AdminSubmission).status in STATUS_LABELS,
-  );
+  return validItemsIn(payload, 'submissions', adminSubmissionSchema) ?? [];
 }
 
 export function SubmissionModeration({ token }: { token: string }) {
@@ -69,25 +65,13 @@ export function SubmissionModeration({ token }: { token: string }) {
   const { setReturnFocusTo, returnFocusRef } = useReturnFocus();
 
   async function call(path: string, action?: Action): Promise<unknown> {
-    const response = await fetch(`/api/admin/submissions${path}`, {
+    return adminRequest(token, `/api/admin/submissions${path}`, {
       method: action ? 'POST' : 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(action ? { 'Content-Type': 'application/json' } : {}),
-      },
-      ...(action ? { body: JSON.stringify({ action }) } : {}),
-      cache: 'no-store',
+      ...(action ? { body: { action } } : {}),
+      ...(path === ''
+        ? { notFoundMessage: '投稿の機能はまだこの環境で使えません' }
+        : {}),
     });
-    const payload: unknown = await response.json().catch(() => null);
-    if (!response.ok)
-      throw new Error(
-        response.status === 404 && path === ''
-          ? '投稿の機能はまだこの環境で使えません'
-          : payload && typeof payload === 'object' && 'error' in payload
-            ? String(payload.error)
-            : '操作に失敗しました',
-      );
-    return payload;
   }
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -122,7 +106,9 @@ export function SubmissionModeration({ token }: { token: string }) {
           <h2 id="admin-submissions-title">利用者の投稿</h2>
           <p className={styles.help}>
             判断が要る順（非公開 → 確認待ち →
-            公開中）に表示します。利用者が投稿したスポットです。投稿者を除く3人の確認で自動で公開され、「公開する」を押すと確認を待たずに公開できます。3人から「間違っている」と報告された投稿は自動で非公開になります。出典・確認日は持たないため、画面では「利用者の投稿」と表示します。
+            公開中）に表示します。利用者が投稿したスポットです。投稿者を除く3人の確認で自動で公開され、「公開する」を押すと確認を待たずに公開できます。3人から「間違っている」と報告された投稿は自動で非公開になります。確認・報告ができるのは、作成から
+            {MIN_ACCOUNT_AGE_HOURS}
+            時間以上たったアカウントだけです。出典・確認日は持たないため、画面では「利用者の投稿」と表示します。
           </p>
         </div>
         <button type="button" disabled={busy} onClick={() => void load()}>
@@ -152,7 +138,10 @@ export function SubmissionModeration({ token }: { token: string }) {
               <p>
                 {(categories as Record<string, string>)[item.category] ??
                   item.category}
-                ・料金：{COST_LABELS[item.cost] ?? '未確認'}
+                ・料金：
+                {(submissionCostLabels as Record<string, string>)[
+                  String(item.cost)
+                ] ?? submissionCostLabels.unknown}
               </p>
               {item.note && <p>{item.note}</p>}
               <small className={styles.telemetryMeta}>

@@ -6,8 +6,10 @@
   color: #56705c;
 }
 
-.panel h3 {
+.title {
   margin-top: 0;
+  /* h2・h3 のどちらでも、以前の h3 と同じ余白にする */
+  margin-bottom: 1em;
   color: #2b4f38;
   font-size: 1rem;
 }

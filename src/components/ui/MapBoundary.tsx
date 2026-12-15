@@ -10,7 +10,7 @@ export class MapBoundary extends Component<
   }
   render() {
     return this.state.failed ? (
-      <StatusPanel error title="地図を表示できません">
+      <StatusPanel error level={2} title="地図を表示できません">
         <p>
           一覧と外部地図リンクは引き続き利用できます。再読み込みで地図を再試行できます。
         </p>

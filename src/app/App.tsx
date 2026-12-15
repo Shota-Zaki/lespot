@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { areas, categories, defaultFilters } from '../lib/config';
 import {
   searchSpots,
@@ -20,6 +21,7 @@ import {
 import { mapLinks } from '../lib/mapLinks';
 import type { Coordinates, Spot } from '../lib/validation';
 import { isSpotInViewport, type MapViewport } from '../lib/mapViewport';
+import { boxesOverlap } from '../lib/boxOverlap';
 import {
   buildShareUrl,
   readSpotParam,
@@ -28,6 +30,7 @@ import {
 } from '../lib/spotLink';
 import { useSpots } from '../hooks/useSpots';
 import { useGeolocation, type LocatedPoint } from '../hooks/useGeolocation';
+import { useSheetCover } from '../hooks/useSheetCover';
 import { SearchControls } from '../components/search/SearchControls';
 import { KeyBadges } from '../components/spots/KeyBadges';
 import { SpotList } from '../components/spots/SpotList';
@@ -79,6 +82,14 @@ const NOTICE_TOP_CLEARANCE = 8;
  * 名前や共有URLで選んだスポットのピン（34×40px）と、投稿する場所の十字が、ここに来る
  */
 const NOTICE_MAP_CENTER_HALF = 24;
+/** スマホ幅の知らせの既定の位置：下端は画面の下から max(この px, 安全域)＋NOTICE_DEFAULT_RAISE（CSS と同じ式） */
+const NOTICE_DEFAULT_INSET = 12;
+/** 同じく、上の max に足す px（12＋134＝146px） */
+const NOTICE_DEFAULT_RAISE = 134;
+/** シートの上端の帯（つまみ・見出し・×）のすぐ下に置く知らせの上端と、帯の下端のあいだ（px） */
+const NOTICE_BAND_GAP = 8;
+/** 帯の下に置く知らせの下端と、パネルの下端・画面の下端（安全域を含む）のあいだに要る最小の間（px） */
+const NOTICE_BOTTOM_CLEARANCE = 8;
 /**
  * 知らせの種類。種類ごとに消す判断に使う（文の比較はしない）。
  * unfiltered：名前で選んだスポットのために絞り込みを外した／geo：現在地／other：それ以外
@@ -88,6 +99,80 @@ interface AppNotice extends Notice {
   kind: NoticeKind;
 }
 type Panel = 'closed' | 'results' | 'place' | 'info' | 'submission';
+
+/** スマホ幅で、知らせをシートの上端の帯に重ねないための置き場所の候補（liftClearOfSheetTop の結果） */
+interface SheetTopPlaces {
+  /** 既定の位置が帯に重ならない（帯が無いときも true） */
+  defaultClear: boolean;
+  /** 帯のすぐ下に置くときの lift。下端をシートの下端・画面の下端から 8px 以上内側に置けるときだけ */
+  below?: number;
+  /** 同じく、下の間を 0 まで縮めれば置けるときの lift（ほかに帯を守れる置き場所が無いときの手） */
+  belowTight?: number;
+}
+
+/**
+ * スマホ幅で、知らせ（高さ height）をシートの上端の帯に重ねない置き場所の候補。
+ * 帯は、シートの上端から、つまみ・見出し・ヘッダーの × の下端のうち、いちばん下まで
+ * （見出しの下の小見出しや設備の行は含めない）。シートの中身をスクロールしても変わらないよう、
+ * 部品の下端はシートの中身の座標（scrollTop を足す）で求める。
+ * 既定の位置は CSS と同じ「画面の下から max(12px, 安全域)＋134px」。safe は安全域の px。
+ */
+function liftClearOfSheetTop(
+  sheet: HTMLElement,
+  frame: HTMLElement,
+  height: number,
+  safe: number,
+): SheetTopPlaces {
+  const frameTop = frame.getBoundingClientRect().top;
+  const sheetRect = sheet.getBoundingClientRect();
+  const parts = sheet.querySelectorAll(
+    ':scope > .sheetGrip, :scope > header h2, :scope > header > button',
+  );
+  const bandTop = sheetRect.top - frameTop;
+  const bandBottom = Math.max(
+    bandTop,
+    ...Array.from(
+      parts,
+      (part) =>
+        part.getBoundingClientRect().bottom + sheet.scrollTop - frameTop,
+    ),
+  );
+  const defaultBottom =
+    frame.clientHeight -
+    Math.max(NOTICE_DEFAULT_INSET, safe) -
+    NOTICE_DEFAULT_RAISE;
+  if (
+    bandBottom <= bandTop ||
+    defaultBottom <= bandTop ||
+    defaultBottom - height >= bandBottom
+  )
+    return { defaultClear: true };
+  const belowBottom = bandBottom + NOTICE_BAND_GAP + height;
+  const floor = Math.min(
+    sheetRect.bottom - frameTop,
+    frame.clientHeight - safe,
+  );
+  const lift = frame.clientHeight - belowBottom;
+  return {
+    defaultClear: false,
+    below: belowBottom <= floor - NOTICE_BOTTOM_CLEARANCE ? lift : undefined,
+    belowTight: belowBottom <= floor ? lift : undefined,
+  };
+}
+
+/**
+ * パネルの上（地図の中心のまわりを避けて）に置けなかったときの置き場所（lift、null は既定の位置）。
+ * 2. 既定の位置（帯に重ならないとき）→ 3. 帯のすぐ下（下に 8px 残す）
+ * → 4. パネルの上（above。地図の中心のまわりに重なってもよい。置けないときは undefined）
+ * → 5. 帯のすぐ下（下の間を 0 まで縮める）→ 6. 既定の位置（帯に重なることがある）
+ */
+function chooseClearOfSheetTop(
+  places: SheetTopPlaces,
+  above: number | undefined,
+): number | null {
+  if (places.defaultClear) return null;
+  return places.below ?? above ?? places.belowTight ?? null;
+}
 
 export default function App() {
   const data = useSpots();
@@ -108,6 +193,11 @@ export default function App() {
     null,
   );
   const [cameraKey, setCameraKey] = useState(0);
+  /**
+   * cameraKey で動かすとき、起点を中心に近いピンが入るズームにするか（現在地・地域は true）。
+   * スポットへ動かすとき（共有URL・検索候補・保存済み）は false でズーム16
+   */
+  const [cameraFit, setCameraFit] = useState(true);
   const [userLocation, setUserLocation] = useState<LocatedPoint | null>(null);
 
   const [activeDockTab, setActiveDockTab] = useState<DockTab | null>(null);
@@ -222,6 +312,7 @@ export default function App() {
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
+    setCameraFit(false);
     setSelected(spot.id);
     setExpanded(false);
     setPanel('place');
@@ -327,6 +418,7 @@ export default function App() {
     setArea('current');
     if (meta.shouldFocusCamera) {
       setCameraKey((n) => n + 1);
+      setCameraFit(true);
       setMapBounds(null);
       setPendingViewport(null);
       setSelected(null);
@@ -514,18 +606,27 @@ export default function App() {
   }, [renderedPanel, panel]);
 
   /**
-   * スマホ幅で、詳細のシート（小さい表示）の上へ現在地ボタンを持ち上げる高さ（画面の下端からの px）。
-   * 持ち上げないときは null。シートの高さは中身で変わるので、描いているシートを測る。
+   * スマホ幅で、シート（一覧、詳細の小さい表示、投稿の詳細）の上へ現在地ボタンを持ち上げる高さ
+   * （画面の下端からの px）。持ち上げないときは null。シートの高さは中身で変わるので、描いているシートを測る。
    * メモリだけに持つ。幅の判定と位置は CSS（799px 以下）が行うので、PC では使われない。
    */
   const [locateLift, setLocateLift] = useState<number | null>(null);
-  // 持ち上げるのは、スポットの詳細（「詳細を見る」で開いていない間）と、利用者の投稿の詳細だけ
+  /**
+   * 一覧のシートを描いていて、測ったうえで持ち上げる場所が無いときだけ true。
+   * シートの下に隠れた現在地ボタンを、描かず・フォーカスさせないための印（CSS は 799px 以下だけ）。
+   * 測れない環境・ほかのパネル・閉じた後は false。
+   */
+  const [locateCovered, setLocateCovered] = useState(false);
+  // 持ち上げるのは、一覧のシートと、スポットの詳細（「詳細を見る」で開いていない間）と、利用者の投稿の詳細
   const liftable =
-    (renderedPanel === 'place' && !expanded) || renderedPanel === 'submission';
+    renderedPanel === 'results' ||
+    (renderedPanel === 'place' && !expanded) ||
+    renderedPanel === 'submission';
   useLayoutEffect(() => {
     const sheet = panelRef.current;
     // シートの高さを測れない環境（ResizeObserver が無い）では、今までどおりの位置のまま
     if (!liftable || !sheet || typeof ResizeObserver === 'undefined') return;
+    const coverable = renderedPanel === 'results';
     const measure = (): void => {
       const frame = sheet.offsetParent;
       const list = listButtonRef.current;
@@ -534,6 +635,7 @@ export default function App() {
       );
       if (!(frame instanceof HTMLElement) || !list || !button) {
         setLocateLift(null);
+        setLocateCovered(false);
         return;
       }
       const lift = sheet.offsetHeight + LOCATE_LIFT_GAP;
@@ -541,9 +643,10 @@ export default function App() {
       const listBottom =
         list.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
       // 右上の列（スポット一覧のボタン）に近づきすぎる高さなら、持ち上げない
-      setLocateLift(
-        liftedTop >= listBottom + LOCATE_LIFT_CLEARANCE ? lift : null,
-      );
+      const fits = liftedTop >= listBottom + LOCATE_LIFT_CLEARANCE;
+      setLocateLift(fits ? lift : null);
+      // 一覧のシートで持ち上げられないときは、シートの下に隠れたボタンを隠す
+      setLocateCovered(coverable && !fits);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(sheet);
@@ -554,25 +657,111 @@ export default function App() {
       observer.disconnect();
       window.removeEventListener('resize', measure);
       setLocateLift(null);
+      setLocateCovered(false);
     };
   }, [liftable, renderedPanel]);
+
+  const appliedLocateLift = liftable ? locateLift : null;
+  /**
+   * 持ち上げた現在地ボタンの箱に、地図のピン（スポット・利用者の投稿）のアイコンの箱が重なる間だけ true。
+   * ボタンがピンを覆って、ピンを押すつもりで現在地の取得が動かないよう、locateCovered と同じく隠す。
+   * 位置（locateLift）は変えない。キーボードのフォーカスがある間（:focus-visible）は隠さない。
+   * 測るのは画面上の箱だけで、座標はどこにも書かない。PC の幅では CSS（799px 以下だけ）が使わない。
+   */
+  const [locateOverPin, setLocateOverPin] = useState(false);
+  useLayoutEffect(() => {
+    // 持ち上げていない間は測らない（残った値は、WhooBottomDock に渡すときに appliedLocateLift で外す）
+    if (appliedLocateLift === null) return;
+    const button = document.querySelector<HTMLElement>('[data-locate-button]');
+    const map = document.getElementById('spot-map');
+    if (!button || !map) return;
+    // PC の幅（800px 以上）では持ち上げも隠すことも CSS が使わないので、測らない
+    const phone =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 799px)')
+        : null;
+    const measure = (): void => {
+      if (phone && !phone.matches) {
+        setLocateOverPin(false);
+        return;
+      }
+      // 隠していても visibility: hidden なので、ボタンの箱は残っている
+      const box = button.getBoundingClientRect();
+      // スポットはしずく形の svg（34×40）、投稿は見えている丸の本体（ボタン自身、30×30）
+      const icons = map.querySelectorAll(
+        '[data-spot-id] svg, [data-submission-id]',
+      );
+      const covers = Array.from(icons).some((icon) =>
+        boxesOverlap(box, icon.getBoundingClientRect()),
+      );
+      // キーボードで選んでいる間に隠すと、フォーカスが失われるので隠さない
+      const keyboardFocused =
+        document.activeElement === button && button.matches(':focus-visible');
+      setLocateOverPin(covers && !keyboardFocused);
+    };
+    measure();
+    // ピンは地図（子）の描画の後の effect で作り直されるので、次の描画の前にもう一度測る
+    const frame = requestAnimationFrame(measure);
+    button.addEventListener('focusin', measure);
+    button.addEventListener('focusout', measure);
+    phone?.addEventListener('change', measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      button.removeEventListener('focusin', measure);
+      button.removeEventListener('focusout', measure);
+      phone?.removeEventListener('change', measure);
+    };
+    // 地図の移動の終わり（mapCenter）とピンの作り直し（results・submissions）のたびに測り直す
+  }, [appliedLocateLift, mapCenter, results, submissions]);
 
   /**
    * スマホ幅で、描いているパネル（一覧・詳細・投稿の詳細・情報）の上に知らせを置く高さ
    * （画面の下端から知らせの下端までの px）。現在地ボタンを持ち上げている間は、そのボタンの上。
-   * 次のどれかに当たるとき、測れない環境、パネルが無いときは null（既定の位置：画面の下から 146px）。
-   * - 左上・右上の部品に近づきすぎる
-   * - 「投稿の続きを書く」に重なる
-   * - 地図の中心のまわり（選んだスポットのピン、投稿する場所の十字）に重なる
+   * 測れない環境、パネルが無いときは null（既定の位置：画面の下から 146px）。
+   * 置き場所は、上から順に条件を満たす最初のもの（2026-12-12。シートの上端の帯＝つまみ・見出し・× をふさがない）。
+   * 1. パネルの上。左上・右上の部品に近づきすぎず、「投稿の続きを書く」と、地図の中心のまわり
+   *    （選んだスポットのピン、投稿する場所の十字）に重ならないとき
+   * 2. 既定の位置（null）。シートの上端の帯に重ならないとき
+   * 3. 帯のすぐ下（下端をシートの下端・画面の下端から 8px 以上内側に置けるとき）
+   * 4. パネルの上（1 の条件のうち、地図の中心のまわりは重なってもよい）
+   * 5. 帯のすぐ下（下の間を 0 まで縮める）
+   * 6. 既定の位置（null。帯に重なることがある）
+   * 2 以降はスマホ幅だけ（liftClearOfSheetTop・chooseClearOfSheetTop）。
    * 現在地ボタンの持ち上げと同じく、メモリだけに持ち、幅の判定と位置は CSS（799px 以下）が行うので、
    * PC では使われない。
    */
   const [noticeLift, setNoticeLift] = useState<number | null>(null);
   const searchHereRef = useRef<HTMLButtonElement | null>(null);
+  /** 画面の下の安全域を測る見えない要素（高さ＝env(safe-area-inset-bottom)） */
+  const safeAreaRef = useRef<HTMLDivElement | null>(null);
   const noticeId = notice?.id ?? null;
-  const appliedLocateLift = liftable ? locateLift : null;
   const searchHereShown = pendingViewport !== null;
+  /**
+   * 一覧のシートを full で描いている間、シートに覆われる一覧ボタンと「このエリアを検索」に付けるクラス。
+   * CSS は 799px 以下だけ（PC では効かない）。アカウントと「使い方・情報」はシートより上にあるので付けない。
+   */
+  const fullSheetCovers =
+    renderedPanel === 'results' && sheetExtent === 'full'
+      ? styles.coveredByFullSheet
+      : '';
   const resumeShown = Boolean(draftWaiting && mapCenter && !preview);
+  // スマホ幅で、描いているパネルに完全に覆われた部品（data-sheet-coverable）を描かず・フォーカスさせない。
+  // パネルの種類・大きさ、「このエリアを検索」「投稿の続きを書く」の出し入れ、現在地ボタンの持ち上げの高さ
+  // が変わったら測り直す。高さは px で渡す：シートの大きさが変わると、フックの ResizeObserver が先に測り、
+  // その後で現在地ボタンが新しい高さへ動くので、高さの変化でもう一度測らないと古い位置の判定が残る
+  useSheetCover(
+    panelRef,
+    renderedPanel === null
+      ? null
+      : [
+          renderedPanel,
+          expanded,
+          sheetExtent,
+          searchHereShown,
+          resumeShown,
+          appliedLocateLift,
+        ].join('|'),
+  );
   useLayoutEffect(() => {
     const sheet = renderedPanel ? panelRef.current : null;
     if (noticeId === null || !sheet || typeof ResizeObserver === 'undefined')
@@ -624,29 +813,43 @@ export default function App() {
       );
       // 重ねない箱：「投稿の続きを書く」と、地図の中心のまわり
       const mapRect = map?.getBoundingClientRect();
-      const keepClear: DOMRect[] = [];
-      if (resume) keepClear.push(resume);
-      if (mapRect)
-        keepClear.push(
-          new DOMRect(
+      const centre = mapRect
+        ? new DOMRect(
             mapRect.left + mapRect.width / 2 - NOTICE_MAP_CENTER_HALF,
             mapRect.top + mapRect.height / 2 - NOTICE_MAP_CENTER_HALF,
             NOTICE_MAP_CENTER_HALF * 2,
             NOTICE_MAP_CENTER_HALF * 2,
-          ),
-        );
+          )
+        : undefined;
       const top = bottomEdge - height + frameTop;
-      const covers = keepClear.some(
-        (box) =>
-          barRect.left < box.right &&
-          box.left < barRect.right &&
-          top < box.bottom &&
-          box.top < top + height,
+      const coversBox = (box: DOMRect | undefined): boolean =>
+        !!box &&
+        barRect.left < box.right &&
+        box.left < barRect.right &&
+        top < box.bottom &&
+        box.top < top + height;
+      const abovePanel = frame.clientHeight - bottomEdge;
+      const fitsAbove =
+        bottomEdge - height >= limit + NOTICE_TOP_CLEARANCE &&
+        !coversBox(resume);
+      // 1. パネルの上（地図の中心のまわりに重ならないとき）
+      if (fitsAbove && !coversBox(centre)) {
+        setNoticeLift(abovePanel);
+        return;
+      }
+      // PC 幅では lift を使わない（CSS が既定の位置に置く）ので、帯は測らない
+      if (!window.matchMedia?.('(max-width: 799px)').matches) {
+        setNoticeLift(null);
+        return;
+      }
+      const places = liftClearOfSheetTop(
+        sheet,
+        frame,
+        height,
+        safeAreaRef.current?.offsetHeight ?? 0,
       );
       setNoticeLift(
-        bottomEdge - height >= limit + NOTICE_TOP_CLEARANCE && !covers
-          ? frame.clientHeight - bottomEdge
-          : null,
+        chooseClearOfSheetTop(places, fitsAbove ? abovePanel : undefined),
       );
     };
     const resized = new ResizeObserver(measure);
@@ -689,7 +892,15 @@ export default function App() {
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
+    setCameraFit(true);
     setSelected(null);
+    // スマホ幅で一覧を新しく開くときは小さい表示（peek）にし、地図の合わせ込みで近いピンが見えるようにする
+    // （2026-12-11。一覧が開いていたら大きさを変えない。読み込みの失敗で出ている一覧も含む）
+    if (
+      activePanel !== 'results' &&
+      window.matchMedia?.('(max-width: 799px)').matches
+    )
+      setSheetExtent('peek');
     setPanel('results');
   }
   function updateFilters(next: Filters): void {
@@ -753,6 +964,7 @@ export default function App() {
     setMapBounds(null);
     setPendingViewport(null);
     setCameraKey((n) => n + 1);
+    setCameraFit(false);
     setSelected(spot.id);
     setExpanded(false);
     setPanel('place');
@@ -794,13 +1006,24 @@ export default function App() {
    */
   function dismissPanel(): void {
     const closing = shownPanel.current;
-    closePanel();
+    // 一覧の full の間は戻り先の一覧ボタンを隠している。閉じた描画を先に反映し、
+    // 隠すのが解けてからフォーカスを戻す（隠れたままだと focus() が効かず body に落ちる）
+    flushSync(closePanel);
     const opener = panelOpener.current;
     panelOpener.current = null;
-    (
+    const target =
       (opener && findOpener(opener)) ??
-      (closing ? panelFallback(closing) : null)
-    )?.focus({ preventScroll: true });
+      (closing ? panelFallback(closing) : null);
+    // 読み込みの失敗中は閉じても一覧が自動で残り、full のままなら一覧ボタンも隠れたまま。
+    // 戻り先が見えないときは、残っているパネルの見出しへ移す（body に落とさない）
+    // 隠すのは visibility: hidden なので、visibilityProperty を付けて確かめる
+    if (target?.checkVisibility?.({ visibilityProperty: true }) === false) {
+      panelRef.current
+        ?.querySelector<HTMLElement>('h2[tabindex="-1"]')
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    target?.focus({ preventScroll: true });
   }
   /**
    * 開いた元がまだあればそれを、ピンが作り直されていれば（現在地の更新などで全ピンを作り直す）
@@ -949,6 +1172,7 @@ export default function App() {
     if (userLocation) {
       setOrigin({ lat: userLocation.lat, lon: userLocation.lon });
       setCameraKey((n) => n + 1);
+      setCameraFit(true);
       setArea('current');
       setMapBounds(null);
       setPendingViewport(null);
@@ -968,7 +1192,9 @@ export default function App() {
         aria-label="休憩スポットの地図"
       >
         <MapBoundary>
-          <Suspense fallback={<StatusPanel title="地図を準備しています…" />}>
+          <Suspense
+            fallback={<StatusPanel level={2} title="地図を準備しています…" />}
+          >
             <MapView
               results={results}
               origin={origin}
@@ -977,6 +1203,9 @@ export default function App() {
               onSelect={selectSpot}
               onViewportChange={setPendingViewport}
               cameraKey={cameraKey}
+              cameraFit={cameraFit}
+              fitAvoidPanel={activePanel === 'results'}
+              fitReady={linkSettled}
               submissions={submissions}
               selectedSubmission={selectedSubmission?.id ?? null}
               onSelectSubmission={selectSubmission}
@@ -996,6 +1225,7 @@ export default function App() {
           className={styles.submitHere}
           type="button"
           data-submit-resume=""
+          data-sheet-coverable=""
           onClick={() => handleDockTab('post')}
         >
           投稿の続きを書く
@@ -1005,8 +1235,9 @@ export default function App() {
       {pendingViewport && (
         <button
           ref={searchHereRef}
-          className={styles.searchHere}
+          className={`${styles.searchHere} ${fullSheetCovers}`}
           type="button"
+          data-sheet-coverable=""
           onClick={searchHere}
         >
           このエリアを検索
@@ -1036,6 +1267,7 @@ export default function App() {
           ref={accountButtonRef}
           className={styles.accountButton}
           type="button"
+          data-sheet-coverable=""
           aria-label="アカウント"
           title="アカウント"
           onClick={openAccount}
@@ -1059,6 +1291,7 @@ export default function App() {
           ref={infoButtonRef}
           className={styles.utilityButton}
           type="button"
+          data-sheet-coverable=""
           aria-label="使い方・情報"
           title="使い方・情報"
           aria-pressed={activePanel === 'info'}
@@ -1068,8 +1301,9 @@ export default function App() {
         </button>
         <button
           ref={listButtonRef}
-          className={`${styles.railIconButton} ${activePanel === 'results' ? styles.railIconActive : ''}`}
+          className={`${styles.railIconButton} ${activePanel === 'results' ? styles.railIconActive : ''} ${fullSheetCovers}`}
           type="button"
+          data-sheet-coverable=""
           // 見えている件数を名前にも含める（表示と読み上げを一致させる）
           aria-label={
             data.status === 'ready'
@@ -1117,6 +1351,13 @@ export default function App() {
         fallbackFocus={noticeFallbackFocus}
         lift={noticeLift}
       />
+      {/* 知らせの既定の位置を求めるために、画面の下の安全域の高さだけを持つ見えない要素 */}
+      <div
+        ref={safeAreaRef}
+        className={styles.safeAreaProbe}
+        data-safe-area-bottom=""
+        aria-hidden="true"
+      />
 
       {/* whoo風 下部2ボタン（左から「投稿」「保存済みの場所」）+ 右下現在地ボタン */}
       <WhooBottomDock
@@ -1127,7 +1368,11 @@ export default function App() {
         geoPending={geo.pending}
         geoActive={hasUserLocation}
         geoMessage={notice ? null : geo.message}
-        locateLift={liftable ? locateLift : null}
+        locateLift={appliedLocateLift}
+        locateCovered={
+          (renderedPanel === 'results' && locateCovered) ||
+          (appliedLocateLift !== null && locateOverPin)
+        }
       />
 
       {activePanel === 'results' && (

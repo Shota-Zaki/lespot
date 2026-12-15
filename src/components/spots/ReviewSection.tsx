@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ApiError,
-  MAX_REVIEW_LENGTH,
   deleteReview,
   fetchOwnReviews,
   fetchReviews,
@@ -10,6 +9,7 @@ import {
   type OwnReview,
   type Review,
 } from '../../lib/userApi';
+import { MAX_REVIEW_LENGTH, trimAuthorName } from '../../lib/userContentRules';
 import styles from './ReviewSection.module.css';
 
 // スポット詳細の口コミ。読むのはログイン不要、書く・通報するにはログインが必要。
@@ -54,6 +54,7 @@ export function ReviewSection({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [reported, setReported] = useState<string[]>([]);
+  const shownName = trimAuthorName(userName ?? '');
   /** 自分の口コミを、どのログイン状態で調べたか */
   const ownCheckedFor = useRef<boolean | null>(null);
   const ready = state.status === 'ready';
@@ -282,8 +283,8 @@ export function ReviewSection({
               />
               <p className={styles.note}>
                 {/* サーバーが保存する名前と同じ整え方（前後の空白を除き、40文字まで） */}
-                {userName?.trim()
-                  ? `アカウントの表示名「${userName.trim().slice(0, 40)}」で公開されます。`
+                {shownName
+                  ? `アカウントの表示名「${shownName}」で公開されます。`
                   : '「利用者」という名前で公開されます。'}
               </p>
               <div className={styles.formFooter}>

@@ -144,6 +144,9 @@ test.describe('a touch screen', () => {
     await expect(bar(page)).toContainText(COPIED);
     const box = (await bar(page).boundingBox())!;
     await page.touchscreen.tap(box.x + 40, box.y + box.height / 2);
+    // タップの後の pointerleave で8秒の数え直しが始まる。描画と effect が済む前に時計を進めると、
+    // 新しい8秒が進めた後から数えられて消えないことがある（CI でまれに失敗していた）
+    await settle(page);
     await page.clock.fastForward(8000);
     await expect(bar(page)).toHaveCount(0);
   });

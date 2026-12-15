@@ -33,6 +33,8 @@
 
 ### A. スクリプトで一括登録（推奨）
 
+> 注（2026-12-12）：下の `npm run data:register`（管理キーで管理 API を呼ぶ）は廃止しました。今は `npm run data:register:d1`（wrangler のログインで D1 へ登録。手順は [ADDING_SPOTS.md](ADDING_SPOTS.md) の「DBへの登録」）です。下は 2026-12-05 当時の記録です。
+
 自分のPCでリポジトリを取得し、依存をインストールしたうえで実行します。
 
 ```sh
