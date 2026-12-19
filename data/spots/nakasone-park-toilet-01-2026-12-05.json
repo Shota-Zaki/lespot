@@ -1,0 +1,21 @@
+{
+  "id": "nakasone-park-toilet-01-2026-12-05",
+  "name": "中曽根公園のバリアフリートイレ（01）",
+  "category": "toilet",
+  "lat": 35.1165877,
+  "lon": 136.9632993,
+  "address": "名古屋市（中曽根公園周辺・記録座標 35.1165877, 136.9632993・正確な住所は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで公衆トイレ（amenity=toilets）として記録された中曽根公園周辺の地点（node 11061267042）です。OSM上に料金タグ（fee）がなく公式公園一覧との個別照合も未実施のため、料金区分は未確認としています。OSMタグでは水洗式・車いす対応と記録されています。OSM現地確認日タグ：2023-07-22。2026年12月5日にOverpass APIで座標・タグを確認しました（最終編集 2023-07-22、version 1）。現物の利用可否・清潔さは未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公衆トイレ（OpenStreetMap上の記録）・水洗式（toilets:disposal=flush）・車いす対応（wheelchair=yes）・確認日タグ：2023-07-22（現物・清潔さ・料金区分は未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/node/11061267042",
+  "sourceLabel": "OpenStreetMap：中曽根公園のバリアフリートイレ（01）（node 11061267042）",
+  "rights": "座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/node/11061267042、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-05 Overpass API確認）を利用。現況・料金区分・清潔さは未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学周辺エリア（中曽根公園内の公衆トイレ記録地点）"
+}

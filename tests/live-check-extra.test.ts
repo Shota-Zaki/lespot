@@ -36,7 +36,11 @@ const TILES = 'https://tiles.openfreemap.org/';
 const SPRITE = `${TILES}sprites/ofm_test/ofm`;
 const OLD_SCRIPT = '/assets/main-OLD000.js';
 const DATASET = loadSpotDataset();
-const TODAY = '2026-12-08';
+// 実データの最新の確認日を「今日」にする（固定日だと、それより後に確認したスポットが未来の日付として FAIL になる）
+const TODAY = DATASET.spots.reduce(
+  (latest, spot) => (spot.verifiedAt > latest ? spot.verifiedAt : latest),
+  '',
+);
 
 const SECURITY_HEADERS = {
   'content-type': 'text/html',

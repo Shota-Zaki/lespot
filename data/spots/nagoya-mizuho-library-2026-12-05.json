@@ -1,0 +1,29 @@
+{
+  "id": "nagoya-mizuho-library-2026-12-05",
+  "name": "名古屋市瑞穂図書館",
+  "category": "rest",
+  "lat": 35.122056,
+  "lon": 136.941139,
+  "address": "名古屋市瑞穂区豊岡通3丁目29番地",
+  "cost": "free",
+  "conditions": "名古屋市図書館公式ホームページ（2026年12月13日確認）に基づく公立図書館（瑞穂文化小劇場との複合施設）です。入館・閲覧利用は無料です。開館時間は火〜土（祝日除く）9:30〜19:00、日・祝9:30〜17:00。休館日は図書館カレンダーをご確認ください。閲覧席があり、名古屋市図書館全館で公衆無線LAN（NAGOYA Free Wi-Fi）が利用可能です。共用駐車場は1回500円（30分以内無料）。最新の開館状況や利用ルールは現地表示を優先してください。",
+  "facilities": [
+    "屋内公立図書館（入館無料・閲覧席あり・瑞穂文化小劇場併設）",
+    "無料公衆無線LANあり（NAGOYA Free Wi-Fi・名古屋市図書館全館提供・公式FAQ記載）",
+    "開館時間：火〜土（祝日除く）9:30〜19:00、日・祝 9:30〜17:00・共用駐車場あり（30分以内無料）"
+  ],
+  "sourceUrl": "https://www.library.city.nagoya.jp/guide/m_mizuho.html",
+  "sourceLabel": "名古屋市図書館公式：瑞穂図書館（よくある質問含む）",
+  "rights": "所在地・交通・開館時間・駐車場・公衆無線LAN情報は名古屋市図書館公式ホームページ（https://www.library.city.nagoya.jp/guide/m_mizuho.html および https://www.library.city.nagoya.jp/toiawase/faq.html、2026-12-13確認）の事実を独自に要約（写真・本文転載なし）。代表座標はWikipedia「名古屋市瑞穂図書館」（CC BY-SA 4.0）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-13",
+  "validUntil": "2027-01-12",
+  "published": true,
+  "fixture": false,
+  "accessNote": "地下鉄 瑞穂運動場西・瑞穂運動場東・新瑞橋の各駅から徒歩8分／市バス「瑞穂図書館」下車すぐ",
+  "seatDetail": "屋内図書館・閲覧席あり（席数・電源有無は現地確認）",
+  "amenities": {
+    "roofLevel": "indoor",
+    "deskLevel": "yes",
+    "wifiLevel": "yes"
+  }
+}

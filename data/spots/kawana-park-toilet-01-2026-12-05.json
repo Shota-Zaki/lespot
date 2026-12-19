@@ -1,0 +1,23 @@
+{
+  "id": "kawana-park-toilet-01-2026-12-05",
+  "name": "川名公園の公衆トイレ（01）",
+  "category": "toilet",
+  "lat": 35.1495593,
+  "lon": 136.9498867,
+  "address": "名古屋市（川名公園周辺・記録座標 35.1495593, 136.9498867・正確な住所は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで公衆トイレ（amenity=toilets）として記録された川名公園周辺の地点（node 4962942659）です。OSM上に料金タグ（fee）がなく公式公園一覧との個別照合も未実施のため、料金区分は未確認としています。2026年12月5日にOverpass APIで座標・タグを確認しました（最終編集 2017-07-11、version 2）。現物の利用可否・清潔さは未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公衆トイレ（OpenStreetMap上の記録）（現物・清潔さ・料金区分は未確認）",
+    "近接ベンチあり（約100m圏内・OSM記録・現物未確認）",
+    "水飲み場あり（約98m圏内・OSM記録・現物未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/node/4962942659",
+  "sourceLabel": "OpenStreetMap：川名公園の公衆トイレ（01）（node 4962942659）",
+  "rights": "座標・設備タグはOpenStreetMap（https://www.openstreetmap.org/node/4962942659、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-05 Overpass API確認）を利用。現況・料金区分・清潔さは未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学周辺エリア（川名公園内の公衆トイレ記録地点）"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "takikawa-park-2026-12-05",
+  "name": "滝川公園",
+  "category": "rest",
+  "lat": 35.1455048,
+  "lon": 136.960875,
+  "address": "名古屋市（滝川公園周辺・記録座標 35.1455048, 136.960875・正確な住所は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで公園・緑地（leisure=park）として記録された「滝川公園」（way 193967054）の代表地点です。公式公園一覧との個別照合が未実施のため、正確な住所・面積・料金区分は未確認としています。2026年12月5日にOverpass APIで座標を確認しました（最終編集 2024-11-29、version 2）。個別のベンチ位置・屋根有無・空席・利用条件は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公園・緑地内の休憩スペース（滝川公園代表地点。個別ベンチ位置・屋根有無・空席は未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/way/193967054",
+  "sourceLabel": "OpenStreetMap：滝川公園（way 193967054）",
+  "rights": "代表座標・名称・周辺設備タグはOpenStreetMap（https://www.openstreetmap.org/way/193967054、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-05 Overpass API確認）を利用。公式公園一覧との照合・現況・料金区分・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学周辺エリア（滝川公園代表地点）",
+  "seatDetail": "公園全体代表地点（個別座席未確認）"
+}

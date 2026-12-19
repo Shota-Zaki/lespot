@@ -1,0 +1,24 @@
+{
+  "id": "shimada-ryokuchi-2026-12-05",
+  "name": "島田緑地",
+  "category": "rest",
+  "lat": 35.1058977,
+  "lon": 137.0004126,
+  "address": "名古屋市天白区高島・平針台周辺（島田緑地）",
+  "cost": "free",
+  "conditions": "名古屋市公園検索公式および名古屋市公園一覧掲載の都市緑地「島田緑地」（面積：2.90ha）の代表地点です。一般の入園は無料です。園内約81m圏内に公衆トイレの記録（OSM node 621706866）があります。OpenStreetMap（way 48842450）で代表座標を確認しました。個別のベンチ位置・屋根の有無・空席は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "都市緑地内の休憩スペース（島田緑地代表地点・個別ベンチ位置・空席は未確認）",
+    "公式都市緑地データ：島田緑地（名古屋市都市緑地・面積 2.90ha）",
+    "近接トイレあり（約81m圏内・OSM node 621706866・現物未確認）"
+  ],
+  "sourceUrl": "https://www.kouenkensaku.city.nagoya.jp/park/info/116123",
+  "sourceLabel": "名古屋市公園検索公式・OpenStreetMap：島田緑地",
+  "rights": "都市緑地情報は名古屋市公園検索公式（https://www.kouenkensaku.city.nagoya.jp/park/info/116123）および名古屋市公園一覧を参照。代表座標・トイレ記録はOpenStreetMap（way 48842450、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "天白区南東部・都市緑地「島田緑地」（面積2.90ha・約81m圏内にトイレ記録あり）",
+  "seatDetail": "緑地全体代表地点（個別座席未確認）"
+}

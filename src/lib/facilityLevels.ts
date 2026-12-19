@@ -19,6 +19,7 @@ import {
   readRoofText,
 } from './facilityText';
 import type { OtherItem } from './facilityText';
+import { normalizeFacility } from './facilityForms';
 
 /**
  * 屋根の区分をスポットごとに1つ決める（バッジ・ワンタップ・検索条件・設備タグが同じ値を使う）。
@@ -99,17 +100,82 @@ function resolvePowerState(spot: Spot): PowerState {
   return text.has('other') ? 'available' : null;
 }
 
+/** トイレの語 */
+const TOILET_WORD = /トイレ|お手洗い|化粧室|便所/;
+/** 使用・利用・立ち入りができないと言い切る形（「ボール遊び禁止」「乗り入れ禁止」は数えない） */
+const NO_USE = String.raw`(?:使用|利用|立入|立ち入り)[はを]?(?:不可|不能|禁止|中止|停止|でき(?:ません|ない)|出来(?:ません|ない)|いただけ(?:ません|ない)|になれ(?:ません|ない))`;
+/** 故障・工事・閉鎖・撤去など、使えない・無いことを示す形。終わった工事（改修済み・2020年改修）は数えない */
+const UNUSABLE_TOILET = new RegExp(
+  [
+    NO_USE,
+    '故障|破損|壊れ|調整中|閉鎖|封鎖|休止|撤去|廃止|使えません|使えない',
+    '(?:工事|改修|改装|修理|修繕)(?:中|のため|により|期間|して[いお]|を(?:行っ|実施し)て[いお])',
+    '(?:トイレ|お手洗い|化粧室|便所)[はがも:]?(?:なくな|無くな|不可|[×✕✖✗])',
+    '^(?:公衆|多目的|共用)?(?:トイレ|お手洗い|化粧室|便所)[はがも:]?(?:なし|ない|ありません|無(?!料))',
+  ].join('|'),
+);
+/** トイレ以外の設備・決まりの話（ペット同伴の利用禁止・自販機故障中など） */
+const OTHER_SUBJECT = String.raw`(?:喫煙|ペット|火気|飲食|自販機|自動販売機|ゴミ|ごみ|駐車|駐輪|車いす|車椅子|おむつ|ベンチ|椅子|電源|コンセント|充電|wi-?fi|遊具|水飲み|エレベーター)`;
+const OTHER_SUBJECT_WORD = new RegExp(OTHER_SUBJECT);
+/** 「車いす利用不可」「火気使用禁止」のような、トイレ以外に掛かる禁止。読む前に取り除く */
+const OTHER_NO_USE = new RegExp(
+  String.raw`${OTHER_SUBJECT}[^、。()・]{0,6}?${NO_USE}`,
+  'g',
+);
+/** 別の設備が原因でトイレが使えない文（「電源設備の故障により閉鎖中」）は読みとばさない */
+const CAUSE = /により|のため/;
+/** 起きるかもしれないことへの断り（利用できない場合があります・工事による規制）。使えないとは言い切っていない */
+const POSSIBLE = /場合|規制/;
+/** 時間帯・時期・場所を限った閉鎖（夜間は閉鎖・改札外からは利用できません） */
+const LIMITED =
+  /夜間|深夜|早朝|[0-9]時|時間|[月火水木金土日]曜|年末年始|[春夏秋冬][季期]|休館日|定休|閉館後|終電|改札外/;
+/** いま使えないことを示す形。時間帯や日付の語があっても、使えないと読む */
+const ONGOING =
+  /故障|壊れ|当面|(?:閉鎖|封鎖|休止|中止|停止|工事|改修|改装|修理|修繕|調整)中|[0-9]日[^、]*(?:から|まで)/;
+
+/**
+ * カテゴリがトイレのスポットに、いま使えない・無いという記載があるか。
+ * 故障などは conditions に書く決まり（docs/ADDING_SPOTS.md）なので、facilities の行と conditions の文の両方を見る
+ */
+function isToiletUnusable(spot: Spot): boolean {
+  return [...spot.facilities, ...spot.conditions.split(/[。\n]/)].some(
+    (raw) => {
+      const text = normalizeFacility(raw).replace(OTHER_NO_USE, '');
+      if (!UNUSABLE_TOILET.test(text)) return false;
+      if (
+        OTHER_SUBJECT_WORD.test(text) &&
+        !TOILET_WORD.test(text) &&
+        !CAUSE.test(text)
+      )
+        return false;
+      if (ONGOING.test(text)) return true;
+      return !POSSIBLE.test(text) && !LIMITED.test(text);
+    },
+  );
+}
+
 /**
  * トイレ・自販機の区分をスポットごとに1つ決める（ワンタップ・設備タグが同じ値を使う）。true＝あり、false＝なし、null＝不明。
  * amenities の true／false は、設備の文とはっきり矛盾しなければその値（どの項目の語も含まない読めない文だけでは変えない）。
  * true でも、その項目の語を含む行が形に合わない（「トイレ（故障中）」など。remark）ときは不明にする（故障・注記付きを利用可としない）。
  * false（管理画面の「なし」）は「なし」の根拠にする。
+ * カテゴリがトイレのスポットは、それ自体がトイレなので「あり」にする（公衆トイレの文は「（現物・清潔さは未確認）」などの断り書きで
+ * remark になり、ワンタップ「トイレ」からすべて消えていた）。「なし」の根拠があれば通常の決め方に戻し、使えない記載があれば不明にする。
  */
 function resolveItemState(
   spot: Spot,
   key: 'toilet' | 'vendingMachine',
 ): boolean | null {
-  return decideItem(readItemText(spot)[key], spot.amenities?.[key]);
+  const text = readItemText(spot)[key];
+  const explicit = spot.amenities?.[key];
+  if (
+    key === 'toilet' &&
+    spot.category === 'toilet' &&
+    explicit !== false &&
+    !text.has('no')
+  )
+    return isToiletUnusable(spot) ? null : true;
+  return decideItem(text, explicit);
 }
 
 /** 文の根拠と指定値（true＝あり、false＝なし）から、あり／なし／不明を決める（トイレ・自販機・Wi-Fi が同じ決め方） */
