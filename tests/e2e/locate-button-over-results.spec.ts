@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import {
   type Box,
   listButton,
+  peekHeight,
   results,
   sheetHeight,
   intersects,
@@ -68,13 +69,13 @@ async function dismissToast(page: Page) {
   await expect(close).toHaveCount(0);
 }
 
-/** 検索条件で地域を選び、一覧を小さい表示（peek、170px）で開く */
+/** 検索条件で地域を選び、一覧を小さい表示（peek）で開く */
 async function openPeek(page: Page) {
   await page.getByRole('button', { name: /^検索条件を開く/ }).click();
   await page.getByLabel('検索する地域').selectOption('hisaya');
   await page.getByRole('button', { name: /^検索条件を閉じる/ }).click();
   await expect(results(page)).toBeVisible();
-  await expectSheetHeight(page, 170);
+  await expectSheetHeight(page, peekHeight(page));
 }
 
 async function expectSheetHeight(page: Page, height: number) {
@@ -225,7 +226,7 @@ test.describe('on phone widths', () => {
     await expectAccessible(page);
 
     await reduce(page);
-    await expectSheetHeight(page, 170);
+    await expectSheetHeight(page, peekHeight(page));
     await expectLifted(page);
     await expectClear(page);
     await expectBubbleKept(page);
@@ -240,7 +241,7 @@ test.describe('on phone widths', () => {
     // full で隠れた状態から peek に下げると、また持ち上がる
     await reduce(page);
     await reduce(page);
-    await expectSheetHeight(page, 170);
+    await expectSheetHeight(page, peekHeight(page));
     await expectLifted(page);
 
     // × で閉じると元の位置へ戻る
@@ -270,7 +271,7 @@ test.describe('on phone widths', () => {
       await expectAccessible(page);
 
       await reduce(page);
-      await expectSheetHeight(page, 170);
+      await expectSheetHeight(page, peekHeight(page));
       await expectLifted(page);
       await expectClear(page);
       await expectBubbleKept(page);
@@ -366,7 +367,7 @@ test.describe('on phone widths with a current location far from Sakae', () => {
     await locateButton(page).click();
     await expect(sortLine(page)).toHaveText('現在地から近い順 · 直線距離');
     await expect(results(page)).toBeVisible();
-    expect(await sheetHeight(page)).toBe(170);
+    expect(await sheetHeight(page)).toBe(peekHeight(page));
     await expectLifted(page);
 
     const stored = await page.evaluate(() =>

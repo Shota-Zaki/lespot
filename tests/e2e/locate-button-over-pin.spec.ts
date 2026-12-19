@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import { type Box, listButton, results, placeSheet } from './helpers';
+import {
+  type Box,
+  listButton,
+  peekHeight,
+  results,
+  placeSheet,
+} from './helpers';
 
 // スマホ幅でシートの上へ持ち上げた現在地ボタンが、ピンを覆わないこと（2026-12-12）。
 // ボタンの箱とピンのアイコンの箱が重なる間は、ボタンを隠す（位置は変えない）。PC の幅は変えない。
@@ -333,7 +339,7 @@ test('the lifted locate button hides while a dragged pin is under it, and comes 
     .poll(() =>
       results(page).evaluate((el) => (el as HTMLElement).offsetHeight),
     )
-    .toBe(170);
+    .toBe(peekHeight(page));
   await expect(page.locator('#spot-map [data-spot-id]').first()).toBeVisible();
   await dragPinUnderButtonAndBack(page);
 });

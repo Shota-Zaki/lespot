@@ -49,11 +49,11 @@ export interface PanelBox {
   height: number;
 }
 
-/** 一覧の測れないときの大きさ（App.module.css の .resultsPanel：スマホ幅は peek の高さ 170px、PC は左 16px・幅 412px） */
+/** 一覧の測れないときの大きさ（App.module.css の .resultsPanel：スマホ幅は peek の高さの上限 206px、PC は左 16px・幅 412px） */
 export const RESULTS_PANEL_FALLBACK: PanelBox = {
   left: 16,
   width: 412,
-  height: 170,
+  height: 206,
 };
 
 /**

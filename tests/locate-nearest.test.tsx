@@ -291,21 +291,49 @@ describe('pressing the locate button opens the list (1, 2, 3)', () => {
     expect(screen.getByLabelText('検索する地域')).toHaveValue('current');
   });
 
-  it('keeps the filters open on PC widths, and opens the list', async () => {
+  // PC 幅でも、面が開いたままだと左の一覧を覆う（2026-12-20）
+  it.each([
+    ['the location arrives', (geo: Geo) => geo.arrive(NEAR), true],
+    ['nothing is near', (geo: Geo) => geo.arrive(FAR), true],
+    ['the request is refused', (geo: Geo) => geo.fail(1), false],
+  ] as const)(
+    'closes the filters on PC widths too, and keeps the focus on their button (%s)',
+    async (_label, finish, opens) => {
+      stubWidth('desktop');
+      const geo = await startUnknown();
+      await pressLocateInFilters();
+      // 待つ間
+      expect(filterPanel()).not.toBeInTheDocument();
+      expect(filterToggle()).toHaveFocus();
+      expect(listPanel()).toBeNull();
+      finish(geo);
+      expect(filterPanel()).not.toBeInTheDocument();
+      expect(filterToggle()).toHaveFocus();
+      if (!opens) {
+        expect(listPanel()).toBeNull();
+        return;
+      }
+      expect(screen.getByText(fromHere)).toBeInTheDocument();
+      await closeList();
+      expect(filterToggle()).toHaveFocus();
+      await userEvent.click(filterToggle());
+      expect(screen.getByLabelText('検索する地域')).toHaveValue('current');
+    },
+  );
+
+  it('keeps the filters open on PC widths after choosing an area', async () => {
     stubWidth('desktop');
-    const geo = await startUnknown();
-    await pressLocateInFilters();
+    await startUnknown();
+    await chooseHisaya();
     expect(filterPanel()).toBeInTheDocument();
-    geo.arrive(NEAR);
-    expect(filterPanel()).toBeInTheDocument();
-    expect(screen.getByLabelText('検索する地域')).toHaveValue('current');
-    expect(screen.getByText(fromHere)).toBeInTheDocument();
+    expect(listPanel()).not.toBeNull();
   });
 
   it('works where the width cannot be measured (no matchMedia)', async () => {
     vi.stubGlobal('matchMedia', undefined);
     const geo = await startUnknown();
     await pressLocateInFilters();
+    expect(filterPanel()).not.toBeInTheDocument();
     geo.arrive(NEAR);
     expect(screen.getByText(fromHere)).toBeInTheDocument();
   });
