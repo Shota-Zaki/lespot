@@ -1678,6 +1678,11 @@ it('moves the origin to the current location from 「現在地から探す」 wh
   expect(mapMock.origin).toEqual({ lat: 34.95, lon: 137.17 });
   expect(mapMock.cameraKey).toBeGreaterThan(cameraBefore);
   expect(screen.getByText(heading('現在地'))).toBeInTheDocument();
+  // 押すと検索条件の面が閉じる（どの幅でも。2026-12-20）ので、開き直して確かめる
+  expect(screen.queryByLabelText('検索する地域')).not.toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', { name: /^検索条件を開く/ }),
+  );
   expect(screen.getByLabelText('検索する地域')).toHaveValue('current');
   expectNoCoordinates(['34.95', '137.17']);
 });

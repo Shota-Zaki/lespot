@@ -98,15 +98,13 @@ test.describe('with the current location', () => {
 
   test('keeps the area name when the area becomes 「現在地」', async ({
     page,
-  }, testInfo) => {
+  }) => {
     await page.goto('/');
     await openFilters(page);
     await region(page).getByRole('button', { name: '現在地から探す' }).click();
-    // スマホ幅では、押すと検索条件の面が閉じて一覧が見える（PC 幅は開いたまま。2026-12-19）
-    if (testInfo.project.name !== 'desktop') {
-      await expect(region(page)).toHaveCount(0);
-      await openFilters(page);
-    }
+    // 押すと検索条件の面が閉じて一覧が見える（PC 幅でも。2026-12-20）
+    await expect(region(page)).toHaveCount(0);
+    await openFilters(page);
     const area = choice(page, '検索する地域');
     await expect(area).toHaveValue('current');
     await expect(area.locator('option:checked')).toHaveText('現在地');

@@ -4,6 +4,7 @@ import {
   expectAccessible,
   hasWebGl,
   listButton,
+  peekHeight,
   placeSheet,
   results,
   resultsGrip,
@@ -21,6 +22,11 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
 };
 /** 名古屋駅（初期データで3km以内に19件） */
 const NAGOYA = { latitude: 35.1709, longitude: 136.8815 };
+/**
+ * スマホ幅（390×664・320×740）で一覧（peek）の上へ持ち上がったボタンの下に、どのピンも来ない現在地
+ * （いちばん近いピンでも、ボタンの箱から 90px 以上離れる。名古屋駅では 390×664 でピンが下に来て、ボタンが隠れる）
+ */
+const CLEAR = { latitude: 35.1609, longitude: 136.8715 };
 /** 3km以内に0件、10km以内に22件 */
 const MINATO = { latitude: 35.1, longitude: 136.85 };
 const TOKYO = { latitude: 35.6812, longitude: 139.7671 };
@@ -110,7 +116,8 @@ test.describe('near registered spots', () => {
     await expect(sortLine(page)).toHaveText(FROM_HERE);
     await expect(results(page)).toBeVisible();
     await expect(results(page).getByRole('article').first()).toBeAttached();
-    if (isPhone(testInfo)) expect(await settledHeight(page)).toBe(170);
+    if (isPhone(testInfo))
+      expect(await settledHeight(page)).toBe(peekHeight(page));
     else {
       // PC 幅では左の一覧が開く
       const box = (await results(page).boundingBox())!;
@@ -120,12 +127,13 @@ test.describe('near registered spots', () => {
     // 取り直しの結果が届いた後も、開いたまま
     await expect(locateButton(page)).toHaveAttribute('aria-busy', 'false');
     await expect(sortLine(page)).toHaveText(FROM_HERE);
-    if (isPhone(testInfo)) expect(await sheetHeight(page)).toBe(170);
+    if (isPhone(testInfo))
+      expect(await sheetHeight(page)).toBe(peekHeight(page));
     await expectAccessible(page);
     await shot(page, testInfo, 'list-open');
   });
 
-  test('「現在地から探す」 in the filters opens the list, closing the filters on phone widths only', async ({
+  test('「現在地から探す」 in the filters closes them and opens the list', async ({
     page,
   }, testInfo) => {
     await start(page);
@@ -135,23 +143,23 @@ test.describe('near registered spots', () => {
       .getByRole('button', { name: '現在地から探す' })
       .click();
     await expect(sortLine(page)).toHaveText(FROM_HERE);
-    if (isPhone(testInfo)) {
-      await expect(filterPanel(page)).toHaveCount(0);
-      expect(await settledHeight(page)).toBe(170);
-      // 一覧の見出しが見えていて、何にも覆われていない
-      expect(
-        await listTitle(page).evaluate((el) => {
-          const box = el.getBoundingClientRect();
-          return el.contains(
-            document.elementFromPoint(box.x + 20, box.y + box.height / 2),
-          );
-        }),
-      ).toBe(true);
-      expect(await focusOnBody(page)).toBe(false);
-      await closeList(page).click();
-      await expect(filterToggle(page)).toBeFocused();
-      await filterToggle(page).click();
-    } else await expect(filterPanel(page)).toBeVisible();
+    // 面はどの幅でも閉じる（PC 幅は 2026-12-20 から）
+    await expect(filterPanel(page)).toHaveCount(0);
+    const height = await settledHeight(page);
+    if (isPhone(testInfo)) expect(height).toBe(peekHeight(page));
+    // 一覧の見出しが見えていて、何にも覆われていない
+    expect(
+      await listTitle(page).evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(box.x + 20, box.y + box.height / 2),
+        );
+      }),
+    ).toBe(true);
+    expect(await focusOnBody(page)).toBe(false);
+    await closeList(page).click();
+    await expect(filterToggle(page)).toBeFocused();
+    await filterToggle(page).click();
     await expect(page.getByLabel('検索する地域')).toHaveValue('current');
   });
 
@@ -353,7 +361,8 @@ test.describe('while waiting for the location', () => {
   }, testInfo) => {
     await arrive(page);
     await expect(sortLine(page)).toHaveText(FROM_HERE);
-    if (isPhone(testInfo)) expect(await settledHeight(page)).toBe(170);
+    if (isPhone(testInfo))
+      expect(await settledHeight(page)).toBe(peekHeight(page));
     expect(await requestCount(page)).toBe(1);
   });
 
@@ -594,10 +603,9 @@ test.describe('with a request the test settles', () => {
     ['a location with nothing near', TOKYO],
     ['a refusal', null],
   ] as const)
-    test(`from the filters on phone widths, the focus never falls to the body (${result})`, async ({
+    test(`from the filters, the focus never falls to the body (${result})`, async ({
       page,
-    }, testInfo) => {
-      test.skip(!isPhone(testInfo), '検索条件の面を閉じるのはスマホ幅だけ');
+    }) => {
       await start(page);
       await settle(page, null);
       await filterToggle(page).click();
@@ -624,14 +632,14 @@ test.describe('with a request the test settles', () => {
       await expect(filterToggle(page)).toBeFocused();
     });
 
-  test('a double click asks once, and a list in peek stays 170px high when the next request fails', async ({
+  test('a double click asks once, and a list in peek keeps its height when the next request fails', async ({
     page,
   }, testInfo) => {
     await start(page);
     await settle(page, null);
     await locateButton(page).dblclick();
     expect(await calls(page)).toBe(2);
-    await settle(page, NAGOYA);
+    await settle(page, CLEAR);
     await expect(sortLine(page)).toHaveText(FROM_HERE);
     await settledHeight(page);
     // 現在地が分かっている状態で、一覧を開いたまま押して取り直しが失敗する
@@ -641,7 +649,8 @@ test.describe('with a request the test settles', () => {
     await settle(page, null);
     await expect(sortLine(page)).toHaveText(FROM_HERE);
     await expect(results(page)).toBeVisible();
-    if (isPhone(testInfo)) expect(await settledHeight(page)).toBe(170);
+    if (isPhone(testInfo))
+      expect(await settledHeight(page)).toBe(peekHeight(page));
   });
 
   test('details from a shared URL stay when the request fails, and change when it arrives', async ({
@@ -702,7 +711,7 @@ test.describe('with a request the test settles', () => {
       if (textSize === 16) await expectAccessible(page);
     });
 
-  test('on a 600px wide screen the list opens 170px high too', async ({
+  test('on a 600px wide screen the list opens in the small size too', async ({
     page,
   }, testInfo) => {
     test.skip(isPhone(testInfo), '幅を変えて確かめるので1つの設定でよい');
@@ -712,7 +721,7 @@ test.describe('with a request the test settles', () => {
     await expect(results(page)).toHaveCount(0);
     await locateButton(page).click();
     await expect(sortLine(page)).toHaveText(FROM_HERE);
-    expect(await settledHeight(page)).toBe(170);
+    expect(await settledHeight(page)).toBe(peekHeight(page));
     await expectAccessible(page);
   });
 });
@@ -720,12 +729,12 @@ test.describe('with a request the test settles', () => {
 // ---- レビュー・テストの指摘への対応（2026-12-19） ----
 
 test.describe('a pin comes under the lifted button after a tap', () => {
-  /** スマホ幅の2つの大きさで、一覧（peek）の上へ持ち上がったボタンの下にピンが来る現在地 */
+  /** スマホ幅の2つの大きさで、一覧（peek）の上へ持ち上がったボタンの下にピンが来る現在地（44px 以上重なる） */
   const UNDER = (() => {
     const spot = data.spots.find(({ id }) => id === 'noritake-garden')!;
-    return { latitude: spot.lat - 0.0008, longitude: spot.lon - 0.0016 };
+    return { latitude: spot.lat - 0.0032, longitude: spot.lon + 0.0084 };
   })();
-  test.use({ geolocation: NAGOYA, permissions: ['geolocation'] });
+  test.use({ geolocation: CLEAR, permissions: ['geolocation'] });
 
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(!isPhone(testInfo), 'ボタンを隠すのはスマホ幅だけ');
@@ -736,7 +745,7 @@ test.describe('a pin comes under the lifted button after a tap', () => {
     await expect(sortLine(page)).toHaveText(FROM_HERE);
     await expect(locateButton(page)).toBeHidden();
     await expect(listTitle(page)).toBeFocused();
-    expect(await settledHeight(page)).toBe(170);
+    expect(await settledHeight(page)).toBe(peekHeight(page));
   }
 
   for (const close of ['Escape', '×'] as const)
@@ -827,7 +836,8 @@ test.describe('the spots fail to load after the list opened small', () => {
     await expect(me(page)).toBeAttached();
     await locateButton(page).click();
     await expect(sortLine(page)).toHaveText(FROM_HERE);
-    if (isPhone(testInfo)) expect(await settledHeight(page)).toBe(170);
+    if (isPhone(testInfo))
+      expect(await settledHeight(page)).toBe(peekHeight(page));
     settleSpots(false);
     await expect(
       results(page).getByText('スポットを読み込めませんでした'),

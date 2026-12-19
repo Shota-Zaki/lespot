@@ -20,6 +20,16 @@ export async function sheetHeight(page: Page) {
   return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
+/**
+ * 一覧の小さい表示（peek）の高さ（px）。App.module.css の .sheetPeek の
+ * clamp(170px, 50dvh - 25px, 206px) と同じ決まりで、画面の高さから求める（2026-12-20）。
+ * offsetHeight と比べるので、0.5px の端数は切り上げて整数にする。
+ */
+export function peekHeight(page: Page) {
+  const half = page.viewportSize()!.height / 2;
+  return Math.ceil(Math.min(206, Math.max(170, half - 25)));
+}
+
 export async function hasWebGl(page: Page) {
   return page.evaluate(() => {
     const canvas = document.createElement('canvas');

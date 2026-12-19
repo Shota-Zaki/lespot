@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   FIT_COUNT,
@@ -106,6 +107,63 @@ describe('addPanelRoom（開いている一覧の分を避ける）', () => {
     expect(addPanelRoom(fitPaddingFor(1280), 1280, panel)).toEqual({
       ...fitPaddingFor(1280),
       left: 444,
+    });
+  });
+
+  describe('スマホ幅の一覧の小さい表示（peek）', () => {
+    const css = readFileSync('src/app/App.module.css', 'utf8');
+    const peek = css.match(/\.resultsPanel\.sheetPeek \{([^}]*)\}/)?.[1] ?? '';
+    /** CSS の clamp(下限, 50dvh - 引く分, 上限) の数値（px）。行頭から見て、height と min-height を取り違えない */
+    function sizes(property: 'height' | 'min-height'): number[] {
+      const found = new RegExp(
+        `^ *${property}: clamp\\((\\d+)px, calc\\(50dvh - (\\d+)px\\), (\\d+)px\\);$`,
+        'm',
+      ).exec(peek.replaceAll('\r', ''));
+      return (found?.slice(1) ?? []).map(Number);
+    }
+
+    it('高さは clamp(170px, 50dvh - 25px, 206px) で、測れないときの高さは上限と同じ', () => {
+      expect(sizes('height')).toEqual([170, 25, 206]);
+      expect(sizes('min-height')).toEqual([170, 25, 206]);
+      expect(RESULTS_PANEL_FALLBACK.height).toBe(206);
+    });
+
+    it('画面の高さ 360〜932px の1px 刻みで、端数を切り上げた高さでも合わせ込みが外れない（388px 以上）', () => {
+      const [min, minus, max] = sizes('height') as [number, number, number];
+      // ズーム16では約450px 離れ、360〜932px のどの高さでも、ズーム16のままでは余白に入らない南北の点
+      const away = 0.004;
+      const points = {
+        north: { lat: sakae.lat + away, lon: sakae.lon },
+        south: { lat: sakae.lat - away, lon: sakae.lon },
+      };
+      const broken: string[] = [];
+      for (let height = 360; height <= 932; height += 1) {
+        // offsetHeight は 0.5px の端数を切り上げる
+        const sheet = Math.ceil(
+          Math.min(max, Math.max(min, height / 2 - minus)),
+        );
+        const room = addPanelRoom(fitPaddingFor(375), 375, {
+          left: 0,
+          width: 375,
+          height: sheet,
+        });
+        const fits =
+          height / 2 - room.top >= PIN_EXTENT.top &&
+          height / 2 - room.bottom >= PIN_EXTENT.bottom;
+        // 中心のピンの余地が足りないと、合わせ込みをやめてズーム16になる（下限の 170px でも入らない 387px 以下だけ）
+        if (fits !== height >= 388) broken.push(`${height}: 余地 ${fits}`);
+        for (const [side, point] of Object.entries(points)) {
+          const zoom = fitZoomAround(
+            sakae,
+            [point],
+            { width: 375, height },
+            room,
+          );
+          if (zoom < FIT_MAX_ZOOM !== height >= 388)
+            broken.push(`${height}: ${side} ${zoom}`);
+        }
+      }
+      expect(broken).toEqual([]);
     });
   });
 

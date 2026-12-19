@@ -1,6 +1,5 @@
 import { areas, categories } from '../../lib/config';
 import { toggleMultiFilterOption, type Filters } from '../../lib/search';
-import { isPhoneWidth } from '../../lib/phoneWidth';
 import type { useGeolocation } from '../../hooks/useGeolocation';
 import {
   AC_LEVEL_OPTIONS,
@@ -114,15 +113,13 @@ export function FilterPanel({
     setSuggestionsOpen(false);
   }
   /**
-   * 「現在地から探す」。スマホ幅では、この面が開いたままだと一覧を覆うので先に閉じる（PC 幅は開いたまま）。
+   * 「現在地から探す」。どの幅でも、この面が開いたままだと一覧を覆うので先に閉じる。
    * 閉じてから onLocate を呼ぶ順にする。逆だと、消えるこのボタンが一覧を「開いた元」になり、
    * フォーカスが body に落ちる
    */
   function locateFromFilters(): void {
-    if (isPhoneWidth()) {
-      focusFilterToggle();
-      closePanel();
-    }
+    focusFilterToggle();
+    closePanel();
     onLocate();
   }
 

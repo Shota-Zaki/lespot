@@ -101,7 +101,8 @@
   color: var(--accent);
 }
 
-.railIconActive,
+/* global.css の button[aria-pressed='true']（背景と同じ緑の文字）に勝つよう、クラスを2つ重ねる */
+.railIconButton.railIconActive,
 .railIconButton.railIconActive:hover {
   background: var(--accent);
   color: #ffffff;
@@ -751,9 +752,16 @@
 }
 
 @media (max-width: 799px) {
+  /* 小さい表示（peek）の高さ。上限の 206px は、徒歩の注記を省いた最初のスポットのカードの直線距離までが入る高さ。
+     地図の合わせ込みは起点を画面の中心に置き、シートの上に 8px と中心のピンの下側 16px を取るので、
+     画面の高さの半分 - 24px を超えると合わせ込みが外れる（src/lib/initialView.ts の addPanelRoom・fitZoomAround）。
+     画面の高さが奇数だと 0.5px の端数が出て、測った高さ（offsetHeight）が切り上がるので、1px 余らせて 25px を引く。
+     背の低い画面でも 170px は下回らない。上限を変えたら RESULTS_PANEL_FALLBACK も合わせる */
   .resultsPanel.sheetPeek {
-    height: 170px;
-    min-height: 170px;
+    /* 徒歩の注記（SpotCard.module.css の .walkNote）は、小さい表示の間だけ描かない */
+    --walk-note-display: none;
+    height: clamp(170px, calc(50dvh - 25px), 206px);
+    min-height: clamp(170px, calc(50dvh - 25px), 206px);
   }
 
   /* full の上端は、検索欄とワンタップの列（.searchDock、上端 max(12px, 安全域)、下端は既定の文字で 114px）の

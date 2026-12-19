@@ -213,7 +213,10 @@ describe('位置情報の知らせ（A21〜A24）', () => {
     expectNotice(
       'この環境は位置情報に対応していません。地域を選んで探せます。',
     );
-    // 「地域を選んで探せます」のとおり、地域を選べる
+    // 「地域を選んで探せます」のとおり、地域を選べる（押すと検索条件の面が閉じるので、開き直す。2026-12-20）
+    await userEvent.click(
+      screen.getByRole('button', { name: /検索条件を開く/ }),
+    );
     expect(screen.getByLabelText('検索する地域')).toBeInTheDocument();
   });
 });

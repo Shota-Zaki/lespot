@@ -371,7 +371,9 @@
   color: var(--muted);
 }
 
+/* 一覧の小さい表示（App.module.css の .sheetPeek）の間だけ、--walk-note-display で消える */
 .walkNote {
+  display: var(--walk-note-display, block);
   margin: 0;
   padding: 8px 18px;
   color: var(--muted);

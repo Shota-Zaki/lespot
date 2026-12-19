@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import { hasWebGl, waitUntilSteady } from './helpers';
+import { hasWebGl, peekHeight, waitUntilSteady } from './helpers';
 
 /**
  * テスト役の追加（2026-12-11 初期表示）。initial-view.spec.ts で見ていない点を確かめる。
@@ -430,7 +430,7 @@ test.describe('再検証：スマホ幅の一覧の大きさ', () => {
     );
   });
 
-  test('地域を選ぶと一覧は peek（170px）で開き、grip で half・full、Enter・Escape・× が今までどおり', async ({
+  test('地域を選ぶと一覧は peek で開き、grip で half・full、Enter・Escape・× が今までどおり', async ({
     page,
   }) => {
     await stub(page, published);
@@ -438,7 +438,7 @@ test.describe('再検証：スマホ幅の一覧の大きさ', () => {
     test.skip(!(await hasWebGl(page)), 'WebGL が使えない');
     await expect(page.locator('button[data-spot-id]').first()).toBeAttached();
     await chooseHisaya(page);
-    await expect.poll(() => resultsHeight(page)).toBe(170);
+    await expect.poll(() => resultsHeight(page)).toBe(peekHeight(page));
     const grip = page
       .locator('#results')
       .getByRole('button', { name: 'シートを拡大または縮小' });
@@ -462,7 +462,7 @@ test.describe('再検証：スマホ幅の一覧の大きさ', () => {
     await page.getByRole('button', { name: /^検索条件を開く/ }).click();
     await page.getByLabel('検索する地域').selectOption('yaba');
     await page.getByRole('button', { name: /^検索条件を閉じる/ }).click();
-    await expect.poll(() => resultsHeight(page)).toBe(170);
+    await expect.poll(() => resultsHeight(page)).toBe(peekHeight(page));
     await page.getByRole('button', { name: '結果一覧を閉じる' }).click();
     await expect(page.locator('#results')).toHaveCount(0);
     expect(
@@ -491,7 +491,7 @@ test.describe('再検証：スマホ幅の一覧の大きさ', () => {
         await waitUntilSteady(() => resultsHeight(page), '一覧の高さが止まる');
       }
       const before = await resultsHeight(page);
-      expect(before).toBeGreaterThan(170);
+      expect(before).toBeGreaterThan(peekHeight(page));
       await chooseHisaya(page);
       await settle(page);
       expect(await resultsHeight(page)).toBe(before);
