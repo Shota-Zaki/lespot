@@ -74,7 +74,7 @@ flowchart TD
 
 ### CI
 
-`.github/workflows/pr-check.yml` が main への PR ごとに3つのジョブを動かす：`guard`（`scripts/pr-guard.ts`。削除・巻き戻し・作業ブランチの確認）、`check`（`npm ci` → `npm run spots:check` → `npm run check`）、`e2e`（`npm run build` → Playwright の Chromium で E2E。2026-12-12、PR #54）。詳しくは [TEST_PLAN.md](TEST_PLAN.md)。
+`.github/workflows/pr-check.yml` が main への PR ごとに3つのジョブを動かす：`guard`（`scripts/pr-guard.ts`。削除・巻き戻し・作業ブランチの確認）、`check`（`npm ci` → `npm run spots:check` → `npm run check`）、`e2e`（4つのシャードに分けて同時に、`npm run build` → Playwright の Chromium で E2E。2026-12-12、PR #54）。詳しくは [TEST_PLAN.md](TEST_PLAN.md)。
 
 ### ファイルストレージ
 

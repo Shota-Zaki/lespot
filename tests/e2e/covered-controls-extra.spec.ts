@@ -1,5 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import {
+  listButton,
+  results,
+  resultsGrip,
+  placeSheet,
+  sheetHeight,
+  hasWebGl,
+  waitUntilSteady,
+} from './helpers';
 
 // covered-controls.spec.ts の追加確認（テスト役。2026-12-12）。
 // シートに完全に覆われた部品を描かず・フォーカスさせない仕組みが、素早い開け閉め・画面の回転・
@@ -54,25 +63,10 @@ async function failTiles(page: Page) {
   await page.route('https://tiles.openfreemap.org/**', (r) => r.abort());
 }
 
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
-const results = (page: Page) => page.locator('#results');
-const resultsGrip = (page: Page) =>
-  results(page).getByRole('button', { name: 'シートを拡大または縮小' });
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
-
 async function dismissNotice(page: Page) {
   const close = page.getByRole('button', { name: '通知を閉じる' });
   await close.click({ timeout: 1000 }).catch(() => undefined);
   await expect(close).toHaveCount(0);
-}
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
 }
 
 async function start(page: Page, path: string, keepNotice = false) {
@@ -89,10 +83,6 @@ async function waitForWarning(page: Page) {
         includeHidden: true,
       }),
     ).toHaveCount(1);
-}
-
-async function sheetHeight(page: Page) {
-  return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
 async function settleList(page: Page) {
@@ -742,7 +732,19 @@ test.describe('re-measuring while the map moves', () => {
       await page.keyboard.press('Minus');
       await page.keyboard.press('Equal');
     }
-    await page.waitForTimeout(1000);
+    // ズームと測った回数が、間を 500ms 空けて2回続けて同じになるまで待つ
+    // （拡大縮小の動きと、その後の測り直しが終わってから数える）
+    await waitUntilSteady(
+      () =>
+        Promise.all([
+          page.locator('[data-zoom]').getAttribute('data-zoom'),
+          page.evaluate(
+            () => (window as unknown as { __measures: number }).__measures,
+          ),
+        ]),
+      'ズームと測った回数が止まる',
+      [500],
+    );
     const measures = await page.evaluate(
       () => (window as unknown as { __measures: number }).__measures,
     );

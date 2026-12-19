@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import {
+  type Box,
+  bar,
+  closeNotice,
+  placeSheet,
+  expectNoAxeViolations,
+} from './helpers';
 
 // 知らせの「通知を閉じる」の押せる範囲（44×44px）と、スマホ幅の「詳細を見る」で
 // 中身の最後（出典・確認日）まで届くこと（2026-12-08）。
@@ -22,16 +28,10 @@ const DENIED =
 const COPIED = 'リンクをコピーしました';
 const NOW = new Date('2026-12-05T03:00:00Z');
 
-type Box = { x: number; y: number; width: number; height: number };
 type Size = { width: number; height: number };
 
-const bar = (page: Page) => page.locator('[data-notice-bar]');
-const closeNotice = (page: Page) =>
-  page.getByRole('button', { name: '通知を閉じる' });
 const heading = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { name, level: 2 });
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
 const sourceSummary = (page: Page) =>
   placeSheet(page).locator('summary', { hasText: '出典・確認日' });
 const coordinates = (page: Page) =>
@@ -62,10 +62,6 @@ test.beforeEach(async ({ page }) => {
     r.fulfill({ json: { submissions: [] } }),
   );
 });
-
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-}
 
 /** 共有シートもクリップボードも無いブラウザにする（「共有」で、残る知らせが出る） */
 async function withoutClipboard(page: Page) {
@@ -334,7 +330,7 @@ test.describe('the close button of a notice', () => {
     );
     await expectCloseHitArea(page, `${project}・詳細の小さい表示`);
     // 完了条件13：知らせを出した状態で axe の違反が 0 件
-    await expectAccessible(page);
+    await expectNoAxeViolations(page);
 
     if (want.none) {
       await page.getByRole('button', { name: 'スポット詳細を閉じる' }).click();
@@ -427,7 +423,7 @@ test.describe('place details on phone widths', () => {
           const summary = await expectSourceReachable(page, what);
           // 完了条件13：いちばん下まで送った状態で axe の違反が 0 件（ネイティブの大きさだけ）
           if (size.width === 390 || (size.width === 320 && size.height === 740))
-            await expectAccessible(page);
+            await expectNoAxeViolations(page);
           await expectSourceBodyReachable(page, summary, what);
         });
       }

@@ -7,12 +7,9 @@ import {
   matchesAcLevel,
   matchesSmokingLevel,
   matchesWifiLevel,
-  searchSpots,
-  type Filters,
 } from '../src/lib/search';
-import { defaultFilters } from '../src/lib/config';
 import type { SeatingType, Spot } from '../src/lib/validation';
-import { spot } from './fixtures';
+import { found, make } from './helpers/searchSpot';
 
 // 2026-12-08：喫煙・Wi-Fi・空調・椅子の種類の文の打ち消し（トイレ・机・自販機と同じ読み方）
 const today = '2026-10-21';
@@ -36,35 +33,20 @@ const SEAT_TAGS: Partial<Record<SeatingType, string>> = {
   counter: 'カウンター',
 };
 
-const make = (
-  facilities: string[],
-  extra: Partial<Spot> & { amenities?: Record<string, unknown> } = {},
-) =>
-  ({
-    ...spot,
-    category: 'rest',
-    conditions: '',
-    facilities,
-    ...extra,
-  }) as Spot;
-
-const found = (s: Spot, filters: Partial<Filters>) =>
-  searchSpots([s], s, { ...defaultFilters, ...filters }, today).length === 1;
-
 /**
  * ワンタップ・検索条件・設備タグ・バッジを外から見た結果。どれも同じ判定になっていることも確かめる（A-X1）
  */
 function observe(s: Spot) {
   const tags = getSpotAmenityTags(s);
-  const quick = found(s, { smokingSpace: true });
+  const quick = found(s, { smokingSpace: true }, today);
   expect(hasSmokingSpace(s)).toBe(quick);
   expect(tags.includes('喫煙スペース')).toBe(quick);
   const smoking = SMOKING_LEVELS.filter((lv) => {
-    const hit = found(s, { smokingLevels: [lv] });
+    const hit = found(s, { smokingLevels: [lv] }, today);
     expect(matchesSmokingLevel(s, lv)).toBe(hit);
     return hit;
   });
-  expect(found(s, { smokingLevels: [...SMOKING_LEVELS] })).toBe(
+  expect(found(s, { smokingLevels: [...SMOKING_LEVELS] }, today)).toBe(
     smoking.length > 0,
   );
   const badge =
@@ -72,20 +54,20 @@ function observe(s: Spot) {
   // バッジは喫煙スペースがあるときか、近くに喫煙所があるときだけ
   expect(badge !== null).toBe(quick || smoking.includes('no_smoking_nearby'));
   const wifi = WIFI_LEVELS.filter((lv) => {
-    const hit = found(s, { wifiLevels: [lv] });
+    const hit = found(s, { wifiLevels: [lv] }, today);
     expect(matchesWifiLevel(s, lv)).toBe(hit);
     return hit;
   });
   expect(tags.includes('Wi-Fi')).toBe(wifi.includes('yes'));
   const ac = AC_LEVELS.filter((lv) => {
-    const hit = found(s, { acLevels: [lv] });
+    const hit = found(s, { acLevels: [lv] }, today);
     expect(matchesAcLevel(s, lv)).toBe(hit);
     return hit;
   });
   const seating = SEATING_TYPES.filter((type) => {
-    const hit = found(s, { seatingTypes: [type] });
+    const hit = found(s, { seatingTypes: [type] }, today);
     expect(hasSeatingType(s, type)).toBe(hit);
-    expect(found(s, { seatingType: type })).toBe(hit);
+    expect(found(s, { seatingType: type }, today)).toBe(hit);
     const tag = SEAT_TAGS[type];
     if (tag) expect(tags.includes(tag)).toBe(hit);
     return hit;
@@ -97,7 +79,7 @@ function observe(s: Spot) {
     wifi: wifi.join(','),
     ac: ac.join(','),
     seating: seating.join(','),
-    toilet: found(s, { toilet: true }),
+    toilet: found(s, { toilet: true }, today),
     roof: getKeyBadges(s).find((b) => b.kind === 'roof')?.label,
   };
 }

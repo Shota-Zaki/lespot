@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
 import { spots } from '../fixtures';
+import { hasWebGl } from './helpers';
 
 /**
  * 地図の初回表示（I-19）。index.html の先読みタグ、スタイルと TileJSON を1回ずつだけ取ること、
@@ -74,13 +75,6 @@ async function serveMap(page: Page) {
         text: `${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}:${e.columnNumber} ${e.sample}`,
       }),
     );
-  });
-}
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
   });
 }
 

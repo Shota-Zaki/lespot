@@ -1,21 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from './helpers';
 
 // 個別スポットを共有するURL（I-22）：/?spot=<スポットID> で詳細を開く、開閉をURLへ反映する、「共有」ボタン。
 // API は Cloudflare Worker にしか無いので、ここでは応答を差し替える。
 
 const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8'));
 const NOT_FOUND = '共有されたスポットが見つかりませんでした';
-
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-}
 
 /** パス・クエリ・ハッシュ（origin を除く） */
 function pathOf(page: Page): string {

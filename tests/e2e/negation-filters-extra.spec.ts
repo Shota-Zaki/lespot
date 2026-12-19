@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { listButton } from './helpers';
 
 // トイレ・机・自販機の文の打ち消し（2026-12-08）を、ビルドした利用者画面で確かめる（テスト役の追加観点）。
 // /api/spots は page.route で差し替える。設備の文を差し替えた合成の応答はこのテストの中だけで使う。
@@ -15,8 +16,6 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
   spots: ApiSpot[];
 };
 
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const quick = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
 const expectCount = (page: Page, count: number) =>

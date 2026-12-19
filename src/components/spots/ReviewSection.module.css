@@ -17,7 +17,7 @@
   display: block;
   font-size: 0.78rem;
   font-weight: 750;
-  color: #20282b;
+  color: var(--text);
 }
 
 .sub,
@@ -34,10 +34,10 @@
 .primary {
   min-height: 33px;
   padding: 5px 11px;
-  border: 1px solid #08796f;
+  border: 1px solid var(--accent);
   border-radius: 9px;
-  background: #e5f3f1;
-  color: #08796f;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.73rem;
   font-weight: 700;
 }
@@ -70,7 +70,7 @@
   margin: 0;
   font-size: 0.8rem;
   line-height: 1.55;
-  color: #20282b;
+  color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -116,7 +116,7 @@
   margin-bottom: 4px;
   font-size: 0.73rem;
   font-weight: 700;
-  color: #20282b;
+  color: var(--text);
 }
 
 .textarea {
@@ -125,7 +125,7 @@
   border: 1px solid #cfdcd9;
   border-radius: 10px;
   background: #ffffff;
-  color: #20282b;
+  color: var(--text);
   font: inherit;
   font-size: 0.82rem;
   line-height: 1.5;

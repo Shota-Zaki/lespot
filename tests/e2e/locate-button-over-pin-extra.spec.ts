@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { listButton, results, placeSheet } from './helpers';
 
 // 持ち上げた現在地ボタンとピンの重なり（2026-12-12）について、locate-button-over-pin.spec.ts に無い
 // 場面を確かめる（テスト役が追加）。全スポットの詳細、投稿のピン、一覧の half、ズーム、
@@ -50,11 +51,6 @@ test.beforeEach(async ({ page }) => {
 
 const phoneOnly = (name: string) => name === 'desktop';
 const locateButton = (page: Page) => page.locator('[data-locate-button]');
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
-const results = (page: Page) => page.locator('#results');
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 
 async function canDrawMap(page: Page) {
   return page.evaluate(() => {
@@ -208,6 +204,7 @@ async function dragMap(page: Page, by: Point) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 12 });
+  // waitForTimeout のまま：マウスを止めたまま時間を置いてから離し、慣性で地図が動かないようにする（待つ相手の状態が無い）
   await page.waitForTimeout(300);
   await page.mouse.up();
 }

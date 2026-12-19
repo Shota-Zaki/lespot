@@ -1,16 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { expectNoAxeViolations } from './helpers';
 
 // シート（モーダル）とパネル（非モーダル）を、キーボードだけで開いて閉じる。
 // モーダルは開くと見出しへフォーカスし、Tab はシートの中で折り返し、Escape で閉じて開いた元へ戻る。
 // パネルは地図を操作しながら見るので閉じ込めず、Escape で閉じて開いた元へ戻る。
 
 const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8'));
-
-async function expectNoAxeViolations(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-}
 
 /** いまのフォーカスが、その要素の中にあるか */
 async function focusIsInside(locator: Locator): Promise<boolean> {

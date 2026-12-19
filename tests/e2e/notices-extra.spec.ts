@@ -1,5 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import {
+  type Box,
+  bar,
+  closeNotice,
+  listButton,
+  hasWebGl,
+  intersects,
+} from './helpers';
 
 // 画面の知らせ（トースト）の追加の確認（2026-12-08、テスト役）。tests/e2e/notices.spec.ts に無い操作。
 // 画面の大きさをテストごとに決めるので、desktop のプロジェクトだけで動かす。
@@ -16,25 +24,11 @@ const SUCCESS = '現在地を中心に表示しました。';
 const UNAVAILABLE =
   '現在地を取得できませんでした。もう一度試すか、地域を選んでください。';
 
-type Box = { x: number; y: number; width: number; height: number };
-const bar = (page: Page) => page.locator('[data-notice-bar]');
-const closeNotice = (page: Page) =>
-  page.getByRole('button', { name: '通知を閉じる' });
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const heading = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { name, level: 2 });
 const share = (page: Page) =>
   page.getByRole('button', { name: '共有', exact: true });
 
-function intersects(a: Box, b: Box) {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
 async function settle(page: Page) {
   await page.evaluate(
     () =>
@@ -46,11 +40,42 @@ async function settle(page: Page) {
 async function ready(page: Page) {
   await expect(listButton(page)).toHaveAttribute('aria-label', /（\d+件）/);
 }
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
+/**
+ * 起動時の知らせが動き終わるまで待つ。地図は遅れて読み込み、地図が出た後（0〜150ms）に知らせが
+ * 詳細のシートの上へ動く（390×664 で y 463 → 235）。負荷が高いと ready の後に動くことがあり、
+ * 押す位置が地図の canvas になる（2026-12-13 の測定、D1）。地図を作れる環境では地図の部品を待ち、
+ * そのあと 250ms あけて2回続けて同じ箱になるのを待つ。PC 幅（800px 以上）では知らせは持ち上がらないが、
+ * 同じ待ちを入れている。
+ * 起動時の知らせは自動で消える（時計を差し替えても実時間で8秒）ので、待ちは合計で約4秒以内に収める
+ */
+async function noticeSettled(page: Page) {
+  await expect(closeNotice(page)).toBeVisible({ timeout: 1000 });
+  if (await hasWebGl(page))
+    await expect(page.getByTestId('slide-zoom-control')).toBeVisible({
+      timeout: 1500,
+    });
+  let previous: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        // 要素を待たずに、いまの箱を読む（無ければ空）
+        const boxes = await bar(page).evaluateAll((items) =>
+          items.map((item) => {
+            const { x, y, width, height } = item.getBoundingClientRect();
+            return `${x},${y},${width},${height}`;
+          }),
+        );
+        if (boxes.length === 0)
+          return '知らせが先に消えた（待ちの間に自動で消えた）';
+        const box = boxes.join(' ');
+        const same = box === previous;
+        previous = box;
+        return same ? 'settled' : 'moving';
+      },
+      // 250ms：地図の部品が出てから知らせが動くまでの最大（測定96回で 150ms）より長い間隔
+      { intervals: [250], timeout: 1500 },
+    )
+    .toBe('settled');
 }
 /** 共有シートが無く、クリップボードへ書けるブラウザにする（「共有」で、自動で消える知らせが出る） */
 async function withClipboard(page: Page) {
@@ -87,6 +112,7 @@ test('the pointer on the notice keeps it, also across a replacement, and the sam
   await expect(heading(page, /ノリタケの森/)).toBeVisible();
   await ready(page);
   // 起動時の位置情報の知らせを閉じておく
+  await noticeSettled(page);
   await closeNotice(page).click();
   await expect(bar(page)).toHaveCount(0);
 
@@ -138,6 +164,7 @@ test.describe('a touch screen', () => {
     await page.goto('/?spot=noritake-garden');
     await expect(heading(page, /ノリタケの森/)).toBeVisible();
     await ready(page);
+    await noticeSettled(page);
     await closeNotice(page).tap();
     await expect(bar(page)).toHaveCount(0);
     await share(page).tap();

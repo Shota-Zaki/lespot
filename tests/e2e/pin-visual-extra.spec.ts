@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { spot } from '../fixtures';
+import { waitUntilSteady } from './helpers';
 
 /**
  * テスト役の追加：ピンの見た目（svg の箱）の地点からの位置と大きさを、
@@ -35,7 +36,29 @@ async function open(page: Page) {
   const close = page.getByRole('button', { name: '通知を閉じる' });
   await expect(close).toBeVisible();
   await close.click();
-  await page.waitForTimeout(600);
+  await expect(close).toHaveCount(0);
+  await waitUntilSteady(() => measure(page, 'e2e-vis-1'), '地図とピンが止まる');
+}
+
+/** ピンの見た目の変化（hover・選択の CSS の transition）がすべて終わるまで待つ */
+async function pinTransitionsDone(page: Page, id: string) {
+  await page.locator(`button[data-spot-id="${id}"]`).evaluate(async (el) => {
+    await Promise.allSettled(
+      el.getAnimations({ subtree: true }).map((a) => a.finished),
+    );
+  });
+}
+
+/** マウスがピンに乗っている（hovered=true）か外れた（false）のを待ち、見た目の変化が終わるまで待つ */
+async function settleHover(page: Page, id: string, hovered: boolean) {
+  await expect
+    .poll(() =>
+      page
+        .locator(`button[data-spot-id="${id}"]`)
+        .evaluate((el) => el.matches(':hover')),
+    )
+    .toBe(hovered);
+  await pinTransitionsDone(page, id);
 }
 
 async function measure(page: Page, id: string) {
@@ -74,10 +97,10 @@ test('ピンの svg の箱：選んでいない・hover・選択中', async ({
       .locator(`button[data-spot-id="${id}"] svg`)
       .boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForTimeout(400);
+    await settleHover(page, id, true);
     hover = await measure(page, id);
     await page.mouse.move(5, 300);
-    await page.waitForTimeout(400);
+    await settleHover(page, id, false);
   }
   await page.locator(`button[data-spot-id="${id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -85,7 +108,11 @@ test('ピンの svg の箱：選んでいない・hover・選択中', async ({
     'aria-pressed',
     'true',
   );
-  await page.waitForTimeout(600);
+  await pinTransitionsDone(page, id);
+  await waitUntilSteady(
+    () => measure(page, id),
+    '選んだ後の地図とピンが止まる',
+  );
   const selected = await measure(page, id);
   console.log(
     `VISUAL ${testInfo.project.name} ${process.env.E2E_BASE_URL ?? 'worktree'} ${JSON.stringify({ idle, hover, selected })}`,

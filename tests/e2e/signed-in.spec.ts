@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Route } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from './helpers';
 
 // ログイン後の操作（I-28〜I-32）を、ログイン済みの利用者の目線で確かめる。
 // Google / LINE の本番設定が無いため、/api/auth/get-session にログイン済みのセッションを返し、
@@ -320,15 +320,6 @@ async function mockApi(page: Page, init: { favorites?: string[] } = {}) {
     sent: (method: string, path: string) =>
       calls.filter((call) => call.method === method && call.path === path),
   };
-}
-
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
 }
 
 async function openNoritake(page: Page) {

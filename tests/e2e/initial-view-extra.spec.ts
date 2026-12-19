@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { hasWebGl, waitUntilSteady } from './helpers';
 
 /**
  * テスト役の追加（2026-12-11 初期表示）。initial-view.spec.ts で見ていない点を確かめる。
@@ -56,13 +57,6 @@ async function stub(page: Page, json: unknown) {
   await page.route('**/api/submissions', (r) =>
     r.fulfill({ json: { submissions: [] } }),
   );
-}
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') ?? c.getContext('webgl'));
-  });
 }
 
 const zoomOf = async (page: Page) =>
@@ -176,10 +170,12 @@ test('完了条件9：読み込み前にドラッグすると、読み込み後�
   await page.mouse.down();
   await page.mouse.move(cx + 60, cy + 40, { steps: 8 });
   await page.mouse.up();
+  // waitForTimeout のまま：ドラッグの後、一定時間たってもズームが変わらない（起きないこと）を確かめる。条件待ちにできない
   await page.waitForTimeout(600);
   expect(await zoomOf(page)).toBe(16);
   release();
   await expect(page.locator('button[data-spot-id]').first()).toBeAttached();
+  // waitForTimeout のまま：データが届いた後、一定時間たっても合わせ込み（ズーム・中心の変化）が起きないことを確かめる
   await page.waitForTimeout(1000);
   expect(await zoomOf(page)).toBe(16);
   // ドラッグで中心は西へ60px・北へ40px 動いたはず（ズーム16）
@@ -256,6 +252,7 @@ test.describe('現在地あり', () => {
     const locate = page.getByRole('button', { name: /現在地/ }).first();
     if (await locate.isVisible()) {
       await locate.click();
+      // waitForTimeout のまま：現在地ボタンの後、一定時間たっても「このエリアを検索」が出ない（起きないこと）を確かめる
       await page.waitForTimeout(1200);
       await expect(searchHere(page)).toHaveCount(0);
     }
@@ -483,12 +480,16 @@ test.describe('再検証：スマホ幅の一覧の大きさ', () => {
       await expect(page.locator('button[data-spot-id]').first()).toBeAttached();
       await page.getByRole('button', { name: /^スポット一覧を開く/ }).click();
       await expect(page.locator('#results')).toBeVisible();
-      if (extent === 'full')
+      await waitUntilSteady(() => resultsHeight(page), '一覧の高さが止まる');
+      if (extent === 'full') {
+        const half = await resultsHeight(page);
         await page
           .locator('#results')
           .getByRole('button', { name: 'シートを拡大または縮小' })
           .click();
-      await page.waitForTimeout(400);
+        await expect.poll(() => resultsHeight(page)).toBeGreaterThan(half);
+        await waitUntilSteady(() => resultsHeight(page), '一覧の高さが止まる');
+      }
       const before = await resultsHeight(page);
       expect(before).toBeGreaterThan(170);
       await chooseHisaya(page);

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { hasWebGl } from './helpers';
 
 /**
  * 地図タイル（OpenFreeMap）が止まったときの縮退（I-18）。
@@ -53,13 +54,6 @@ async function blockTiles(page: Page) {
       blocked = false;
     },
   };
-}
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
 }
 
 /** 帰属表示。狭い画面では折りたたまれているので、開いてから確かめる */

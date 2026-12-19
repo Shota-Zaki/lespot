@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import {
+  type Box,
+  bar,
+  closeNotice,
+  placeSheet,
+  hasWebGl,
+  expectNoAxeViolations,
+} from './helpers';
 
 // 背の低い画面（スマホ横向き・ズーム 200%・文字 200%・PC の作りの横向き）と利用者の投稿の詳細で、
 // 見出し・閉じるボタンと詳細の最後（出典・確認日／投稿の最後の段落）に届くこと（2026-12-08）。
@@ -14,14 +21,8 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
 const NOW = new Date('2026-12-05T03:00:00Z');
 const SPOTS = ['noritake-garden', 'osm-bench-6344772940'] as const;
 
-type Box = { x: number; y: number; width: number; height: number };
 type Size = { width: number; height: number };
 
-const bar = (page: Page) => page.locator('[data-notice-bar]');
-const closeNotice = (page: Page) =>
-  page.getByRole('button', { name: '通知を閉じる' });
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
 const submissionSheet = (page: Page) =>
   page.locator('section[aria-labelledby="selected-submission-title"]');
 const sourceSummary = (page: Page) =>
@@ -64,10 +65,6 @@ test.beforeEach(async ({ page }) => {
 async function setFontSize(page: Page, size: number) {
   const client = await page.context().newCDPSession(page);
   await client.send('Page.setFontSizes', { fontSizes: { standard: size } });
-}
-
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
 /** 起動時に出る現在地の知らせをキーで閉じる（置き場所が後から変わるので座標で押さない） */
@@ -199,13 +196,6 @@ const sheetScrollTop = (page: Page) =>
 
 // ---- 完了条件1：利用者の投稿の詳細 ----
 
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
-}
-
 /** 名前が1行に収まる短い架空の投稿（見出しの1行目が検索欄に隠れないかを確かめる） */
 const SHORT_POST = {
   ...LONG_POST,
@@ -318,7 +308,7 @@ for (const [size, project] of [
         }),
         `${what}：最後まで送った後の投稿の詳細を閉じる`,
       );
-      await expectAccessible(page);
+      await expectNoAxeViolations(page);
     });
   });
 }
@@ -340,7 +330,7 @@ for (const size of [
         submissionSheet(page).getByText(POST_END),
         `${label(size)}：投稿の最後の段落`,
       );
-      await expectAccessible(page);
+      await expectNoAxeViolations(page);
     });
 
     test('a one-line heading is inside the sheet, not under the search bar', async ({
@@ -406,7 +396,7 @@ test.describe('place details at 740×360', () => {
         sourceSummary(page),
         `740×360・${id}：出典・確認日`,
       );
-      await expectAccessible(page);
+      await expectNoAxeViolations(page);
     });
 
     test(`${id}: the wheel over the details reaches 出典・確認日`, async ({
@@ -487,7 +477,7 @@ for (const { size, font } of [
           expect(sheet.y, 'シートの上端').toBeGreaterThanOrEqual(0);
         }
         await expectReachable(sourceSummary(page), `${what}：出典・確認日`);
-        await expectAccessible(page);
+        await expectNoAxeViolations(page);
       });
     }
   });
@@ -518,7 +508,7 @@ test.describe('place details at 844×390 on the PC layout', () => {
         sourceSummary(page),
         `844×390・${id}：出典・確認日`,
       );
-      await expectAccessible(page);
+      await expectNoAxeViolations(page);
     });
   }
 });
@@ -540,7 +530,7 @@ test.describe('place details at 1280×600', () => {
       'シートの下端が画面の中',
     ).toBeLessThanOrEqual(600 + 0.5);
     await expectReachable(sourceSummary(page), '1280×600：出典・確認日');
-    await expectAccessible(page);
+    await expectNoAxeViolations(page);
   });
 });
 

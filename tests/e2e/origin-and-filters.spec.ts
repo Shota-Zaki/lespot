@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { listButton, expectAccessible } from './helpers';
 
 // 起点（検索の中心）の表示と、絞り込み・バッジの一貫性（2026-12-07）。
 // API は Cloudflare Worker にしか無いので、ここでは応答を差し替える。
@@ -12,15 +12,6 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
 const NOT_MATCHING =
   '共有されたスポットは、いまの検索条件に合わないため表示していません';
 
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-}
-
 /** パス・クエリ・ハッシュ（origin を除く） */
 function pathOf(page: Page): string {
   const url = new URL(page.url());
@@ -31,8 +22,6 @@ const heading = (page: Page, name: string) =>
   page.getByRole('heading', { name, level: 2 });
 const closeButton = (page: Page) =>
   page.getByRole('button', { name: 'スポット詳細を閉じる' });
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 /** 一覧の見出しの下の行（「〜から近い順 · 直線距離」） */
 const sortLine = (page: Page) => page.locator('#results header p');
 const areaSelect = (page: Page) => page.getByLabel('検索する地域');

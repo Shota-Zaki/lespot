@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { bar, closeNotice, placeSheet } from './helpers';
 
 // 知らせの × の押せる範囲と、スマホ幅の「詳細を見る」で最後まで届くことを、
 // 利用者の操作（ホイール・指のスワイプ・Tab・指でのタップ・Space）で確かめる（2026-12-08、テスト役）。
@@ -11,11 +12,6 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
 };
 const NOW = new Date('2026-12-05T03:00:00Z');
 
-const bar = (page: Page) => page.locator('[data-notice-bar]');
-const closeNotice = (page: Page) =>
-  page.getByRole('button', { name: '通知を閉じる' });
-const placeSheet = (page: Page) =>
-  page.locator('section[aria-labelledby="selected-place-title"]');
 const sourceSummary = (page: Page) =>
   placeSheet(page).locator('summary', { hasText: '出典・確認日' });
 

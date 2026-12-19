@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
 import { spot } from '../fixtures';
+import { hasWebGl, expectNoAxeViolations, waitUntilSteady } from './helpers';
 
 /**
  * ピンの押せる範囲（2026-12-11、design.md の Place experience）。
@@ -38,13 +38,6 @@ async function serve(page: Page, spots: object[]) {
   );
 }
 
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
-}
-
 const pinOf = (page: Page, id: string) =>
   page.locator(`button[data-spot-id="${id}"]`);
 
@@ -60,7 +53,20 @@ async function openMap(page: Page, count: number) {
   await expect(close).toBeVisible();
   await close.click();
   await expect(close).toHaveCount(0);
-  await page.waitForTimeout(300);
+  // ズームと全部のピンの svg の箱が2回続けて同じ＝地図とピンが止まった
+  await waitUntilSteady(
+    () =>
+      Promise.all([
+        page.locator('[data-zoom]').getAttribute('data-zoom'),
+        page.locator('button[data-spot-id] svg').evaluateAll((svgs) =>
+          svgs.map((svg) => {
+            const r = svg.getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height];
+          }),
+        ),
+      ]),
+    '地図とピンが止まる',
+  );
 }
 
 /** svg の箱の中心を中心とする 44×44 の正方形の9点（端は内側へ2px） */
@@ -105,10 +111,6 @@ async function expectNineHit(page: Page, id: string) {
   }
 }
 
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-}
-
 async function press(page: Page, x: number, y: number, touch: boolean) {
   if (touch) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
@@ -126,7 +128,7 @@ test('選んでいないピンは、アイコンの中心の周り 44×44 のど
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
-  await expectAccessible(page);
+  await expectNoAxeViolations(page);
 });
 
 test('44×44 の角を押しても、そのスポットの詳細が開く', async ({
@@ -181,7 +183,7 @@ test('選択中のピンは大きくなり、その中心の周り 44×44 もそ
   const width = (await mid.locator('svg').boundingBox())!.width;
   expect(Math.abs(width - 34 * 1.13)).toBeLessThanOrEqual(0.6);
   await expectNineHit(page, 'e2e-hit-mid');
-  await expectAccessible(page);
+  await expectNoAxeViolations(page);
 });
 
 test('中心どうしが約28px の2件も、それぞれのアイコンの中心で押し分けられる', async ({
@@ -204,7 +206,7 @@ test('中心どうしが約28px の2件も、それぞれのアイコンの中�
       );
       expect(hit.id, `${other.id} の中心（${hit.top}）`).toBe(other.id);
     }
-    await expectAccessible(page);
+    await expectNoAxeViolations(page);
     const box = (await pinOf(page, id).locator('svg').boundingBox())!;
     await press(page, box.x + box.width / 2, box.y + box.height / 2, touch);
     await expect(page.getByRole('heading', { name })).toBeVisible();

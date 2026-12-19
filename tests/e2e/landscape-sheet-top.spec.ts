@@ -1,5 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import {
+  type Box,
+  listButton,
+  results,
+  resultsGrip,
+  sheetHeight,
+  hasWebGl,
+  intersects,
+} from './helpers';
 
 // スマホの作り（幅 799px 以下）の横向きで、一覧・詳細・投稿のシートのつまみ・見出し・× が
 // 右上の列（アカウント・使い方・情報・一覧ボタン）に覆われず、× がその列と重ならない（2026-12-12）。
@@ -40,7 +49,6 @@ const SUBMISSIONS = [
 ];
 
 type Size = { width: number; height: number };
-type Box = { x: number; y: number; width: number; height: number };
 type State =
   'place' | 'expanded' | 'peek' | 'half' | 'full' | 'postShort' | 'postLong';
 type Parts = { sheet: string; title: string; close: string; grip: boolean };
@@ -99,21 +107,11 @@ test.beforeEach(async ({ page }, testInfo) => {
   );
 });
 
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
-const results = (page: Page) => page.locator('#results');
-const resultsGrip = (page: Page) =>
-  results(page).getByRole('button', { name: 'シートを拡大または縮小' });
-
 /** 出ている知らせを閉じる（自分で消えることがある。押す前に消えたら、そのまま進む） */
 async function dismissNotice(page: Page) {
   const close = page.getByRole('button', { name: '通知を閉じる' });
   await close.click({ timeout: 1000 }).catch(() => undefined);
   await expect(close).toHaveCount(0);
-}
-
-async function sheetHeight(page: Page) {
-  return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
 /** 一覧の高さが落ち着くまで待つ */
@@ -133,13 +131,6 @@ async function start(page: Page, path: string) {
   await page.goto(path);
   await expect(listButton(page)).toHaveAttribute('aria-label', /（\d+件）/);
   await dismissNotice(page);
-}
-
-async function hasWebGl(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  });
 }
 
 const PLACE: Parts = {
@@ -290,16 +281,6 @@ async function measureWithOldPadding(page: Page, parts: Parts) {
   const measured = await measure(page, parts);
   await style.evaluate((el) => (el as HTMLElement).remove());
   return measured;
-}
-
-/** 2つの箱が重なるか（接するだけは重ならない） */
-function intersects(a: Box, b: Box) {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
 }
 
 function expectSameBox(actual: Box, expected: Box, what: string) {

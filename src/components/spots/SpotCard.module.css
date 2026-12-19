@@ -143,14 +143,14 @@
   margin-bottom: 12px;
   border-radius: 10px;
   background: #f1f8f7;
-  border-left: 4px solid #08796f;
+  border-left: 4px solid var(--accent);
 }
 
 .accessBoxLabel {
   display: block;
   font-size: 0.75rem;
   font-weight: 800;
-  color: #08796f;
+  color: var(--accent);
   margin-bottom: 3px;
 }
 
@@ -158,7 +158,7 @@
   margin: 0;
   font-size: 0.81rem;
   font-weight: 650;
-  color: #20282b;
+  color: var(--text);
   line-height: 1.5;
 }
 
@@ -250,7 +250,7 @@
   min-height: 38px;
   padding: 7px 14px;
   border-radius: 11px;
-  background: #08796f;
+  background: var(--accent);
   color: #ffffff;
   font-size: 0.76rem;
   font-weight: 750;
@@ -289,7 +289,7 @@
 
 .moreLinksBody a {
   font-size: 0.77rem;
-  color: #08796f;
+  color: var(--accent);
 }
 
 .reviewBlock {

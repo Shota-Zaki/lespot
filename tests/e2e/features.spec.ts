@@ -1,20 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from './helpers';
 
 // 保存・口コミ・アカウント・規約ページ（I-28〜I-31）を、ログインしていない利用者の目線で確かめる。
 // API は Cloudflare Worker にしか無いので、ここでは応答を差し替える。
 
 const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8'));
-
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-}
 
 async function openNoritake(page: Page) {
   await page.goto('/');

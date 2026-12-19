@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import {
+  type Box,
+  listButton,
+  results,
+  sheetHeight,
+  intersects,
+  expectAccessible,
+} from './helpers';
 
 // スマホ幅の一覧のシート（full）の上端（2026-12-12）。
 // full の上端は検索欄・ワンタップの列の下（122px、安全域込み）で、右上のボタン列より手前に重ねる。
@@ -11,8 +18,6 @@ const data = JSON.parse(readFileSync('data/bootstrap-spots.json', 'utf8')) as {
   schemaVersion: number;
   spots: { id: string; name: string }[];
 };
-
-type Box = { x: number; y: number; width: number; height: number };
 
 test.beforeEach(async ({ page }) => {
   // スポットの確認期限（validUntil）が実行日で変わらないよう、日付を固定する
@@ -31,13 +36,10 @@ const SIZES = [
   { width: 390, height: 600 },
 ];
 
-const listButton = (page: Page) =>
-  page.getByRole('button', { name: /スポット一覧を開く/ });
 const accountButton = (page: Page) =>
   page.getByRole('button', { name: 'アカウント', exact: true });
 const infoButton = (page: Page) =>
   page.getByRole('button', { name: '使い方・情報', exact: true });
-const results = (page: Page) => page.locator('#results');
 const grip = (page: Page) =>
   results(page).getByRole('button', { name: 'シートを拡大または縮小' });
 const closeResults = (page: Page) =>
@@ -46,16 +48,6 @@ const title = (page: Page) => page.locator('#results-title');
 const searchHere = (page: Page) =>
   page.getByRole('button', { name: 'このエリアを検索' });
 const locateButton = (page: Page) => page.locator('[data-locate-button]');
-
-/** 2つの箱が重なるか（接するだけは重ならない） */
-function intersects(a: Box, b: Box) {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
 
 async function boxOf(target: Locator): Promise<Box> {
   return (await target.boundingBox())!;
@@ -74,19 +66,6 @@ async function expectOnTop(target: Locator, what: string) {
       : (top?.outerHTML.slice(0, 200) ?? '(なし)');
   });
   expect(onTop, `${what} の中心で押せる`).toBe(true);
-}
-
-async function expectAccessible(page: Page) {
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-}
-
-async function sheetHeight(page: Page) {
-  return results(page).evaluate((el) => (el as HTMLElement).offsetHeight);
 }
 
 /** 一覧ボタンで half を開き、その高さを返す */

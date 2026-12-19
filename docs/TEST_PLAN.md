@@ -20,11 +20,11 @@
 
 `.github/workflows/pr-check.yml` が main への PR ごとに動きます。
 
-| ジョブ  | 内容                                                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `guard` | `scripts/pr-guard.ts`。ファイルの削除・`data/` の件数の減少・巻き戻し・作業ブランチ・「Add files via upload」の確認（`allow-removal` ラベルで削除を許す）    |
-| `check` | `npm ci` → `npm run spots:check` → `npm run check`                                                                                                           |
-| `e2e`   | `npm ci` → `npx playwright install --with-deps chromium` → `npm run build` → `npx playwright test --reporter=line`。失敗したときは `test-results/` を7日残す |
+| ジョブ  | 内容                                                                                                                                                                                                                                                                                                              |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guard` | `scripts/pr-guard.ts`。ファイルの削除・`data/` の件数の減少・巻き戻し・作業ブランチ・「Add files via upload」の確認（`allow-removal` ラベルで削除を許す）                                                                                                                                                         |
+| `check` | `npm ci` → `npm run spots:check` → `npm run check`                                                                                                                                                                                                                                                                |
+| `e2e`   | `npm ci` → `npx playwright install --with-deps chromium` → `npm run build` → `npx playwright test --reporter=line --shard=N/4`。4つのシャード（`E2E（Playwright） 1/4`〜`4/4`）を同時に流す（2026-12-13、改善案 D2）。失敗したときは `test-results/` をシャードごとに `playwright-test-results-N` の名前で7日残す |
 
 ## 前からの記述
 

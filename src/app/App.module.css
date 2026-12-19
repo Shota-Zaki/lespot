@@ -98,12 +98,12 @@
 
 .railIconButton:hover {
   background: #eaf4f2;
-  color: #08796f;
+  color: var(--accent);
 }
 
 .railIconActive,
 .railIconButton.railIconActive:hover {
-  background: #08796f;
+  background: var(--accent);
   color: #ffffff;
 }
 
@@ -115,7 +115,7 @@
   height: 19px;
   padding: 0 4px;
   border-radius: 999px;
-  background: #08796f;
+  background: var(--accent);
   color: #ffffff;
   font-size: 0.66rem;
   font-weight: 800;
@@ -132,8 +132,8 @@
 
 .railIconActive .railCount {
   background: #ffffff;
-  color: #08796f;
-  border-color: #08796f;
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .overlayPanel {
@@ -213,7 +213,7 @@
   background: none;
   min-height: 32px;
   padding: 0;
-  color: #08796f;
+  color: var(--accent);
   font-size: 0.78rem;
   font-weight: 650;
 }
@@ -236,8 +236,10 @@
   pointer-events: none;
   z-index: 3;
   background:
-    linear-gradient(#5b3fa8, #5b3fa8) center / 3px 100% no-repeat,
-    linear-gradient(#5b3fa8, #5b3fa8) center / 100% 3px no-repeat;
+    linear-gradient(var(--submission-pin), var(--submission-pin)) center / 3px
+      100% no-repeat,
+    linear-gradient(var(--submission-pin), var(--submission-pin)) center / 100%
+      3px no-repeat;
   filter: drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 2px #ffffff);
 }
 
@@ -250,9 +252,9 @@
   z-index: 5;
   min-height: 40px;
   padding: 7px 14px;
-  border: 1px solid #5b3fa8;
+  border: 1px solid var(--submission-pin);
   border-radius: 999px;
-  background: #5b3fa8;
+  background: var(--submission-pin);
   color: #ffffff;
   font-size: 0.8rem;
   font-weight: 750;
@@ -375,7 +377,7 @@
 }
 
 .directions {
-  background: #08796f;
+  background: var(--accent);
   color: #ffffff;
 }
 
@@ -455,7 +457,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #08796f;
+  background: var(--accent);
   color: #ffffff;
   font-size: 0.72rem;
   font-weight: 800;
@@ -466,7 +468,7 @@
   display: block;
   font-size: 0.78rem;
   font-weight: 750;
-  color: #20282b;
+  color: var(--text);
 }
 
 .stepList p {
@@ -492,7 +494,7 @@
 .homeGuideItem strong {
   display: block;
   font-size: 0.75rem;
-  color: #08796f;
+  color: var(--accent);
 }
 
 .homeGuideItem p {
@@ -520,7 +522,7 @@
 }
 
 .operatorLinks a {
-  color: #08796f;
+  color: var(--accent);
   font-weight: 700;
   font-size: 0.76rem;
 }
@@ -717,7 +719,7 @@
   transform: translateX(-50%);
   z-index: 1020;
   background: rgba(255, 255, 255, 0.96);
-  color: #08796f;
+  color: var(--accent);
   border: 1px solid #d8e3e0;
   box-shadow: 0 4px 16px rgba(36, 51, 50, 0.16);
   border-radius: 999px;
