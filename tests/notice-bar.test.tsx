@@ -487,7 +487,9 @@ describe('App につないだ知らせ', () => {
     render(<App />);
     await ready();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByTitle('現在地に戻る'));
+    await userEvent.click(
+      document.querySelector<HTMLElement>('[data-locate-button]')!,
+    );
     const text = 'この環境は位置情報に対応していません。地域を選んで探せます。';
     expect(notices()).toHaveLength(1);
     expect(notices()[0]).toHaveTextContent(text);
@@ -687,7 +689,9 @@ describe('App につないだ知らせ', () => {
     geo.fail();
     expect(notices()[0]).toHaveTextContent(DENIED);
 
-    await userEvent.click(screen.getByTitle('現在地に戻る'));
+    await userEvent.click(
+      document.querySelector<HTMLElement>('[data-locate-button]')!,
+    );
     // 取得中は、失敗の知らせはまだ出ている
     expect(notices()[0]).toHaveTextContent(DENIED);
     geo.succeed();

@@ -32,6 +32,8 @@ const busy: ViewState = {
   cameraKey: 7,
   cameraFit: false,
   anchoredId: 'other-spot',
+  locateRequest: 'none',
+  peekByLocate: false,
 };
 const starts: [string, ViewState][] = [
   ['初期値', initialViewState],
@@ -109,7 +111,7 @@ const cases: [string, ViewAction, Setter[]][] = [
   ],
   [
     'handleLocated（カメラを合わせる） → focusLocation',
-    { type: 'focusLocation', point },
+    { type: 'focusLocation', point, openList: null },
     [
       set({ origin: { lat: point.lat, lon: point.lon } }),
       set({ area: 'current' }),
@@ -118,6 +120,22 @@ const cases: [string, ViewAction, Setter[]][] = [
       set({ mapBounds: null }),
       set({ pendingViewport: null }),
       set({ selected: null }),
+    ],
+  ],
+  [
+    'handleLocated（一覧を peek で開く） → focusLocation peek',
+    { type: 'focusLocation', point, openList: 'peek' },
+    [
+      set({ origin: { lat: point.lat, lon: point.lon } }),
+      set({ area: 'current' }),
+      bumpCamera,
+      set({ cameraFit: true }),
+      set({ mapBounds: null }),
+      set({ pendingViewport: null }),
+      set({ selected: null }),
+      set({ panel: 'results' }),
+      set({ sheetExtent: 'peek' }),
+      set({ peekByLocate: true }),
     ],
   ],
   [
@@ -130,7 +148,7 @@ const cases: [string, ViewAction, Setter[]][] = [
   ],
   [
     'handleLocateReturn（現在地あり） → returnToLocation',
-    { type: 'returnToLocation', point },
+    { type: 'returnToLocation', point, openList: 'half' },
     [
       set({ anchoredId: null }),
       set({ origin: { lat: point.lat, lon: point.lon } }),
@@ -139,12 +157,16 @@ const cases: [string, ViewAction, Setter[]][] = [
       set({ area: 'current' }),
       set({ mapBounds: null }),
       set({ pendingViewport: null }),
+      set({ selected: null }),
+      set({ panel: 'results' }),
+      set({ sheetExtent: 'half' }),
+      set({ locateRequest: 'openList' }),
     ],
   ],
   [
     'handleLocateReturn（現在地なし） → returnToLocation null',
-    { type: 'returnToLocation', point: null },
-    [set({ anchoredId: null })],
+    { type: 'returnToLocation', point: null, openList: null },
+    [set({ anchoredId: null }), set({ locateRequest: 'openList' })],
   ],
   [
     'selectSpot → selectSpot',
@@ -289,6 +311,8 @@ describe('viewReducer', () => {
       cameraKey: 0,
       cameraFit: true,
       anchoredId: null,
+      locateRequest: 'none',
+      peekByLocate: false,
     });
     expect(initialViewState.origin).toBe(areas[0]);
   });
@@ -378,13 +402,19 @@ describe('viewReducer', () => {
   });
 
   it('moves the camera to the current location, but only follows it on updates', () => {
-    const focused = viewReducer(busy, { type: 'focusLocation', point });
+    const focused = viewReducer(busy, {
+      type: 'focusLocation',
+      point,
+      openList: null,
+    });
     expect(focused).toMatchObject({
       area: 'current',
       origin: point,
       selected: null,
       cameraKey: busy.cameraKey + 1,
       cameraFit: true,
+      panel: busy.panel,
+      sheetExtent: busy.sheetExtent,
     });
     const followed = viewReducer(busy, { type: 'followLocation', point });
     expect(followed).toMatchObject({ area: 'current', origin: point });
@@ -396,12 +426,20 @@ describe('viewReducer', () => {
   it('keeps only the coordinates of a located point', () => {
     const located = { lat: 35.16, lon: 136.91, accuracy: 12 };
     expect(
-      viewReducer(busy, { type: 'focusLocation', point: located }).origin,
+      viewReducer(busy, {
+        type: 'focusLocation',
+        point: located,
+        openList: null,
+      }).origin,
     ).toEqual({ lat: 35.16, lon: 136.91 });
   });
 
   it('returns to the current location, or only clears the anchor without one', () => {
-    const back = viewReducer(busy, { type: 'returnToLocation', point });
+    const back = viewReducer(busy, {
+      type: 'returnToLocation',
+      point,
+      openList: 'keep',
+    });
     expect(back).toMatchObject({
       anchoredId: null,
       area: 'current',
@@ -410,9 +448,176 @@ describe('viewReducer', () => {
       cameraFit: true,
       mapBounds: null,
       pendingViewport: null,
+      selected: null,
+      panel: 'results',
+      sheetExtent: busy.sheetExtent,
+      locateRequest: 'openList',
     });
-    const none = viewReducer(busy, { type: 'returnToLocation', point: null });
-    expect(none).toEqual({ ...busy, anchoredId: null });
+    const none = viewReducer(busy, {
+      type: 'returnToLocation',
+      point: null,
+      openList: null,
+    });
+    expect(none).toEqual({
+      ...busy,
+      anchoredId: null,
+      locateRequest: 'openList',
+    });
+  });
+
+  it.each([
+    ['keep', 'full'],
+    ['peek', 'peek'],
+    ['half', 'half'],
+  ] as const)(
+    'opens the list with %s when moving to the location (full → %s)',
+    (openList, sheetExtent) => {
+      for (const type of ['focusLocation', 'returnToLocation'] as const)
+        expect(viewReducer(busy, { type, point, openList })).toMatchObject({
+          panel: 'results',
+          sheetExtent,
+          selected: null,
+        });
+    },
+  );
+
+  describe('locateRequest（現在地を待つ間の状態）', () => {
+    type Request = ViewState['locateRequest'];
+    const all: Request[] = ['none', 'openList', 'moveOnly', 'markerOnly'];
+    /** 別の場所・物を選んだ */
+    const toTarget: ViewAction[] = [
+      { type: 'openSpotAsOrigin', spot },
+      { type: 'chooseArea', id: 'yaba', origin: areas[2], peek: false },
+      { type: 'selectSpot', id: spot.id },
+      { type: 'selectSubmission' },
+      { type: 'searchHere', viewport },
+      { type: 'locateSuperseded', by: 'target' },
+    ];
+    /** 閉じた・別の画面を開いた */
+    const toScreen: ViewAction[] = [
+      { type: 'closePanel' },
+      { type: 'setInfoOpen', open: true },
+      { type: 'setInfoOpen', open: false },
+      { type: 'locateSuperseded', by: 'screen' },
+    ];
+    const unchanged: ViewAction[] = [
+      { type: 'openResults' },
+      { type: 'extendSheet' },
+      { type: 'shrinkSheet', extent: 'peek' },
+      { type: 'filtersChanged', closePlace: true },
+      { type: 'filtersChanged', closePlace: false },
+      { type: 'viewportChanged', viewport },
+      { type: 'retrySpots' },
+      { type: 'setExpanded', expanded: false },
+      { type: 'clearSelection' },
+      { type: 'clearAnchor' },
+      { type: 'followLocation', point },
+    ];
+    const after = (from: Request, action: ViewAction): Request =>
+      viewReducer({ ...busy, locateRequest: from }, action).locateRequest;
+    const results = (action: ViewAction): Request[] =>
+      all.map((from) => after(from, action));
+
+    it.each([point, null])('waits for the list after a press (%o)', (at) => {
+      expect(
+        results({ type: 'returnToLocation', point: at, openList: null }),
+      ).toEqual(['openList', 'openList', 'openList', 'openList']);
+    });
+
+    it('ends when the location arrives', () => {
+      expect(results({ type: 'focusLocation', point, openList: null })).toEqual(
+        ['none', 'none', 'none', 'none'],
+      );
+    });
+
+    it.each(toTarget)('$type gives the place up to the choice', (action) => {
+      expect(results(action)).toEqual([
+        'none',
+        'markerOnly',
+        'markerOnly',
+        'markerOnly',
+      ]);
+    });
+
+    it.each(toScreen)('$type gives up only the list', (action) => {
+      expect(results(action)).toEqual([
+        'none',
+        'moveOnly',
+        'moveOnly',
+        'markerOnly',
+      ]);
+    });
+
+    it.each(unchanged)('$type does not change it', (action) => {
+      expect(results(action)).toEqual(all);
+    });
+
+    it('changes nothing else for locateSuperseded', () => {
+      const waiting: ViewState = { ...busy, locateRequest: 'openList' };
+      expect(
+        viewReducer(waiting, { type: 'locateSuperseded', by: 'screen' }),
+      ).toEqual({ ...waiting, locateRequest: 'moveOnly' });
+      expect(
+        viewReducer(busy, { type: 'locateSuperseded', by: 'target' }),
+      ).toBe(busy);
+    });
+  });
+
+  describe('spotsFailed (the spots could not be loaded)', () => {
+    const opened = viewReducer(initialViewState, {
+      type: 'returnToLocation',
+      point,
+      openList: 'peek',
+    });
+    const sizeAfter = (...actions: ViewAction[]) =>
+      [...actions, { type: 'spotsFailed' } as const].reduce<ViewState>(
+        viewReducer,
+        opened,
+      ).sheetExtent;
+
+    it('makes the list opened small by the locate button half, only once', () => {
+      expect(sizeAfter()).toBe('half');
+      expect(sizeAfter({ type: 'closePanel' })).toBe('half');
+      expect(
+        sizeAfter(
+          { type: 'spotsFailed' },
+          { type: 'shrinkSheet', extent: 'peek' },
+        ),
+      ).toBe('peek');
+    });
+
+    it('forgets the locate button once an area newly opens the list, but not while the list stays open', () => {
+      const area = {
+        type: 'chooseArea',
+        id: 'yaba',
+        origin: areas[2],
+      } as const;
+      expect(sizeAfter({ type: 'closePanel' }, { ...area, peek: true })).toBe(
+        'peek',
+      );
+      expect(sizeAfter({ ...area, peek: false })).toBe('half');
+    });
+
+    it('keeps the size the visitor chose afterwards', () => {
+      expect(
+        sizeAfter(
+          { type: 'extendSheet' },
+          { type: 'shrinkSheet', extent: 'peek' },
+        ),
+      ).toBe('peek');
+      expect(sizeAfter({ type: 'extendSheet' }, { type: 'extendSheet' })).toBe(
+        'full',
+      );
+    });
+
+    it('changes nothing when the locate button did not open the list small', () => {
+      for (const start of [
+        initialViewState,
+        busy,
+        { ...busy, sheetExtent: 'peek' as const },
+      ])
+        expect(viewReducer(start, { type: 'spotsFailed' })).toBe(start);
+    });
   });
 
   it('returns the same object when nothing changes (like a setter given the same value)', () => {
@@ -443,7 +648,7 @@ describe('viewReducer', () => {
   it('adds one to the camera key for each move, like the old updater function', () => {
     const twice = [
       { type: 'openSpotAsOrigin', spot },
-      { type: 'focusLocation', point },
+      { type: 'focusLocation', point, openList: null },
     ] satisfies ViewAction[];
     expect(
       twice.reduce<ViewState>(viewReducer, initialViewState).cameraKey,

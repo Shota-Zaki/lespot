@@ -1241,6 +1241,9 @@ const NOT_MATCHING =
   '共有されたスポットは、いまの検索条件に合わないため表示していません';
 const heading = (name: string) => `${name}から近い順 · 直線距離`;
 
+/** 右下の現在地ボタン。押すと、近い順の一覧が開く（2026-12-19） */
+const locateButton = () =>
+  document.querySelector<HTMLElement>('[data-locate-button]')!;
 async function openList(): Promise<void> {
   await userEvent.click(
     screen.getByRole('button', { name: /スポット一覧を開く/ }),
@@ -1496,7 +1499,7 @@ it.each(['the locate button', '「現在地から探す」 in the filters'])(
     expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
     if (control === 'the locate button') {
       // 右下の現在地ボタン
-      await userEvent.click(screen.getByTitle('現在地に戻る'));
+      await userEvent.click(locateButton());
     } else {
       await userEvent.click(
         screen.getByRole('button', { name: /^検索条件を開く/ }),
@@ -1510,7 +1513,6 @@ it.each(['the locate button', '「現在地から探す」 in the filters'])(
     // 押した後の取得の結果を届ける
     act(() => geo.located?.(position(FAR)));
     expect(mapMock.origin).toEqual({ lat: 34.95, lon: 137.17 });
-    await openList();
     expect(screen.getByText(heading('現在地'))).toBeInTheDocument();
     expect(screen.queryByText(heading(spotB.name))).not.toBeInTheDocument();
     expectNoCoordinates(['34.95', '137.17']);
@@ -1622,7 +1624,7 @@ it('follows the location again after the locate button moved the origin off a ch
   act(() => geo.watched?.(position(NEAR)));
   expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
 
-  await userEvent.click(screen.getByTitle('現在地に戻る'));
+  await userEvent.click(locateButton());
   act(() => geo.located?.(position(NEAR)));
   expect(mapMock.origin).toEqual({ lat: 35.1711, lon: 136.9086 });
   // 起点が現在地になった後は、継続更新で起点が新しい現在地へ動く
@@ -1630,7 +1632,6 @@ it('follows the location again after the locate button moved the origin off a ch
     geo.watched?.(position({ latitude: 35.1713, longitude: 136.9088 })),
   );
   expect(mapMock.origin).toEqual({ lat: 35.1713, lon: 136.9088 });
-  await openList();
   expect(screen.getByText(heading('現在地'))).toBeInTheDocument();
   const select = await areaSelect();
   expect(select).toHaveValue('current');
@@ -1676,6 +1677,7 @@ it('moves the origin to the current location from 「現在地から探す」 wh
   act(() => calls[1]?.success(position(FAR)));
   expect(mapMock.origin).toEqual({ lat: 34.95, lon: 137.17 });
   expect(mapMock.cameraKey).toBeGreaterThan(cameraBefore);
+  expect(screen.getByText(heading('現在地'))).toBeInTheDocument();
   expect(screen.getByLabelText('検索する地域')).toHaveValue('current');
   expectNoCoordinates(['34.95', '137.17']);
 });
@@ -1879,10 +1881,9 @@ it('keeps the unfiltered spot as the origin when the first location arrives, unt
     screen.getByRole('button', { name: 'スポット詳細を閉じる' }),
   );
   expect(mapMock.origin).toEqual({ lat: spotB.lat, lon: spotB.lon });
-  await userEvent.click(screen.getByTitle('現在地に戻る'));
+  await userEvent.click(locateButton());
   act(() => geo.located?.(position({ latitude: 34.96, longitude: 137.18 })));
   expect(mapMock.origin).toEqual({ lat: 34.96, lon: 137.18 });
-  await openList();
   expect(screen.getByText(heading('現在地'))).toBeInTheDocument();
   expectNoCoordinates(['34.95', '137.17', '34.96', '137.18']);
 });

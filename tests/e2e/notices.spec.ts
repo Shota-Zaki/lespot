@@ -33,7 +33,7 @@ const PHONE_BOTTOM = 146;
 
 const heading = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { name, level: 2 });
-const locateButton = (page: Page) => page.getByTitle('現在地に戻る');
+const locateButton = (page: Page) => page.locator('[data-locate-button]');
 const chargeChip = (page: Page) =>
   page
     .getByRole('group', { name: 'ワンタップ絞り込み' })

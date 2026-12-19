@@ -1,5 +1,5 @@
 import type { KeyboardEvent, RefObject } from 'react';
-import { defaultFilters } from '../lib/config';
+import { defaultFilters, widerRadius } from '../lib/config';
 import type { Filters, SearchResult } from '../lib/search';
 import type { Spot } from '../lib/validation';
 import { SpotList } from '../components/spots/SpotList';
@@ -19,6 +19,9 @@ export function ResultsPanel({
   areaName,
   onClose: dismissPanel,
   filtered,
+  widerCount,
+  onWiden: widen,
+  onChooseSakae: chooseSakae,
   onClearNotice: clearNotice,
   onFiltersChange: setFilters,
   onClearSelection: clearSelection,
@@ -40,6 +43,14 @@ export function ResultsPanel({
   onClose: () => void;
   /** 絞り込みが既定でないか（リセット・クリアのボタンを出す） */
   filtered: boolean;
+  /**
+   * 現在地の近くに登録が無いときの案内を出すとき、半径を widerRadius（10km）まで広げた件数。出さないときは null
+   */
+  widerCount: number | null;
+  /** 半径を10kmにする（「10km以内で探す」） */
+  onWiden: () => void;
+  /** 起点を栄にする（「栄周辺のスポットを見る」） */
+  onChooseSakae: () => void;
   /** 「絞り込みを外しました」の知らせを消す */
   onClearNotice: (kind: 'unfiltered') => void;
   onFiltersChange: (next: Filters) => void;
@@ -52,6 +63,13 @@ export function ResultsPanel({
   hasUserLocation: boolean;
   originIsUser: boolean;
 }) {
+  /** 押すと消えるボタンの操作。先に一覧の見出しへフォーカスを移す（body に落とさない） */
+  function fromHeading(change: () => void): void {
+    panelRef.current
+      ?.querySelector<HTMLElement>('#results-title')
+      ?.focus({ preventScroll: true });
+    change();
+  }
   return (
     <section
       id="results"
@@ -113,6 +131,26 @@ export function ResultsPanel({
               hasUserLocation={hasUserLocation}
               sortedFromUser={originIsUser}
             />
+          ) : widerCount !== null ? (
+            <StatusPanel title="現在地の近くにはまだ登録がありません">
+              {widerCount > 0 ? (
+                <>
+                  <p>
+                    {`${defaultFilters.radius / 1000}km以内に、登録されたスポットがありません。`}
+                  </p>
+                  <button onClick={() => fromHeading(widen)}>
+                    {`${widerRadius / 1000}km以内で探す（${widerCount}件）`}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>{`${widerRadius / 1000}km以内に、登録されたスポットがありません。`}</p>
+                  <button onClick={() => fromHeading(chooseSakae)}>
+                    栄周辺のスポットを見る
+                  </button>
+                </>
+              )}
+            </StatusPanel>
           ) : (
             <StatusPanel
               title={

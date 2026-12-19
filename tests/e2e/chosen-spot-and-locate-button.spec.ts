@@ -109,7 +109,7 @@ test.describe('with a current location far from the spot', () => {
 
 // ---- ここから下は、スマホ幅で詳細（小さい表示）を出している間の現在地ボタン ----
 
-const locateButton = (page: Page) => page.getByTitle('現在地に戻る');
+const locateButton = (page: Page) => page.locator('[data-locate-button]');
 
 async function boxOf(page: Page): Promise<Box> {
   return (await locateButton(page).boundingBox())!;
@@ -314,7 +314,7 @@ test.describe('the lifted locate button with a current location far from the spo
     permissions: ['geolocation'],
   });
 
-  test('pressing it over the place sheet makes the current location the origin and puts it back', async ({
+  test('pressing it over the place sheet makes the current location the origin and opens the list; closing it puts the button back', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop', 'スマホ幅だけの動き');
@@ -324,12 +324,15 @@ test.describe('the lifted locate button with a current location far from the spo
     await expect(page.getByRole('img', { name: '現在地' })).toBeAttached();
     await expectLifted(page);
 
-    // 詳細を閉じずに押す
+    // 詳細を閉じずに押すと、近い順の一覧に変わる（2026-12-19）
     await locateButton(page).click();
     await expect(closeButton(page)).toHaveCount(0);
-    await expectAt(page, base);
-    await listButton(page).click();
     await expect(sortLine(page)).toHaveText('現在地から近い順 · 直線距離');
+    // 近くに登録が無いので half で開き、この画面では持ち上げる場所が無くボタンは隠れる
+    await expect(locateButton(page)).toBeHidden();
+    await page.getByRole('button', { name: '結果一覧を閉じる' }).click();
+    await expect(page.locator('#results')).toHaveCount(0);
+    await expect(locateButton(page)).toBeVisible();
     await expectAt(page, base);
 
     const stored = await page.evaluate(() =>

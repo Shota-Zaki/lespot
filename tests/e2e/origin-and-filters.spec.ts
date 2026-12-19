@@ -199,9 +199,9 @@ test.describe('with a current location far from the spot (locate controls)', () 
       await closeButton(page).click();
       await expect(closeButton(page)).toHaveCount(0);
     }
-    await page.getByTitle('現在地に戻る').click();
+    await page.locator('[data-locate-button]').click();
     await expect(closeButton(page)).toHaveCount(0);
-    await listButton(page).click();
+    // 近い順の一覧も開く（2026-12-19）
     await expect(sortLine(page)).toHaveText('現在地から近い順 · 直線距離');
     await expect.poll(() => pathOf(page)).toBe('/');
 
@@ -223,6 +223,12 @@ test.describe('with a current location far from the spot (locate controls)', () 
       .getByRole('region', { name: 'こだわり条件メニュー' })
       .getByRole('button', { name: '現在地から探す' })
       .click();
+    await expect(sortLine(page)).toHaveText('現在地から近い順 · 直線距離');
+    // スマホ幅では、押すと検索条件の面が閉じる（PC 幅は開いたまま。2026-12-19）
+    if (testInfo.project.name !== 'desktop') {
+      await expect(areaSelect(page)).toHaveCount(0);
+      await openFilters(page);
+    }
     await expect(areaSelect(page)).toHaveValue('current');
     await expect(
       areaSelect(page).locator('option', { hasText: '選んだスポット' }),
