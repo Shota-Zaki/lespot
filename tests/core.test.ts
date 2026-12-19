@@ -3088,6 +3088,106 @@ describe('toilet, desk and vending machine: negation and remarks', () => {
     },
   );
 
+  // 公衆トイレの文は断り書き付きで「あり」と読めず、ワンタップ「トイレ」が0件になっていた（2026-12-19 利用者アンケートの報告）
+  const REMARK = '公衆トイレ（OpenStreetMap上の記録）（現物・清潔さは未確認）';
+  it.each<[string[], Record<string, unknown> | undefined, boolean]>([
+    [[REMARK], undefined, true],
+    [[REMARK, '音声触知案内板あり'], { roofLevel: 'indoor' }, true],
+    [[], undefined, true],
+    [[REMARK], { toilet: true }, true],
+    [['園内は喫煙禁止', REMARK], undefined, true],
+    [[REMARK], { toilet: false }, false],
+    [['トイレなし'], undefined, false],
+    [['トイレ（故障中）'], undefined, false],
+    [[REMARK, '改修工事中'], undefined, false],
+    [['公衆トイレ（閉鎖）'], { toilet: true }, false],
+    [['トイレは使用禁止'], undefined, false],
+    [['現在は利用できません'], undefined, false],
+    ...[
+      '改修中',
+      'トイレ（改修中）',
+      'トイレは壊れています',
+      'ご利用いただけません',
+      'トイレは使用不能',
+      '使用を中止しています',
+      'トイレは立入禁止',
+      'トイレ（修繕中）',
+      'トイレ（調整中）',
+      'トイレなし・現在はコンビニのみ',
+      'トイレ×',
+      'トイレ無',
+      'トイレはなくなりました',
+      '夜間に故障しました',
+      '2026年12月20日（日曜日）から当面の間閉鎖しています',
+      '月曜日から閉鎖中',
+      '12月20日10時から使用禁止',
+      '当面の間、24時間閉鎖しています',
+      'お手洗いは閉鎖中（自販機は利用可）',
+      '便所は使用禁止、ベンチは利用可',
+      '電源設備の故障により閉鎖中',
+    ].flatMap(
+      (line): [string[], Record<string, unknown> | undefined, boolean][] => [
+        [[line], undefined, false],
+        [[line], { toilet: true }, false],
+      ],
+    ),
+    // トイレ以外の話・時間帯の閉鎖・直し終わった記載では消さない
+    ...[
+      '自販機故障中',
+      'ペット同伴の利用禁止',
+      '火気使用禁止',
+      '夜間は閉鎖',
+      '清掃のため利用できない場合があります',
+      '2026年改修済み',
+      'トイレ無料',
+      '園内はボール遊び禁止です',
+      '自転車の乗り入れ禁止',
+      '改札外からは利用できません',
+      '終電後は利用できません',
+      '閉館後は利用できません',
+      '冬季は閉鎖',
+      'トイレ内は喫煙禁止',
+      '公衆トイレ（車いす利用不可）',
+      '公衆トイレ（2020年改修）',
+      '改修工事済み',
+      '工事等により利用できない場合があります',
+      '行事や工事による規制と現地表示を優先してください',
+    ].map((line): [string[], undefined, boolean] => [
+      [REMARK, line],
+      undefined,
+      true,
+    ]),
+  ])('category toilet: %j %j → toilet %s', (facilities, amenities, toilet) => {
+    const changes = { facilities, ...(amenities ? { amenities } : {}) };
+    expect(
+      expectItemAgreement(make({ ...changes, category: 'toilet' })).toilet,
+    ).toBe(toilet);
+  });
+
+  it('reads an out-of-service note in conditions for a toilet spot', () => {
+    const toilet = (conditions: string, amenities?: Record<string, unknown>) =>
+      expectItemAgreement(
+        make({
+          category: 'toilet',
+          facilities: [REMARK],
+          conditions,
+          ...(amenities ? { amenities } : {}),
+        }),
+      ).toilet;
+    expect(toilet('故障中のため使用禁止')).toBe(false);
+    expect(toilet('公園のトイレです。現在は閉鎖中です。')).toBe(false);
+    expect(toilet('改修工事中', { toilet: true })).toBe(false);
+    expect(toilet('園内は喫煙禁止です。夜間は閉鎖します。')).toBe(true);
+    expect(toilet('詳細は https://example.com/?id=1 を参照')).toBe(true);
+  });
+
+  it('a rest spot with the same remark, or with a toilet nearby, is still not a toilet match', () => {
+    for (const line of [REMARK, '近接トイレあり（約70m圏内・OSM記録）']) {
+      const s = make({ category: 'rest', facilities: [line] });
+      expect(expectItemAgreement(s).toilet).toBe(false);
+    }
+  });
+
   it('reads 「トイレ:あり」「トイレはなし」 as item lines, so roof and power stay readable next to them', () => {
     const label = (s: Spot, kind: string) =>
       getKeyBadges(s).find((b) => b.kind === kind)?.label;

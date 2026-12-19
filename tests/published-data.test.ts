@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isFresh, parseDataset } from '../src/lib/validation';
 import { areas, defaultFilters } from '../src/lib/config';
@@ -14,6 +14,19 @@ const data = parseDataset(
 );
 
 describe('published dataset', () => {
+  it('shows every toilet spot in data/spots under the toilet quick filter', () => {
+    const toilets = readdirSync('data/spots')
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => JSON.parse(readFileSync(`data/spots/${name}`, 'utf8')))
+      .filter((s) => s.category === 'toilet');
+    expect(toilets.length).toBeGreaterThan(0);
+    // 故障・閉鎖のトイレを登録したときは、ここに理由つきで除外を足す
+    const missed = toilets.filter(
+      (s) => !getSpotAmenityTags(s).includes('トイレ'),
+    );
+    expect(missed.map((s) => s.id)).toEqual([]);
+  });
+
   it('contains no fixture, has evidence, is fresh, and has unique valid IDs', () => {
     expect(data.spots.length).toBeGreaterThan(0);
     for (const spot of data.spots) {
