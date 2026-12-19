@@ -1,0 +1,26 @@
+{
+  "id": "nagoya-tenpaku-ward-office-2026-12-05",
+  "name": "名古屋市 天白区役所",
+  "category": "rest",
+  "lat": 35.12275,
+  "lon": 136.97511,
+  "address": "名古屋市天白区島田二丁目201番地",
+  "cost": "free",
+  "conditions": "名古屋市公式ウェブサイト（2026年12月13日確認）に基づく公共庁舎です。開庁時間内の立入は無料です。開庁時間は月〜金 8:45〜17:15（祝休日・12/29〜1/3を除く。昼休みも一部窓口対応、月1回日曜午前開庁あり）。窓口手続き・来庁者優先の公共施設のため、待合・休憩スペースやトイレの利用可否・マナーは現地表示を優先してください。",
+  "facilities": [
+    "屋内公共庁舎（天白区役所・開庁時間内の立入無料・来庁者優先）",
+    "開庁時間：月〜金 8:45〜17:15（祝休日・12/29〜1/3を除く）"
+  ],
+  "sourceUrl": "https://www.city.nagoya.jp/tempaku/kurashi/1025602/1036892.html",
+  "sourceLabel": "名古屋市公式ウェブサイト：天白区役所案内",
+  "rights": "所在地・開庁時間・休業日は名古屋市公式ウェブサイト（https://www.city.nagoya.jp/tempaku/kurashi/1025602/1036892.html および https://www.city.nagoya.jp/tempaku/kurashi/1025602/1025604.html、2026-12-13確認）の事実を独自に要約（写真・本文転載なし）。代表座標はWikipedia「天白区」（CC BY-SA 4.0）を利用。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-13",
+  "validUntil": "2027-01-12",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学天白キャンパス南側エリア・天白区島田二丁目（島田橋公園すぐ近く）",
+  "seatDetail": "屋内庁舎（待合席・トイレの空き状況は現地確認）",
+  "amenities": {
+    "roofLevel": "indoor"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "kawana-park-2026-12-05",
+  "name": "川名公園",
+  "category": "rest",
+  "lat": 35.1499917,
+  "lon": 136.9494641,
+  "address": "名古屋市昭和区（川名公園周辺・記録座標 35.1499917, 136.9494641・正確な番地は未確認）",
+  "cost": "unknown",
+  "conditions": "OpenStreetMapで公園・緑地（leisure=park）として記録された「川名公園」（way 506611800）の代表地点です。公式公園一覧との個別照合が未実施のため、正確な住所・面積・料金区分は未確認としています。OSM記録上、周辺180m圏内にベンチ・公衆トイレ・水飲み場の記録があります。2026年12月5日にOverpass APIで座標を確認しました（最終編集 2023-10-15、version 8）。個別のベンチ位置・屋根有無・空席・利用条件は未確認のため、現地表示を優先してください。",
+  "facilities": [
+    "公園・緑地内の休憩スペース（川名公園代表地点。個別ベンチ位置・屋根有無・空席は未確認）",
+    "近接ベンチあり（約160m圏内・OSM記録計1基・現物未確認）",
+    "近接トイレあり（約62m圏内・計3か所・OSM記録・現物未確認）",
+    "水飲み場あり（約158m圏内・OSM記録・現物未確認）"
+  ],
+  "sourceUrl": "https://www.openstreetmap.org/way/506611800",
+  "sourceLabel": "OpenStreetMap：川名公園（way 506611800）",
+  "rights": "代表座標・名称・周辺設備タグはOpenStreetMap（https://www.openstreetmap.org/way/506611800、© OpenStreetMap contributors / ODbL 1.0：https://www.openstreetmap.org/copyright、2026-12-05 Overpass API確認）を利用。公式公園一覧との照合・現況・料金区分・空席は未確認。Googleの情報は未使用。",
+  "verifiedAt": "2026-12-05",
+  "validUntil": "2027-01-04",
+  "published": true,
+  "fixture": false,
+  "accessNote": "名城大学周辺エリア（川名公園代表地点）・約62m圏内にトイレ記録あり",
+  "seatDetail": "公園代表地点（近接ベンチ記録あり・現物未確認）",
+  "amenities": {
+    "seatingTypes": ["bench"]
+  }
+}
