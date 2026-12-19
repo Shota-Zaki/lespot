@@ -103,6 +103,9 @@ export const areas = [
   { id: 'yaba', name: '矢場町', lat: 35.1638, lon: 136.9082 },
 ] as const;
 
+/** 現在地の近く（既定の半径）に登録が無いとき、代わりに勧める半径（m）。検索条件の「直線距離」にある値 */
+export const widerRadius = 10000;
+
 export const defaultFilters = {
   query: '',
   category: 'all',

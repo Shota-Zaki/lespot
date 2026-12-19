@@ -360,7 +360,7 @@ for (const size of [
         });
       });
       await start(page);
-      await page.getByTitle('現在地に戻る').click();
+      await page.locator('[data-locate-button]').click();
       await expect(bar(page)).toContainText(UNAVAILABLE);
       await openList(page);
       await expectClear(page, LIST, UNAVAILABLE, 'half');

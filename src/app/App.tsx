@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { areas, defaultFilters } from '../lib/config';
+import { areas, defaultFilters, widerRadius } from '../lib/config';
 import {
   searchSpots,
   distanceMeters,
@@ -25,6 +25,7 @@ import { mapLinks } from '../lib/mapLinks';
 import type { Coordinates, Spot } from '../lib/validation';
 import { isSpotInViewport, type MapViewport } from '../lib/mapViewport';
 import type { Panel } from '../lib/panel';
+import { isPhoneWidth } from '../lib/phoneWidth';
 import {
   buildShareUrl,
   readSpotParam,
@@ -56,7 +57,7 @@ import { InfoPanel } from './InfoPanel';
 import { PlacePanel } from './PlacePanel';
 import { ResultsPanel } from './ResultsPanel';
 import { SubmissionPanel } from './SubmissionPanel';
-import { initialViewState, viewReducer } from './viewState';
+import { initialViewState, viewReducer, type OpenList } from './viewState';
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
@@ -93,6 +94,7 @@ export default function App() {
     cameraKey,
     cameraFit,
     anchoredId,
+    locateRequest,
   } = view;
   // 部品と地図へ渡す関数。前の state の setter と同じく、描画ごとに変わらないものにする
   const setExpanded = useCallback(
@@ -161,17 +163,27 @@ export default function App() {
     anchoredId !== null && selected === anchoredId && panel === 'place';
   // ほかのスポットを開く・閉じるなどで、起点として開いた詳細でなくなったら、ふつうの動きへ戻す
   if (anchoredId !== null && !anchoredOpen) dispatch({ type: 'clearAnchor' });
+  const today = new Date().toISOString().slice(0, 10);
   /**
-   * 現在地のコールバックが読む、いまの anchoredOpen と起点の種類。画面の更新と同時に書く（useLayoutEffect）。
-   * コールバックに閉じ込めた値だと、詳細を開いた直後に届いた現在地が古い値を見て詳細を閉じてしまう。
+   * 現在地のコールバックが読む、いまの anchoredOpen・起点の種類・待つ間の状態と、一覧の大きさを決める値。
+   * 画面の更新と同時に書く（useLayoutEffect）。コールバックに閉じ込めた値だと、詳細を開いた直後や
+   * スポットの読み込みが終わった直後に届いた現在地が、古い値を見て判断してしまう。
    */
   const anchoredOpenRef = useRef(false);
   const areaRef = useRef(area);
+  const locateRequestRef = useRef(locateRequest);
+  const listInputsRef = useRef({
+    shown: false,
+    status: data.status,
+    spots: data.spots,
+    filters,
+    today,
+  });
   useLayoutEffect(() => {
     anchoredOpenRef.current = anchoredOpen;
     areaRef.current = area;
+    locateRequestRef.current = locateRequest;
   });
-  const today = new Date().toISOString().slice(0, 10);
 
   /**
    * 知らせを出す。autoDismiss は、読み逃しても困らない知らせ（結果が画面に見えている、
@@ -241,6 +253,10 @@ export default function App() {
     }
   }
   const linkSettled = pendingLink === null && data.status === 'ready';
+  // 読み込み中に「現在地から探す」で小さく開いた一覧を、失敗したら「再試行」が見える大きさにする
+  useLayoutEffect(() => {
+    if (data.status === 'error') dispatch({ type: 'spotsFailed' });
+  }, [data.status]);
 
   useEffect(() => {
     let cancelled = false;
@@ -253,6 +269,7 @@ export default function App() {
   }, []);
 
   function openAccount(): void {
+    dispatch({ type: 'locateSuperseded', by: 'screen' });
     setAccountOpen(true);
     // ログイン中は表示を変えずに確かめ直す。いったん「確認中」に戻すと、
     // お気に入りが端末内の分に戻り、アカウントの一覧をもう一度読みに行ってしまう。
@@ -292,13 +309,34 @@ export default function App() {
     // 現在地の印と徒歩の目安だけを更新する。
     // 起点を現在地へ移すと、3kmより離れた利用者ではそのスポットが結果から外れて詳細が消える。
     if (anchoredOpenRef.current) return;
-    // 継続更新は、起点の種類が「現在地」のときだけ起点を動かす
+    const request = locateRequestRef.current;
+    // 継続更新と、待つ間に別の場所・物を選んでいたときは、起点の種類が「現在地」のときだけ起点を動かす
     // （利用者が選んだ地域・表示範囲・スポットの起点を、勝手に現在地へ変えない）
-    if (!meta.shouldFocusCamera && areaRef.current !== 'current') return;
+    if (!meta.shouldFocusCamera || request === 'markerOnly') {
+      if (areaRef.current !== 'current') return;
+      dispatch({ type: 'followLocation', point });
+      return;
+    }
     dispatch({
-      type: meta.shouldFocusCamera ? 'focusLocation' : 'followLocation',
+      type: 'focusLocation',
       point,
+      openList: request === 'openList' ? newListSize(point) : null,
     });
+  }
+  /**
+   * 現在地から近い順の一覧を開くときの大きさ（2026-12-19）。一覧がもう出ているときと PC 幅では変えない。
+   * スマホ幅で新しく開くときは、地図が見える peek。その地点の結果が0件と分かっているときだけ、
+   * 次に押すボタンが見える half にする（読み込み中は0件か分からないので peek）。
+   * 読み込みに失敗しているときも、「再試行」が見える half にする。
+   */
+  function newListSize(point: Coordinates): Exclude<OpenList, null> {
+    const list = listInputsRef.current;
+    if (list.shown || !isPhoneWidth()) return 'keep';
+    if (list.status === 'error') return 'half';
+    const empty =
+      list.status === 'ready' &&
+      searchSpots(list.spots, point, list.filters, list.today).length === 0;
+    return empty ? 'half' : 'peek';
   }
   const { locate: requestInitialLocation } = geo;
   useEffect(() => {
@@ -365,6 +403,34 @@ export default function App() {
     panel === 'submission' && !selectedSubmission ? 'closed' : panel;
   const activePanel =
     data.status === 'error' && openPanel === 'closed' ? 'results' : openPanel;
+  // newListSize が読む値（上の ref と同じく、画面の更新と同時に書く）
+  useLayoutEffect(() => {
+    listInputsRef.current = {
+      shown: activePanel === 'results',
+      status: data.status,
+      spots: data.spots,
+      filters,
+      today,
+    };
+  });
+
+  /**
+   * 現在地の近く（既定の半径）に登録が無いとき、半径を widerRadius まで広げた件数。
+   * null は、その案内を出さないとき（絞り込みあり、ほかの起点、スポットの登録が0件など）
+   */
+  const widerCount =
+    data.status === 'ready' &&
+    data.spots.length > 0 &&
+    area === 'current' &&
+    !filtered &&
+    results.length === 0
+      ? searchSpots(
+          data.spots,
+          origin,
+          { ...defaultFilters, radius: widerRadius },
+          today,
+        ).length
+      : null;
 
   /**
    * 実際に描いているパネル。activePanel が 'place' でも、スポットが結果に無ければ描かない。
@@ -525,10 +591,7 @@ export default function App() {
       origin: next,
       // スマホ幅で一覧を新しく開くときは小さい表示（peek）にし、地図の合わせ込みで近いピンが見えるようにする
       // （2026-12-11。一覧が開いていたら大きさを変えない。読み込みの失敗で出ている一覧も含む）
-      peek: Boolean(
-        activePanel !== 'results' &&
-        window.matchMedia?.('(max-width: 799px)').matches,
-      ),
+      peek: activePanel !== 'results' && isPhoneWidth(),
     });
   }
   function updateFilters(next: Filters): void {
@@ -676,6 +739,7 @@ export default function App() {
     });
   }
   function handleDockTab(tab: DockTab): void {
+    dispatch({ type: 'locateSuperseded', by: 'screen' });
     setActiveDockTab(tab);
     if (tab === 'saved') {
       setSavedOpen(true);
@@ -764,9 +828,18 @@ export default function App() {
   }
   function handleLocateReturn(): void {
     // 右下の現在地ボタンと検索条件の「現在地から探す」は、利用者が現在地へ戻る操作なので、
-    // 起点として開いたスポットの詳細を出していても現在地を優先する
-    dispatch({ type: 'returnToLocation', point: userLocation });
-    geo.locate();
+    // 起点として開いたスポットの詳細を出していても現在地を優先する。
+    // 現在地が分かっていれば、その場で近い順の一覧を開く（取り直しを待たない）。
+    // flushSync は、取得の結果がすぐ届いても handleLocated が新しい状態を読めるようにするため
+    flushSync(() =>
+      dispatch({
+        type: 'returnToLocation',
+        point: userLocation,
+        openList: userLocation ? newListSize(userLocation) : null,
+      }),
+    );
+    // 取得中なら、進行中の取得に「一覧を開く」を載せるだけにする（二重に始めない）
+    if (!geo.pending) geo.locate();
   }
 
   return (
@@ -978,6 +1051,9 @@ export default function App() {
           areaName={areaName}
           onClose={dismissPanel}
           filtered={filtered}
+          widerCount={widerCount}
+          onWiden={() => setFilters({ ...defaultFilters, radius: widerRadius })}
+          onChooseSakae={() => chooseArea('sakae')}
           onClearNotice={clearNotice}
           onFiltersChange={setFilters}
           onClearSelection={clearSelection}
@@ -1084,6 +1160,8 @@ export default function App() {
           onShowOnMap={(item) => {
             closeSubmit();
             closePanel();
+            // 現在地を待つ間でも、届いた現在地で地図を目印から動かさない
+            dispatch({ type: 'locateSuperseded', by: 'target' });
             previewedAt.current = { lat: item.lat, lon: item.lon };
             setPreview(previewedAt.current);
             showNotice(

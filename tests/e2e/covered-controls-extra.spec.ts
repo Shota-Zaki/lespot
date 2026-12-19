@@ -523,8 +523,13 @@ test.describe('with the location allowed', () => {
     await locate.click();
     await expect(page.getByRole('img', { name: '現在地' })).toBeAttached();
     await dismissNotice(page);
-    await listButton(page).click();
+    // 現在地ボタンを押すと、一覧が小さい表示（peek）で開く（2026-12-19）
     await expect(results(page)).toBeVisible();
+    await settleList(page);
+    await expectRuleNow(page, '一覧 peek');
+    const peek = await sheetHeight(page);
+    await resultsGrip(page).click();
+    await expect.poll(() => sheetHeight(page)).toBeGreaterThan(peek);
     await settleList(page);
     await expectRuleNow(page, '一覧 half');
     await results(page).locator('article h2 > button').first().click();

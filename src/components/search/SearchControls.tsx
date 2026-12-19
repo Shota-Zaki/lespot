@@ -67,6 +67,7 @@ export function SearchControls({
   const inputRef = useRef<HTMLInputElement>(null);
   const suggestionsRef = useRef<HTMLUListElement>(null);
   const controlsRef = useRef<HTMLElement>(null);
+  const filterToggleRef = useRef<HTMLButtonElement>(null);
   const hasQuery = filters.query.trim().length > 0;
   const suggestions = hasQuery
     ? spots.filter((spot) => matchesSpotQuery(spot, filters.query)).slice(0, 12)
@@ -322,6 +323,7 @@ export function SearchControls({
               </button>
             )}
             <button
+              ref={filterToggleRef}
               type="button"
               className={`${styles.searchAction} ${activeConditionCount > 0 || open ? styles.searchActionActive : ''}`}
               aria-label={
@@ -411,6 +413,9 @@ export function SearchControls({
           geo={geo}
           onLocate={onLocate}
           onShowResults={onShowResults}
+          focusFilterToggle={() =>
+            filterToggleRef.current?.focus({ preventScroll: true })
+          }
           mobileSearchOpen={mobileSearchOpen}
           areaLabelId={areaLabelId}
           categoryLabelId={categoryLabelId}

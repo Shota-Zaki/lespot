@@ -36,7 +36,7 @@ const sourceSummary = (page: Page) =>
   placeSheet(page).locator('summary', { hasText: '出典・確認日' });
 const coordinates = (page: Page) =>
   placeSheet(page).locator('details p', { hasText: '座標：' });
-const locateButton = (page: Page) => page.getByTitle('現在地に戻る');
+const locateButton = (page: Page) => page.locator('[data-locate-button]');
 
 const SPOTS = [
   { id: 'osm-bench-6344772940', name: /伏見・丸の内周辺のベンチ（07）/ },

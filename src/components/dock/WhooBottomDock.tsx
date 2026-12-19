@@ -107,7 +107,7 @@ export function WhooBottomDock({
         </button>
       </nav>
 
-      {/* 右下：現在地へ戻るボタン（ワンタップ復帰・背面地図へのイベント伝播防止） */}
+      {/* 右下：現在地から近い順に探すボタン（背面地図へのイベント伝播防止） */}
       <div
         className={`${styles.locateDock} ${locateLift !== null ? styles.locateLifted : ''}`}
         style={
@@ -129,11 +129,11 @@ export function WhooBottomDock({
           type="button"
           className={`${styles.locateButton} ${geoActive ? styles.locateActive : ''} ${geoPending ? styles.locatePending : ''} ${locateCovered ? styles.locateCovered : ''}`}
           aria-label="現在地から探す"
-          title="現在地に戻る"
+          title="現在地から近い順に探す"
           data-locate-button=""
           data-sheet-coverable=""
+          // 取得中も押せる（押したことを覚えておき、届いたら一覧を開く）。disabled にするとフォーカスも落ちる
           aria-busy={geoPending}
-          disabled={geoPending}
           onClick={(e) => {
             e.stopPropagation();
             onLocate();
@@ -176,6 +176,12 @@ export function WhooBottomDock({
               <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
             </svg>
           )}
+          <span
+            className={`${styles.label} ${styles.locateLabel}`}
+            aria-hidden="true"
+          >
+            現在地
+          </span>
         </button>
       </div>
     </>

@@ -287,8 +287,8 @@ test.describe('with a current location', () => {
     await expect(heading(page, 'ノリタケの森')).toBeVisible();
     await expect(notice(page)).toBeVisible();
     await closeButton(page).click();
-    await page.getByTitle('現在地に戻る').click();
-    await listButton(page).click();
+    await page.locator('[data-locate-button]').click();
+    // 現在地ボタンを押すと、近い順の一覧が開く（2026-12-19）
     await expect(page.locator('#results header p')).toHaveText(
       '現在地から近い順 · 直線距離',
     );
@@ -308,7 +308,7 @@ test.describe('with a current location', () => {
 
 // ---- スマホ幅で持ち上げる現在地ボタン ----
 
-const locateButton = (page: Page) => page.getByTitle('現在地に戻る');
+const locateButton = (page: Page) => page.locator('[data-locate-button]');
 const sheet = (page: Page) =>
   page.locator(
     'section[aria-labelledby="selected-place-title"], section[aria-labelledby="selected-submission-title"]',

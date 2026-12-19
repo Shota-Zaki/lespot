@@ -5,6 +5,7 @@ import {
   bar,
   closeNotice,
   listButton,
+  results,
   hasWebGl,
   intersects,
 } from './helpers';
@@ -327,7 +328,7 @@ test.describe('a tall phone (412×915)', () => {
       page.getByRole('button', { name: 'アカウント', exact: true }),
       page.getByRole('button', { name: '使い方・情報', exact: true }),
       listButton(page),
-      page.getByTitle('現在地に戻る'),
+      page.locator('[data-locate-button]'),
     ];
     let checked = 0;
     for (const control of controls) {
@@ -428,7 +429,7 @@ test.describe('a phone whose map center falls where the notice would sit above t
     );
     const controls = [
       pin,
-      page.getByTitle('現在地に戻る'),
+      page.locator('[data-locate-button]'),
       place.getByRole('button', { name: 'スポット詳細を閉じる' }),
       place.getByRole('button', { name: '詳細を見る', exact: true }),
       place.getByRole('button', { name: '保存', exact: true }),
@@ -491,7 +492,7 @@ test.describe('a short phone (320×480)', () => {
       for (const other of [
         attribution,
         dock,
-        page.getByTitle('現在地に戻る'),
+        page.locator('[data-locate-button]'),
       ]) {
         const box = (await other.boundingBox())!;
         expect(
@@ -544,18 +545,35 @@ test.describe('location', () => {
       });
     });
   }
+  /**
+   * 成功の文が role="status" に残り、近い順の一覧が開いている（2026-12-19）。
+   * スマホ幅では一覧が開くと現在地ボタンが持ち上がり、吹き出しは描かず読み上げ用（1px 角）に残る
+   */
+  async function expectLocated(page: Page) {
+    await expect(page.getByText(SUCCESS)).toHaveCount(1);
+    await expect(page.getByText(SUCCESS)).toHaveAttribute('role', 'status');
+    // PC 幅では、これまでどおり吹き出しが目に見える
+    if (page.viewportSize()!.width >= 800)
+      expect(
+        (await page.getByText(SUCCESS).boundingBox())!.width,
+      ).toBeGreaterThan(100);
+    await expect(results(page)).toBeVisible();
+    await expect(page.locator('#results header p')).toHaveText(
+      '現在地から近い順 · 直線距離',
+    );
+  }
   async function retryWithSuccess(page: Page) {
     await page.evaluate(() => {
       (window as unknown as { geoFails: boolean }).geoFails = false;
     });
-    await page.getByTitle('現在地に戻る').click();
-    await expect(page.getByTitle('現在地に戻る')).toHaveAttribute(
+    await page.locator('[data-locate-button]').click();
+    await expect(page.locator('[data-locate-button]')).toHaveAttribute(
       'aria-busy',
       'false',
     );
   }
 
-  test('a retry that succeeds removes the failure notice and shows the success bubble', async ({
+  test('a retry that succeeds removes the failure notice and leaves the success message', async ({
     page,
   }) => {
     await fakeGeolocation(page);
@@ -566,10 +584,9 @@ test.describe('location', () => {
     await expect(page.getByText(UNAVAILABLE)).toHaveCount(1);
 
     await retryWithSuccess(page);
-    // 失敗の知らせは無くなり、成功の吹き出しが見える。失敗の文はどこにも残らない
+    // 失敗の知らせは無くなり、成功の文に替わって一覧が開く。失敗の文はどこにも残らない
     await expect(bar(page)).toHaveCount(0);
-    await expect(page.getByText(SUCCESS)).toBeVisible();
-    await expect(page.getByText(SUCCESS)).toHaveAttribute('role', 'status');
+    await expectLocated(page);
     await expect(page.getByText(UNAVAILABLE)).toHaveCount(0);
     // 前の知らせの8秒がたっても、何も起きない（成功の吹き出しは 3.5 秒で消える）
     await page.clock.fastForward(8000);
@@ -589,9 +606,9 @@ test.describe('location', () => {
     await retryWithSuccess(page);
     await expect(bar(page)).toHaveCount(1);
     await expect(bar(page)).toContainText(NOT_FOUND);
-    // × で閉じると、成功の吹き出しが見える
+    // × で閉じると、成功の文が出る
     await closeNotice(page).click();
     await expect(bar(page)).toHaveCount(0);
-    await expect(page.getByText(SUCCESS)).toBeVisible();
+    await expectLocated(page);
   });
 });

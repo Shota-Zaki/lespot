@@ -106,6 +106,7 @@ export function useLocateLift({
    * 持ち上げた現在地ボタンの箱に、地図のピン（スポット・利用者の投稿）のアイコンの箱が重なる間だけ true。
    * ボタンがピンを覆って、ピンを押すつもりで現在地の取得が動かないよう、locateCovered と同じく隠す。
    * 位置（locateLift）は変えない。キーボードのフォーカスがある間（:focus-visible）は隠さない。
+   * それ以外のフォーカス（タップした後）があれば、シートの見出しへ移してから隠す。
    * 測るのは画面上の箱だけで、座標はどこにも書かない。PC の幅では CSS（799px 以下だけ）が使わない。
    */
   const [locateOverPin, setLocateOverPin] = useState(false);
@@ -137,7 +138,13 @@ export function useLocateLift({
       // キーボードで選んでいる間に隠すと、フォーカスが失われるので隠さない
       const keyboardFocused =
         document.activeElement === button && button.matches(':focus-visible');
-      setLocateOverPin(covers && !keyboardFocused);
+      const hides = covers && !keyboardFocused;
+      // タップした直後など、隠すボタンにフォーカスがあれば、先にシートの見出しへ移す（body に落とさない）
+      if (hides && document.activeElement === button)
+        panelRef.current
+          ?.querySelector<HTMLElement>('h2[tabindex="-1"]')
+          ?.focus({ preventScroll: true });
+      setLocateOverPin(hides);
     };
     measure();
     // ピンは地図（子）の描画の後の effect で作り直されるので、次の描画の前にもう一度測る
@@ -152,7 +159,7 @@ export function useLocateLift({
       phone?.removeEventListener('change', measure);
     };
     // 地図の移動の終わり（mapCenter）とピンの作り直し（results・submissions）のたびに測り直す
-  }, [appliedLocateLift, mapCenter, results, submissions]);
+  }, [appliedLocateLift, mapCenter, results, submissions, panelRef]);
 
   return { appliedLocateLift, locateCovered, locateOverPin };
 }

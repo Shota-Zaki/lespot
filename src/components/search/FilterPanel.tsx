@@ -1,5 +1,6 @@
 import { areas, categories } from '../../lib/config';
 import { toggleMultiFilterOption, type Filters } from '../../lib/search';
+import { isPhoneWidth } from '../../lib/phoneWidth';
 import type { useGeolocation } from '../../hooks/useGeolocation';
 import {
   AC_LEVEL_OPTIONS,
@@ -65,6 +66,7 @@ export function FilterPanel({
   geo,
   onLocate,
   onShowResults,
+  focusFilterToggle,
   mobileSearchOpen,
   areaLabelId,
   categoryLabelId,
@@ -83,6 +85,8 @@ export function FilterPanel({
   geo: ReturnType<typeof useGeolocation>;
   onLocate: () => void;
   onShowResults: () => void;
+  /** 「検索条件を開く」ボタンへフォーカスを移す（この面を閉じるとき） */
+  focusFilterToggle: () => void;
   mobileSearchOpen: boolean;
   areaLabelId: string;
   categoryLabelId: string;
@@ -103,6 +107,24 @@ export function FilterPanel({
   const seatCapacities = filters.seatCapacities ?? [];
   const smokingAreas = filters.smokingAreas ?? [];
   const stayDurations = filters.stayDurations ?? [];
+
+  function closePanel(): void {
+    setOpen(false);
+    setMobileSearchOpen(false);
+    setSuggestionsOpen(false);
+  }
+  /**
+   * 「現在地から探す」。スマホ幅では、この面が開いたままだと一覧を覆うので先に閉じる（PC 幅は開いたまま）。
+   * 閉じてから onLocate を呼ぶ順にする。逆だと、消えるこのボタンが一覧を「開いた元」になり、
+   * フォーカスが body に落ちる
+   */
+  function locateFromFilters(): void {
+    if (isPhoneWidth()) {
+      focusFilterToggle();
+      closePanel();
+    }
+    onLocate();
+  }
 
   return (
     <div
@@ -137,8 +159,7 @@ export function FilterPanel({
         <button
           type="button"
           className={styles.locate}
-          onClick={onLocate}
-          disabled={geo.pending}
+          onClick={locateFromFilters}
         >
           {geo.pending ? '取得中…' : '現在地から探す'}
         </button>
@@ -377,9 +398,7 @@ export function FilterPanel({
           type="button"
           className={styles.applyButton}
           onClick={() => {
-            setOpen(false);
-            setMobileSearchOpen(false);
-            setSuggestionsOpen(false);
+            closePanel();
             onShowResults();
           }}
         >
