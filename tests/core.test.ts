@@ -3125,6 +3125,12 @@ describe('toilet, desk and vending machine: negation and remarks', () => {
       'お手洗いは閉鎖中（自販機は利用可）',
       '便所は使用禁止、ベンチは利用可',
       '電源設備の故障により閉鎖中',
+      '2027年3月31日（水曜日）まで閉鎖しています',
+      '12月25日（金曜日）まで使用禁止',
+      '改修工事を実施しています',
+      '2027年3月まで改修工事を行っています',
+      'ご利用になれません',
+      'ご使用になれません',
     ].flatMap(
       (line): [string[], Record<string, unknown> | undefined, boolean][] => [
         [[line], undefined, false],
