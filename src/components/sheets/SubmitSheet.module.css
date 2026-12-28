@@ -22,18 +22,18 @@
 .tab {
   min-height: 40px;
   padding: 6px 10px;
-  border: 1px solid #d5e0de;
-  border-radius: 12px;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
   background: #ffffff;
   color: #344246;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .tab[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: #06625a;
+  border-color: var(--accent-container);
+  background: var(--accent-container);
+  color: var(--on-accent-container);
 }
 
 .form {
@@ -42,9 +42,9 @@
 
 .place {
   padding: 10px 12px;
-  border: 1px solid #dfeae8;
-  border-radius: 12px;
-  background: #f8fbfa;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface-container);
   font-size: 0.8rem;
   color: var(--text);
 }
@@ -60,7 +60,7 @@
   display: block;
   margin: 10px 0 4px;
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -68,8 +68,8 @@
   width: 100%;
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid #cfdcd9;
-  border-radius: 10px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
   background: #ffffff;
   color: var(--text);
   font: inherit;
@@ -86,11 +86,11 @@ textarea.input {
   min-height: 44px;
   padding: 9px 14px;
   border: 1px solid var(--accent);
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--accent);
   color: #ffffff;
-  font-size: 0.86rem;
-  font-weight: 750;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 /* 共通の button:hover（薄い背景）に負けると、白い文字が読めなくなる */
@@ -107,7 +107,7 @@ textarea.input {
 .listTitle {
   margin: 14px 0 0;
   font-size: 0.8rem;
-  font-weight: 750;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -122,8 +122,8 @@ textarea.input {
 
 .item {
   padding: 10px 12px;
-  border: 1px solid #e0e9e7;
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
   background: #ffffff;
 }
 
@@ -160,12 +160,12 @@ textarea.input {
 .secondary {
   min-height: 36px;
   padding: 5px 11px;
-  border: 1px solid #d5e0de;
-  border-radius: 10px;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
   background: #ffffff;
   color: #344246;
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .secondary[aria-pressed='true'] {

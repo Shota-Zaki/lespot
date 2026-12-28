@@ -8,15 +8,36 @@ import {
   type SearchResult,
 } from '../../lib/search';
 import { isFresh } from '../../lib/validation';
+import { PIN_THEMES, resolvePinGenre, type PinGenre } from '../../lib/pinTheme';
+import { Icon } from '../ui/Icon';
 import { KeyBadges } from './KeyBadges';
 import { ReviewSection } from './ReviewSection';
 import { SpotActions } from './SpotActions';
 import { SpotPhotoGallery } from './SpotPhotoGallery';
 import styles from './SpotCard.module.css';
 
+/** 種類の記号（地図のピンと同じ図形）。白で描く */
+function GenreGlyph({ genre }: { genre: PinGenre }) {
+  const { glyph } = PIN_THEMES[genre];
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" focusable="false">
+      {glyph.fill && <path d={glyph.fill} fill="#ffffff" />}
+      {glyph.stroke && (
+        <path
+          d={glyph.stroke}
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  );
+}
+
 export function SpotCard({
   result,
-  index,
   selected,
   onSelect,
   onShowMap,
@@ -29,7 +50,6 @@ export function SpotCard({
   onRequestLogin,
 }: {
   result: SearchResult;
-  index: number;
   selected: boolean;
   onSelect: () => void;
   onShowMap: () => void;
@@ -46,6 +66,7 @@ export function SpotCard({
 }) {
   const { spot, fromUser } = result;
   const fresh = isFresh(spot, today);
+  const genre = resolvePinGenre(spot, today);
   const keyBadges = getKeyBadges(spot);
   const amenityTags = getExtraAmenityTags(spot);
   const isDetail = mode === 'detail';
@@ -72,8 +93,12 @@ export function SpotCard({
               </strong>
             </span>
           ) : (
-            <span aria-hidden="true" className={styles.number}>
-              {index + 1}
+            <span
+              aria-hidden="true"
+              className={styles.genreIcon}
+              data-genre={genre}
+            >
+              <GenreGlyph genre={genre} />
             </span>
           ))}
         <div className={styles.content}>
@@ -112,10 +137,14 @@ export function SpotCard({
               )}
               {spot.accessNote ? (
                 <p className={styles.accessExcerpt}>
-                  📍 行き方：{spot.accessNote}
+                  <Icon name="place" size={16} />
+                  行き方：{spot.accessNote}
                 </p>
               ) : (
-                <p className={styles.address}>📍 {spot.address}</p>
+                <p className={styles.address}>
+                  <Icon name="place" size={16} />
+                  {spot.address}
+                </p>
               )}
             </>
           )}
@@ -128,7 +157,8 @@ export function SpotCard({
               {/* ② 目印・行き方メモボックス */}
               <div className={styles.accessBox}>
                 <strong className={styles.accessBoxLabel}>
-                  📍 行き方・目印
+                  <Icon name="place" size={16} />
+                  行き方・目印
                 </strong>
                 <p className={styles.accessBoxText}>
                   {spot.accessNote ?? `${spot.address}（行き方・目印は未確認）`}

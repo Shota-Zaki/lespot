@@ -45,10 +45,17 @@ Feature parity with all of Google Maps (global POI index, turn-by-turn navigatio
 
 ## Design tokens and motion
 
-- Functional teal #08796f; white overlay surfaces; dark #20282b text; subdued #667278 metadata; self-hosted OpenFreeMap Bright map base without parking or bus stops (2026-12-06, replaces the earlier light neutral road-only base; see `docs/DECISIONS.md`).
+- Functional teal #08796f; white overlay surfaces; dark #20282b text; subdued #566268 metadata (2026-12-28, was #667278; keeps 4.5:1 on the tinted surfaces); self-hosted OpenFreeMap Bright map base without parking or bus stops (2026-12-06, replaces the earlier light neutral road-only base; see `docs/DECISIONS.md`).
 - Pin category colours (`src/styles/tokens.css`, 2026-12-11; white symbol contrast in brackets): `--pin-rest` #08796f (5.28:1), `--pin-smoking` #6d4c41 (7.61:1), `--pin-toilet` #1d4ed8 (6.70:1), `--pin-charging` #a21caf (6.32:1), `--pin-cafe` #b45309 (5.02:1), `--pin-stale` #5f6368 (6.05:1). The colour is chosen by `data-pin-genre` (`src/components/map/PinShape.module.css`); the TypeScript side keeps only the symbol shapes. User post pin purple `--submission-pin` #5b3fa8 and current location blue `--user-location` #1a73e8 (shared by the map and the legend).
 - System Japanese typography, 14-16px UI and 16-18px titles. Controls >=44px touch targets.
-- Floating search: corner radius ~13px, 54px height. Sheets: 12px desktop, 18px upper mobile corners. Tiny soft shadows only for map readability.
+- Google-style surface pass (2026-12-28, see `docs/DECISIONS.md`; references are Google Maps and Material 3, but LeSpot keeps its own teal, mark and self-drawn icons in `src/components/ui/Icon.tsx`):
+  - Shape: floating search is a full pill (54px height); panels and sheets 28px (upper corners only on phones); cards inside panels 12-20px; actions, quick filters and the locate/dock controls are pills or 20-28px; badges and the choices in the filter drawer 8px.
+  - Colour: panels are opaque white. Sections are separated by tinted surfaces (`--surface-container`, `--surface-container-high`), not by borders. A selected quick filter, drawer choice or dock icon uses `--accent-container` with `--on-accent-container` text. Solid teal is for the one main action (walking route in the place sheet, 「この条件で探す」) and the open list button.
+  - Elevation: only two shadows, `--elevation-1` (controls on the map) and `--elevation-2` (panels, sheets, notices).
+  - Type: 600 for titles, 500 for controls, 400 for the rest; search input 16px.
+  - Icons sit next to the visible text and never replace it: quick filters, place actions, 「このエリアを検索」, address lines. The place actions drop them below 375px and in phone landscape so the sheet does not grow by a row.
+  - List cards show the spot's category symbol in its pin colour (or the walking time when the location is known) instead of a rank number, which matched nothing on the map. In the list the conditions are cut at two lines and the facilities at one; the full text is in 「詳細を見る」.
+  - The place sheet, the list and the dock keep their earlier measured sizes, because the notice, locate button and map-fit placement depend on them.
 - No marketing hero, no badges for decorative emphasis, no fake cartographic background, no bento layout, no large ornamental text, no fixed white frame.
 - Support keyboard focus, aria labels, reduced motion, 320px mobile width, 390px phones, 800-1024px tablets and 1280px desktops.
 
