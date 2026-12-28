@@ -12,12 +12,15 @@
   border-bottom: 0;
 }
 
-.selected {
-  background: var(--accent-soft);
-}
-
 .card:hover {
   background: #fafcfb;
+}
+
+/* 選択中は左の線で示す（面に色を付けると、薄い緑のバッジとボタンが溶けて見えなくなる）。hover でも消さない */
+.selected,
+.selected:hover {
+  background: #fff;
+  box-shadow: inset 4px 0 var(--accent);
 }
 
 .detailCard:hover {

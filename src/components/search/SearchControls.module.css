@@ -328,9 +328,6 @@
   list-style: none;
 }
 
-.mobileHistoryListItem {
-}
-
 .mobileResultButton {
   display: flex;
   align-items: center;
@@ -496,6 +493,11 @@
   padding: 8px 16px;
 }
 
+.locate:hover {
+  background: var(--accent-container);
+  color: var(--on-accent-container);
+}
+
 .sectionBlock {
   display: flex;
   flex-direction: column;
@@ -607,6 +609,11 @@
 
   .locate {
     width: 100%;
+  }
+
+  /* 文字を拡大すると1行に入らないので、折り返す */
+  .applyButton {
+    white-space: normal;
   }
 
   .drawerFooter {

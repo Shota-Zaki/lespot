@@ -50,7 +50,7 @@
   outline-offset: 2px;
 }
 
-.active,
+.dockButton.active,
 .dockButton.active:hover {
   background: transparent;
   color: var(--on-accent-container);

@@ -383,8 +383,14 @@
   font-size: 0.8125rem;
   font-weight: 500;
   text-decoration: none;
+  max-width: 100%;
   padding: 7px 12px 7px 9px;
   white-space: nowrap;
+}
+
+/* 文字を拡大したとき、シートからはみ出さずに折り返す */
+.placeActions a {
+  white-space: normal;
 }
 
 .directions {
@@ -406,8 +412,9 @@
   background: var(--accent-container);
 }
 
-/* 狭い画面と横向きのスマホでは、アイコンを省いて段を増やさない（詳細を読める高さを減らさないため） */
-@media (max-width: 374px), (max-width: 799px) and (orientation: landscape) {
+/* 狭い画面と横向きのスマホでは、アイコンを省いて段を増やさない（詳細を読める高さを減らさないため）。
+   幅は em で書き、文字を拡大したときにも省く（23.375em = 374px） */
+@media (max-width: 23.375em), (max-width: 799px) and (orientation: landscape) {
   .placeActions svg {
     display: none;
   }
