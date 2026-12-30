@@ -1,12 +1,24 @@
 :root {
   --text: #20282b;
-  --muted: #667278;
+  --muted: #566268;
   --accent: #08796f;
   --accent-soft: #e5f3f1;
   --background: #f3f5f5;
   --surface: #fff;
   --border: #e2e7e8;
-  --radius: 10px;
+  /* 面の段（影の代わりに、薄い面の色で区切る）と、ボタン・入力の枠 */
+  --surface-container: #f1f5f4;
+  --surface-container-high: #ebf0ef;
+  --outline: #c3cccb;
+  /* 選択中の部品（チップ・下のバー）の面と文字 */
+  --accent-container: #bfe6e0;
+  --on-accent-container: #00423c;
+  /* 地図の上に浮かぶ部品の影。1：検索欄・ボタン・チップ、2：パネル・シート */
+  --elevation-1:
+    0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 4px 1px rgba(60, 64, 67, 0.15);
+  --elevation-2:
+    0 1px 3px rgba(60, 64, 67, 0.24), 0 4px 12px 3px rgba(60, 64, 67, 0.15);
+  --radius: 12px;
   /* 地図のピンの種類の色（内側の丸。白い記号との比はどれも 4.5:1 以上。design.md の Design tokens） */
   --pin-rest: #08796f;
   --pin-smoking: #6d4c41;

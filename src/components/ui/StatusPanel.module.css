@@ -1,15 +1,17 @@
 .panel {
   padding: clamp(24px, 4vw, 36px);
-  border: 1px dashed #b8d5bd;
-  border-radius: var(--radius);
-  background: #f7fbf6;
-  color: #56705c;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface-container);
+  color: #4b585b;
+  margin: 0 16px 16px;
 }
 
 .title {
   margin-top: 0;
   /* h2・h3 のどちらでも、以前の h3 と同じ余白にする */
   margin-bottom: 1em;
-  color: #2b4f38;
+  color: var(--text);
   font-size: 1rem;
+  font-weight: 500;
 }

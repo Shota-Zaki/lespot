@@ -31,7 +31,6 @@ export function SpotList({
         <SpotCard
           key={result.spot.id}
           result={result}
-          index={index}
           selected={selected === result.spot.id}
           onSelect={() => onSelect(result.spot.id)}
           onShowMap={() => onShowMap(result.spot.id)}

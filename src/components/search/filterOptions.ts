@@ -24,6 +24,7 @@ import type {
   StayDuration,
   WifiLevel,
 } from '../../lib/validation';
+import type { IconName } from '../ui/Icon';
 
 export type QuickChipKey =
   | 'freeOnly'
@@ -38,18 +39,35 @@ export const QUICK_AMENITY_CHIPS: ReadonlyArray<{
   key: QuickChipKey;
   shortLabel: string;
   detailLabel: string;
+  icon: IconName;
 }> = [
-  { key: 'freeOnly', shortLabel: '無料', detailLabel: '無料のみ' },
+  { key: 'freeOnly', shortLabel: '無料', detailLabel: '無料のみ', icon: 'yen' },
   {
     key: 'smokingSpace',
     shortLabel: '喫煙スペース',
     detailLabel: '喫煙スペースあり',
+    icon: 'smoking',
   },
-  { key: 'indoor', shortLabel: '屋内', detailLabel: '屋内（屋根付き）' },
-  { key: 'toilet', shortLabel: 'トイレ', detailLabel: 'トイレあり' },
-  { key: 'power', shortLabel: '充電', detailLabel: '充電あり' },
-  { key: 'desk', shortLabel: '机あり', detailLabel: '机あり' },
-  { key: 'vendingMachine', shortLabel: '自販機', detailLabel: '自販機あり' },
+  {
+    key: 'indoor',
+    shortLabel: '屋内',
+    detailLabel: '屋内（屋根付き）',
+    icon: 'roof',
+  },
+  {
+    key: 'toilet',
+    shortLabel: 'トイレ',
+    detailLabel: 'トイレあり',
+    icon: 'toilet',
+  },
+  { key: 'power', shortLabel: '充電', detailLabel: '充電あり', icon: 'power' },
+  { key: 'desk', shortLabel: '机あり', detailLabel: '机あり', icon: 'desk' },
+  {
+    key: 'vendingMachine',
+    shortLabel: '自販機',
+    detailLabel: '自販機あり',
+    icon: 'vending',
+  },
 ];
 
 export const SEATING_TYPE_OPTIONS: ReadonlyArray<{

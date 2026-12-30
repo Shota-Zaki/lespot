@@ -58,6 +58,7 @@ import { PlacePanel } from './PlacePanel';
 import { ResultsPanel } from './ResultsPanel';
 import { SubmissionPanel } from './SubmissionPanel';
 import { initialViewState, viewReducer, type OpenList } from './viewState';
+import { Icon } from '../components/ui/Icon';
 import styles from './App.module.css';
 
 const MapView = lazy(() => import('../components/map/MapView'));
@@ -902,6 +903,7 @@ export default function App() {
           data-sheet-coverable=""
           onClick={searchHere}
         >
+          <Icon name="search" size={16} />
           このエリアを検索
         </button>
       )}
@@ -1083,7 +1085,6 @@ export default function App() {
           onToggleFavorite={toggleFavorite}
           onShare={shareSpot}
           onOpenInList={openSelectedInList}
-          results={results}
           hasUserLocation={hasUserLocation}
           today={today}
           signedIn={signedIn}

@@ -150,7 +150,7 @@ export function SearchSuggestions({
 
           <ul className={styles.mobileResultList} aria-label="検索履歴">
             {searchHistory.map((item) => (
-              <li key={item.id} className={styles.mobileHistoryListItem}>
+              <li key={item.id}>
                 <button
                   type="button"
                   className={styles.mobileResultButton}
@@ -179,10 +179,7 @@ export function SearchSuggestions({
               </li>
             ))}
             {supplementarySpots.map((spot) => (
-              <li
-                key={`spot-history-${spot.id}`}
-                className={styles.mobileHistoryListItem}
-              >
+              <li key={`spot-history-${spot.id}`}>
                 {/* 履歴の行と同じく、ふつうのボタンにする（一覧は listbox ではないため） */}
                 <button
                   type="button"

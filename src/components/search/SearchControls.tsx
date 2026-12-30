@@ -11,6 +11,7 @@ import {
   saveSearchHistory,
   type SearchHistoryItem,
 } from './searchHistory';
+import { Icon } from '../ui/Icon';
 import styles from './SearchControls.module.css';
 
 function isMobilePortraitViewport(): boolean {
@@ -376,6 +377,7 @@ export function SearchControls({
                 aria-pressed={Boolean(filters[chip.key])}
                 onClick={() => toggleQuickChip(chip.key)}
               >
+                <Icon name={chip.icon} size={16} />
                 {chip.shortLabel}
               </button>
             ))}

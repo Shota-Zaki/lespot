@@ -13,7 +13,14 @@ body {
   background: var(--background);
   color: var(--text);
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans JP', sans-serif;
+    Roboto,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'Noto Sans JP',
+    'Hiragino Sans',
+    'Yu Gothic UI',
+    sans-serif;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -35,7 +42,7 @@ input {
   min-height: 44px;
   max-width: 100%;
   border-radius: 8px;
-  border: 1px solid #d2dbdd;
+  border: 1px solid var(--outline);
   padding: 8px 10px;
   background: white;
   color: var(--text);
@@ -64,11 +71,11 @@ label {
   gap: 5px;
   color: #45545a;
   font-size: 0.76rem;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 :focus-visible {
-  outline: 3px solid #e3a463;
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -149,10 +156,14 @@ p {
     cursor: ns-resize;
   }
 
+  .sheetGrip:hover {
+    background: white;
+  }
+
   .sheetGrip > span {
     height: 4px;
-    width: 38px;
+    width: 32px;
     border-radius: 4px;
-    background: #d4dbdd;
+    background: #a9b3b4;
   }
 }

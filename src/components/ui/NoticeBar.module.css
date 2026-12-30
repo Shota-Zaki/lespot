@@ -13,13 +13,13 @@
   width: max-content;
   max-width: 288px;
   padding: 10px 14px;
-  border-radius: 16px;
-  background: #172625;
+  border-radius: 12px;
+  background: #2d3132;
   color: #ffffff;
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.45;
-  box-shadow: 0 8px 24px rgba(15, 25, 27, 0.28);
+  box-shadow: var(--elevation-2);
 }
 
 /* 「通知を閉じる」。押せる範囲は 44×44px の四角。見た目は直径 22px の円で、背景に描く。
@@ -43,6 +43,11 @@
   );
   color: #ffffff;
   font-size: 0.95rem;
+}
+
+/* 暗い面の上なので、フォーカスの枠も明るくする */
+.close:focus-visible {
+  outline-color: #8fd8ce;
 }
 
 .close:hover {
