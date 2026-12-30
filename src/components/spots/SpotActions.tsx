@@ -1,5 +1,6 @@
 import type { Spot } from '../../lib/validation';
 import { mapLinks } from '../../lib/mapLinks';
+import { Icon } from '../ui/Icon';
 import styles from './SpotCard.module.css';
 
 export function SpotActions({ spot }: { spot: Spot }) {
@@ -15,6 +16,7 @@ export function SpotActions({ spot }: { spot: Spot }) {
           target="_blank"
           rel="noopener noreferrer"
         >
+          <Icon name="directions" />
           Googleマップで徒歩ルート
           <span className="srOnly">（新しいタブ）</span>
         </a>

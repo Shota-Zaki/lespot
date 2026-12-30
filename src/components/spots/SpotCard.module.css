@@ -4,7 +4,7 @@
 
 .card {
   background: #fff;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 8px solid var(--surface-container);
   scroll-margin-top: 12px;
 }
 
@@ -12,13 +12,15 @@
   border-bottom: 0;
 }
 
-.selected {
-  background: #f1f8f7;
-  box-shadow: inset 3px 0 var(--accent);
+.card:hover {
+  background: #fafcfb;
 }
 
-.card:hover {
-  background: #f8fbfa;
+/* 選択中は左の線で示す（面に色を付けると、薄い緑のバッジとボタンが溶けて見えなくなる）。hover でも消さない */
+.selected,
+.selected:hover {
+  background: #fff;
+  box-shadow: inset 4px 0 var(--accent);
 }
 
 .detailCard:hover {
@@ -32,20 +34,35 @@
   padding: 16px 18px 14px;
 }
 
-.number {
+/* 種類の記号。地図のピンの内側の丸と同じ色・同じ記号 */
+.genreIcon {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  height: 28px;
-  width: 28px;
-  margin-top: 2px;
-  background: var(--accent);
-  color: white;
-  border: 2px solid white;
-  outline: 1px solid #95c6c1;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  font-size: 0.76rem;
-  font-weight: 750;
+  background: var(--pin-stale);
+}
+
+.genreIcon[data-genre='rest'] {
+  background: var(--pin-rest);
+}
+
+.genreIcon[data-genre='smoking'] {
+  background: var(--pin-smoking);
+}
+
+.genreIcon[data-genre='toilet'] {
+  background: var(--pin-toilet);
+}
+
+.genreIcon[data-genre='charging'] {
+  background: var(--pin-charging);
+}
+
+.genreIcon[data-genre='cafe'] {
+  background: var(--pin-cafe);
 }
 
 .content {
@@ -55,7 +72,7 @@
 
 .content h2 {
   margin: 0;
-  font-size: 1.01rem;
+  font-size: 1rem;
   line-height: 1.36;
 }
 
@@ -66,7 +83,7 @@
   background: transparent;
   text-align: left;
   font-size: inherit;
-  font-weight: 760;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -81,20 +98,17 @@
   flex-wrap: wrap;
   gap: 6px 10px;
   margin: 3px 0 8px;
-  color: #4f5c61;
-  font-size: 0.76rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
 }
 
 .walkingDistanceBadge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: #e8f0fe;
-  color: #174ea6;
-  border: 1px solid #c2d7fa;
-  font-size: 0.72rem;
-  font-weight: 750;
+  padding: 0;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1.4;
 }
 
@@ -111,19 +125,18 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 6px;
-  background: #f4f8f7;
-  border: 1px solid #dce6e4;
+  border-radius: 8px;
+  background: var(--surface-container);
   color: #354448;
-  font-size: 0.7rem;
-  font-weight: 650;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .accessExcerpt {
   margin: 0;
-  color: #1f3330;
-  font-size: 0.77rem;
-  font-weight: 650;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -132,32 +145,39 @@
 .address {
   margin: 0;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.accessExcerpt svg,
+.address svg {
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+
 .accessBox {
-  padding: 10px 13px;
+  padding: 14px 16px;
   margin-bottom: 12px;
-  border-radius: 10px;
-  background: #f1f8f7;
-  border-left: 4px solid var(--accent);
+  border-radius: 16px;
+  background: var(--surface-container);
 }
 
 .accessBoxLabel {
-  display: block;
-  font-size: 0.75rem;
-  font-weight: 800;
+  display: flex;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--accent);
   margin-bottom: 3px;
+  align-items: center;
+  gap: 5px;
 }
 
 .accessBoxText {
   margin: 0;
-  font-size: 0.81rem;
-  font-weight: 650;
+  font-size: 0.875rem;
+  font-weight: 400;
   color: var(--text);
   line-height: 1.5;
 }
@@ -177,24 +197,31 @@
 }
 
 .seatDetailText {
-  font-size: 0.79rem;
-  font-weight: 700;
-  color: #2c3a3e;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .conditions,
 .facilities {
   margin: 8px 0 0;
-  color: #556367;
-  font-size: 0.77rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
+/* 一覧では、条件は2行・設備は1行に収める（全文は「詳細を見る」で出る） */
 .conditions {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   overflow: hidden;
+}
+
+.facilities {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .detailCard .conditions {
@@ -202,8 +229,9 @@
   overflow: visible;
 }
 
-.facilities {
-  color: #647175;
+.detailCard .facilities {
+  overflow: visible;
+  white-space: normal;
 }
 
 .expiredNote {
@@ -222,17 +250,17 @@
 
 .mapButton {
   min-height: 38px;
-  padding: 6px 12px;
-  border-radius: 11px;
+  padding: 6px 14px;
+  border-radius: 999px;
   color: var(--accent);
-  border: 1px solid #b5d3ce;
+  border: 1px solid var(--outline);
   background: #fff;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .mapButton:hover {
-  background: #eef7f5;
+  background: var(--surface-container-high);
 }
 
 .actions {
@@ -240,7 +268,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .walkingPrimary {
@@ -248,18 +276,19 @@
   align-items: center;
   justify-content: center;
   min-height: 38px;
-  padding: 7px 14px;
-  border-radius: 11px;
-  background: var(--accent);
-  color: #ffffff;
-  font-size: 0.76rem;
-  font-weight: 750;
+  padding: 7px 16px 7px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--on-accent-container);
+  font-size: 0.8125rem;
+  font-weight: 500;
   text-decoration: none;
+  gap: 6px;
 }
 
 .walkingPrimary:hover {
-  background: #06635b;
-  color: #ffffff;
+  background: var(--accent-container);
+  color: var(--on-accent-container);
 }
 
 .moreLinks {
@@ -271,7 +300,7 @@
   display: flex;
   align-items: center;
   min-height: 36px;
-  font-weight: 650;
+  font-weight: 500;
   list-style: none;
   cursor: pointer;
 }
@@ -288,7 +317,7 @@
 }
 
 .moreLinksBody a {
-  font-size: 0.77rem;
+  font-size: 0.8125rem;
   color: var(--accent);
 }
 
@@ -297,16 +326,14 @@
   flex-direction: column;
   gap: 8px;
   margin: 14px 0 10px;
-  padding-top: 12px;
-  border-top: 1px solid #edf1f0;
+  padding-top: 0;
 }
 
 .source {
-  border-top: 1px solid #edf0f1;
   padding-top: 3px;
-  margin-top: 10px;
+  margin-top: 4px;
   color: var(--muted);
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 
@@ -338,7 +365,7 @@
   flex-shrink: 0;
   min-width: 54px;
   padding: 5px 4px;
-  border-radius: 10px;
+  border-radius: 16px;
   background: var(--accent-soft);
   color: #05584f;
   line-height: 1.1;
@@ -356,15 +383,15 @@
 
 .walkTimeValue {
   font-size: 1.02rem;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .nearestLabel {
   margin: 0 0 2px;
   color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .straightDistance {
@@ -375,7 +402,7 @@
 .walkNote {
   display: var(--walk-note-display, block);
   margin: 0;
-  padding: 8px 18px;
+  padding: 0 18px 4px;
   color: var(--muted);
   font-size: 0.72rem;
   line-height: 1.5;

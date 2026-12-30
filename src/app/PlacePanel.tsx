@@ -7,6 +7,7 @@ import type { Favorites } from '../hooks/useFavorites';
 import { KeyBadges } from '../components/spots/KeyBadges';
 import { SpotCard } from '../components/spots/SpotCard';
 import { SheetGrip } from '../components/ui/SheetGrip';
+import { Icon } from '../components/ui/Icon';
 import styles from './App.module.css';
 
 /** 地図や一覧で選んだスポットの詳細パネル（「詳細を見る」で開く）。状態は持たない */
@@ -26,7 +27,6 @@ export function PlacePanel({
   onToggleFavorite: toggleFavorite,
   onShare: shareSpot,
   onOpenInList: openSelectedInList,
-  results,
   hasUserLocation,
   today,
   signedIn,
@@ -50,7 +50,6 @@ export function PlacePanel({
   onToggleFavorite: (spotId: string) => void;
   onShare: (spot: Spot) => Promise<void>;
   onOpenInList: () => void;
-  results: SearchResult[];
   hasUserLocation: boolean;
   today: string;
   signedIn: boolean;
@@ -89,9 +88,10 @@ export function PlacePanel({
             </ul>
           )}
           <p className={styles.peekAccess}>
+            <Icon name="place" size={16} />
             {selectedResult.spot.accessNote
-              ? `📍 行き方：${selectedResult.spot.accessNote}`
-              : `📍 ${selectedResult.spot.address}`}
+              ? `行き方：${selectedResult.spot.accessNote}`
+              : selectedResult.spot.address}
           </p>
         </div>
         <button
@@ -110,6 +110,7 @@ export function PlacePanel({
             target="_blank"
             rel="noopener noreferrer"
           >
+            <Icon name="directions" />
             Googleマップで徒歩ルート
             <span className="srOnly">（新しいタブ）</span>
           </a>
@@ -119,6 +120,7 @@ export function PlacePanel({
           onClick={() => setExpanded(!expanded)}
           aria-expanded={expanded}
         >
+          <Icon name={expanded ? 'collapse' : 'expand'} />
           {expanded ? '詳細を閉じる' : '詳細を見る'}
         </button>
         <button
@@ -126,15 +128,21 @@ export function PlacePanel({
           aria-pressed={favorites.has(selectedResult.spot.id)}
           onClick={() => toggleFavorite(selectedResult.spot.id)}
         >
+          <Icon
+            name="bookmark"
+            filled={favorites.has(selectedResult.spot.id)}
+          />
           {favorites.has(selectedResult.spot.id) ? '保存済み' : '保存'}
         </button>
         <button
           type="button"
           onClick={() => void shareSpot(selectedResult.spot)}
         >
+          <Icon name="share" />
           共有
         </button>
         <button type="button" onClick={openSelectedInList}>
+          <Icon name="list" />
           一覧で詳細を見る
         </button>
       </div>
@@ -142,7 +150,6 @@ export function PlacePanel({
         <div className={styles.expandedDetails}>
           <SpotCard
             result={selectedResult}
-            index={results.indexOf(selectedResult)}
             selected
             mode="detail"
             hasUserLocation={hasUserLocation}
